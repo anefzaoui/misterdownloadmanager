@@ -3035,7 +3035,9 @@ fn look_up(
         .map(String::from)
         .to_vec();
     args.extend(browser.iter().cloned());
-    let out = proc::look_up(exe, &args, url, std::time::Duration::from_secs(90))
+    // One video of a page that is a list (#2731): the page is asked for, that video taken.
+    let (page, item) = crate::playlist::item_of(url);
+    let out = proc::look_up(exe, &args, page, std::time::Duration::from_secs(90))
         .map_err(|e| e.to_string())?;
     if out.impersonated
         && let Some(progress) = progress
@@ -3045,8 +3047,11 @@ fn look_up(
             "The site's bot check (Cloudflare) refused yt-dlp's look-up: looked the page up again impersonating a browser, as yt-dlp suggests".into(),
         );
     }
-    let info = serde_json::from_slice(&out.json)
+    let mut info = serde_json::from_slice(&out.json)
         .map_err(|_| "yt-dlp gave no video information".to_owned())?;
+    if let Some(item) = &item {
+        info = crate::playlist::one_of_list(info, item)?;
+    }
     Ok((info, out.without_cookies))
 }
 

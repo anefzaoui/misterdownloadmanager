@@ -370,7 +370,7 @@ right-to-left window.
   `cookies.txt`, which never leave your computer. **Image galleries** come with gallery-dl.
 - **Stops and keeps a live stream**, and **plays a video or song while it downloads**: right-click
   it → **Preview**, HLS and DASH streams too ([how](docs/download-list.md#opening-a-download)).
-- **Torrents and magnet links**: pick files by name, `*.srt` or a regular expression, or several
+- **Torrents and magnet links**, or only a torrent's info hash: pick files by name, `*.srt` or a regular expression, or several
   with Space; names never downloaded (`*.lnk`, `*.exe`); set priorities; rename files inside the
   torrent; encrypted connections, web seeds, your own trackers, a watched folder, RSS
   ([how](docs/torrents.md)). Leave magnet links to another torrent program if you like. Other

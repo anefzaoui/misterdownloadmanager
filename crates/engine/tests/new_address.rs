@@ -757,6 +757,32 @@ async fn answers_cut_short_are_compared_as_far_as_they_came() {
     refused(&d, &before, r, &log, &b);
 }
 
+/// The longest this test's thread stood still: the server and the download both run on it.
+struct Pauses(Arc<Mutex<Duration>>, tokio::task::JoinHandle<()>);
+
+impl Pauses {
+    fn watch() -> Pauses {
+        let longest = Arc::new(Mutex::new(Duration::ZERO));
+        let seen = longest.clone();
+        let task = tokio::spawn(async move {
+            let tick = Duration::from_millis(20);
+            loop {
+                let last = std::time::Instant::now();
+                // sleep-ok: the clock itself
+                tokio::time::sleep(tick).await;
+                let mut longest = seen.lock().unwrap();
+                *longest = longest.max(last.elapsed().saturating_sub(tick));
+            }
+        });
+        Pauses(longest, task)
+    }
+
+    fn longest(self) -> Duration {
+        self.1.abort();
+        *self.0.lock().unwrap()
+    }
+}
+
 /// The time the comparison takes isn't the server's answer time: a connection that stands still
 /// after it is noticed as soon as in any resume (about 2 s; it took over 12 s here).
 #[tokio::test]
@@ -769,14 +795,18 @@ async fn a_slow_comparison_does_not_hide_a_stalled_connection() {
     };
     let s = Server::start(&[("/new", new)]).await;
     let d = stopped(&s, &a, 700_000, Validators::default());
+    let pauses = Pauses::watch();
     let (r, log) = d.resume().await;
     let out = r.unwrap_or_else(|e| panic!("{e}: {log:#?}"));
     assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
     let stuck = s.shared.lock().unwrap().stuck_at.expect("one stood still");
     let took = stuck.elapsed();
+    // A computer that stands still as the connection's first bytes come (a busy build machine)
+    // looks like that connection's own pace, and MDM waits four times its longest pause.
+    let paused = pauses.longest();
     assert!(
-        took < Duration::from_secs(9),
-        "taken over after {took:?}: {log:#?}"
+        took < Duration::from_secs(9) + paused * 5,
+        "taken over after {took:?}, the computer's longest pause {paused:?}: {log:#?}"
     );
 }
 

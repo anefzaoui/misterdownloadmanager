@@ -7189,6 +7189,9 @@
 #. the phone's browser's settings: a section, the block lists' licences
 	The block lists are EasyList and EasyPrivacy (easylist.to), downloaded by the app; the blocker is Brave's adblock-rust (MPL-2.0).	The block lists are EasyList and EasyPrivacy (easylist.to), downloaded by the app; the blocker is Brave's adblock-rust (MPL-2.0).
 #. text in phonebrowser.rs
+#. the phone's browser's settings: the lists couldn't be downloaded, and ad blocking is off (nothing tries again by itself)
+	The block lists couldn't be downloaded.	The block lists couldn't be downloaded.
+#. text in phonebrowser.rs
 #. the phone's browser's settings: the lists couldn't be downloaded
 	The block lists couldn't be downloaded. They are tried again later.	The block lists couldn't be downloaded. They are tried again later.
 #. text in phone.rs; text in phonesettings.rs
@@ -11161,6 +11164,8 @@ menu	Software (llvmpipe) draws from the next start	Software (llvmpipe) draws fro
 #. menu command in the main window
 #. View → Draw with: a greyed note; what draws the windows: Mesa's software renderer, llvmpipe (keep the name), because no graphics card here has a driver MDM can draw with
 menu	Software (llvmpipe): no graphics card here has a driver for MDM	Software (llvmpipe): no graphics card here has a driver for MDM
+#. menu command in phone.rs
+menu	Sort	Sort
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Speed &Limiter	Speed &Limiter

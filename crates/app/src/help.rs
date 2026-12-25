@@ -1395,10 +1395,7 @@ impl Shortcuts {
                     None,
                 )
                 .clicked();
-                if ok
-                    || ui.input(|i| {
-                        i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::Enter)
-                    })
+                if ok || winui::escape_pressed(ui) || ui.input(|i| i.key_pressed(egui::Key::Enter))
                 {
                     Outcome::Closed
                 } else {

@@ -3338,6 +3338,14 @@ fn sort_key(it: &Item, col: usize, queue: Option<usize>, asc: bool) -> (f64, Str
 /// download, and Options shows the setting off and greyed.
 pub(crate) const EARLY_START: bool = !cfg!(target_os = "android");
 
+/// Escape was Video Helpers' own, just drawn: Options, under it, doesn't close with it. On a
+/// phone (`phone`) its page takes Back itself, and leaves it to what opened over it (#2736).
+pub(crate) fn helpers_had_back(ctx: &egui::Context, phone: bool) {
+    if !phone {
+        ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    }
+}
+
 impl App {
     /// For a run without a window (#157): downloads go to `downloads` when given (a server's
     /// share), and nothing waits for an answer from someone at the computer.
@@ -4800,6 +4808,12 @@ impl App {
             self.queue_later(vec![id], self.settings.queue_panel_later);
         }
         self.dirty = true;
+    }
+
+    fn is_complete(&self, id: u64) -> bool {
+        self.items
+            .iter()
+            .any(|i| i.id == id && i.status == Status::Complete)
     }
 
     /// Finished download `id` isn't told yet: its archive is looked at, tested, or its damaged
@@ -9470,6 +9484,12 @@ impl App {
         let Some(text) = crate::clipboard::copied().filter(|_| on) else {
             return;
         };
+        // A torrent's info hash that says so (#2738). A bare one isn't taken: by its shape it is
+        // a Git commit's id as well.
+        if let Some(magnet) = crate::infohash::named(&text) {
+            self.offer_copied_hash(magnet, ctx);
+            return;
+        }
         // Several links (or words) are not one address: the address parser drops line breaks,
         // and made one address of a copied list (#709). They are for Tasks → Add batch download
         // from clipboard.
@@ -9534,20 +9554,49 @@ impl App {
             }
             // Where a Download File Info came from, without the address (#1157).
             tracing::info!("clipboard: a newly copied link, offered for download");
-            // Its Download File Info waits during a full-screen app, as every window that comes
-            // up by itself does (#1773), behind those already waiting.
-            if self.hold.busy().is_some() || self.hold.waiting() > 0 {
-                tracing::info!("clipboard: the link waits until the user is back");
-                self.copied_serial += 1;
-                self.copied_waiting.push_back((self.copied_serial, text));
-                return;
-            }
-            let cmd = ipc::Command {
-                url: Some(text),
-                ..Default::default()
-            };
-            self.handle_command(cmd, ctx);
+            self.offer_copied(text, ctx);
         }
+    }
+
+    /// A torrent's info hash was copied (#2738): Add torrent opens with its magnet link. Not when
+    /// copied links aren't offered or magnet links are another program's, not for a torrent in
+    /// the list, and not when a debrid account takes the torrents: it would get this one with
+    /// nobody asked.
+    fn offer_copied_hash(&mut self, magnet: String, ctx: &egui::Context) {
+        if self.offers_hash(&magnet) {
+            tracing::info!("clipboard: a newly copied info hash, offered for download");
+            self.offer_copied(magnet, ctx);
+        }
+    }
+
+    /// Whether a copied info hash is offered, by its magnet link ([`App::offer_copied_hash`]).
+    fn offers_hash(&self, magnet: &str) -> bool {
+        let hash = mdm_torrent::trackers::magnet_hash(magnet);
+        self.settings.clipboard_autostart
+            && !self.settings.torrent_no_magnets
+            && self.torrent_account().is_none()
+            && !self
+                .items
+                .iter()
+                .filter_map(|i| i.torrent.as_ref())
+                .any(|t| Some(&t.hash) == hash.as_ref())
+    }
+
+    /// Hands on `text`, a copied address, as if a browser had sent it.
+    fn offer_copied(&mut self, text: String, ctx: &egui::Context) {
+        // Its Download File Info waits during a full-screen app, as every window that comes
+        // up by itself does (#1773), behind those already waiting.
+        if self.hold.busy().is_some() || self.hold.waiting() > 0 {
+            tracing::info!("clipboard: the link waits until the user is back");
+            self.copied_serial += 1;
+            self.copied_waiting.push_back((self.copied_serial, text));
+            return;
+        }
+        let cmd = ipc::Command {
+            url: Some(text),
+            ..Default::default()
+        };
+        self.handle_command(cmd, ctx);
     }
 
     /// Share limits... answered (#2738): torrent `id` keeps `share` (None: Torrent settings'
@@ -16059,6 +16108,9 @@ impl App {
                 }
             }
         }
+        // Removed from the list, or started again, as its archive's test ended, before that was
+        // seen here (`forget` came too late to stop it): no download's end.
+        finished.retain(|id| self.is_complete(*id));
         if !self.refetching.is_empty() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
@@ -21764,8 +21816,7 @@ impl App {
             if !matches!(d.show(ctx, &self.rt), Outcome::Open) {
                 self.programs = None;
             }
-            // Its Back (Escape) was its own: Options, under it, doesn't close with it.
-            ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+            helpers_had_back(ctx, phone::active(ctx));
         }
         if let Some(q) = &mut self.shown_existing
             && !matches!(q.show(ctx), Outcome::Open)
@@ -31308,6 +31359,42 @@ mod early_finish_tests {
         }
     }
 
+    /// Cancelled, or deleted from the list, as its archive's test ends: the row is gone before
+    /// that end is seen, and nothing is heard of it then.
+    #[test]
+    fn an_archive_gone_before_its_test_ends_is_not_heard() {
+        let rt = &TestRuntime::running(2);
+        let s = server(rt, "");
+        for cancel in [true, false] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_in(rt, dir.path());
+            let path = format!("/zipgen/{SIZE}/photos.zip");
+            open_at(&mut app, &s, &path, "photos.zip");
+            until(&mut app, "its test", |app| {
+                let first = app.items.first();
+                first.is_some_and(|i| i.test_progress.is_some())
+            });
+            let id = app.items[0].id;
+            let end = Instant::now() + Duration::from_secs(30);
+            while !app.tests.ended_unseen() {
+                assert!(Instant::now() < end, "its test never ended");
+                // sleep-ok: a poll interval
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            // No look at the test between the answer and the row's end.
+            if cancel {
+                answer(&mut app, None);
+                app.finish_stopped();
+            } else {
+                answer(&mut app, Some(Start::Now));
+                app.remove_downloads(&[id], true);
+            }
+            assert!(app.items.is_empty());
+            settle(&mut app);
+            assert_eq!((heard(&app), app.complete.len()), (vec![], 0), "{cancel}");
+        }
+    }
+
     /// "Exit MDM when all downloads finish" waits for the window's answer: no countdown behind
     /// it, whether its own file finished or another; one after Start, or once it is cancelled
     /// when another download finished meanwhile. Its own cancelled is no reason to exit.
@@ -36201,6 +36288,24 @@ mod tracker_remove_tests {
         t.extend(b"d6:lengthi5e4:name1:a12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaae");
         t.push(b'e');
         t
+    }
+
+    /// #2738: a copied info hash is offered, unless its torrent is in the list, copied links
+    /// aren't offered or magnet links are another program's.
+    #[test]
+    fn a_copied_info_hash_is_offered_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut app = app(tmp.path());
+        let named = |hash: &str| crate::infohash::named(&format!("Info hash: {hash}")).unwrap();
+        let (listed, new) = (named(&HASH.to_uppercase()), named(&"5".repeat(40)));
+        app.settings.clipboard_autostart = true;
+        assert!(app.offers_hash(&new));
+        assert!(!app.offers_hash(&listed));
+        app.settings.torrent_no_magnets = true;
+        assert!(!app.offers_hash(&new));
+        app.settings.torrent_no_magnets = false;
+        app.settings.clipboard_autostart = false;
+        assert!(!app.offers_hash(&new));
     }
 
     /// An App whose one download is that torrent, on a runtime that runs its actions.
