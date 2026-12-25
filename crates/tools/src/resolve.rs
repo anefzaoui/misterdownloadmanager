@@ -31,6 +31,9 @@ pub struct Video {
     /// the page's own, the frame's for a player embedded in another site's page (#1351), not one
     /// a site's reader knows the video by.
     pub page_titled: bool,
+    /// The site names the language of the dubs it made and none for the video's own sound
+    /// (Facebook, by yt-dlp's reader): see [`unnamed_original`].
+    pub dubs_named: bool,
     /// The formats yt-dlp itself picks for the page by default (its `format_id` beside them:
     /// `401+251-7`), when it says: whose sound is the one a page that doesn't say which
     /// language is its original comes with (#1961).
@@ -540,6 +543,8 @@ pub fn parse(json: &[u8]) -> Option<Video> {
         direct: raw.direct == Some(true),
         needs_js_runtime: false,
         page_titled: raw.extractor_key.as_deref().is_some_and(page_reader),
+        dubs_named: (raw.extractor_key.as_deref())
+            .is_some_and(|k| k.to_ascii_lowercase().starts_with("facebook")),
         picked: raw
             .format_id
             .as_deref()
@@ -931,8 +936,11 @@ fn conversion_parts(selector: &str) -> Option<(&str, Option<&str>)> {
 }
 
 /// The language a filter names: `[language=de]` (that very track) or `[language^=de]` (any of
-/// that language, `de-DE` too); none for anything else.
+/// that language, `de-DE` too), or the sound without one ([`UNNAMED`]); none for anything else.
 fn filter_language(filter: &str) -> Option<&str> {
+    if filter == UNNAMED_FILTER {
+        return Some(UNNAMED);
+    }
     let code = filter
         .strip_prefix("[language^=")
         .or_else(|| filter.strip_prefix("[language="))?
@@ -955,6 +963,15 @@ pub fn language_code(code: &str) -> Option<String> {
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
     .then(|| code.to_owned())
 }
+
+/// The code of a sound the site names no language for, beside others it names
+/// ([`sound_languages`]): ISO 639's "undetermined". No site's language is this one
+/// ([`language_code`]).
+pub const UNNAMED: &str = "und";
+
+/// The filter that picks an [`UNNAMED`] sound: one whose language yt-dlp has as none (`=?` takes
+/// those too) or as `und`.
+const UNNAMED_FILTER: &str = "[language=?und]";
 
 /// The filter that picks a sound in `code` (#1961): that very track (`[language=pt-BR]`), or,
 /// `loose`, any of its language (`[language^=pt]`: a preference in Options, `pt-BR` and `pt-PT`
@@ -1538,6 +1555,13 @@ fn same_download(a: &Choice, b: &Choice) -> bool {
 /// The most compatible quality of video `v` ([`compatible`], #1439), whether its list has a line
 /// of its own or the best line is that very download (`video-get -q compatible`).
 pub fn compatible_choice(v: &Video, can_merge: bool) -> Option<Choice> {
+    if unnamed_original(v, &sounds(v, true)) {
+        let mut own = v.clone();
+        own.formats.retain(|f| !f.audio || f.language.is_none());
+        let mut c = compatible(&own, can_merge, &sounds(&own, can_merge))?;
+        c.selector = with_language(&c.selector, UNNAMED_FILTER);
+        return Some(c);
+    }
     compatible(v, can_merge, &sounds(v, can_merge))
 }
 
@@ -1739,7 +1763,7 @@ pub fn choices(v: &Video, can_merge: bool) -> Vec<Choice> {
 /// One of the languages a video's sound comes in (#1961).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SoundLanguage {
-    /// yt-dlp's code (`en`, `de`, `pt-BR`, `en-desc` for an audio description).
+    /// yt-dlp's code (`en`, `de`, `pt-BR`, `en-desc` for an audio description), or [`UNNAMED`].
     pub code: String,
     /// The video's own sound, the one it was made with; the others are dubbed.
     pub original: bool,
@@ -1752,6 +1776,9 @@ pub struct SoundLanguage {
 /// can be a dub's: it is the language of the file yt-dlp picked); else the sound yt-dlp picks by
 /// default (an HLS stream's `DEFAULT=YES`). A page that tells none of these has no original
 /// marked, and comes with its first.
+///
+/// On Facebook a sound without a language, beside others that have one, is the video's own
+/// ([`unnamed_original`]): it is one of the languages too, [`UNNAMED`], and the original.
 pub fn sound_languages(v: &Video) -> Vec<SoundLanguage> {
     let mut codes: Vec<&str> = Vec::new();
     let ranked = sounds(v, true);
@@ -1772,6 +1799,10 @@ pub fn sound_languages(v: &Video) -> Vec<SoundLanguage> {
         {
             codes.push(code);
         }
+    }
+    let unnamed = unnamed_original(v, &ranked);
+    if unnamed {
+        codes.push(UNNAMED);
     }
     if codes.len() < 2 {
         return Vec::new();
@@ -1807,7 +1838,10 @@ pub fn sound_languages(v: &Video) -> Vec<SoundLanguage> {
             .find(|f| v.picked.contains(&f.id))
             .and_then(|f| f.language.as_deref())
     };
-    let original = ranked_first()
+    // Before the page's language: yt-dlp gives that of the file it picked, which can be a dub's.
+    let original = unnamed
+        .then_some(UNNAMED)
+        .or_else(ranked_first)
         .or_else(|| spoken.and_then(|s| codes.iter().copied().find(|c| c.eq_ignore_ascii_case(s))))
         .or_else(|| {
             let s = base_language(spoken?);
@@ -1824,6 +1858,43 @@ pub fn sound_languages(v: &Video) -> Vec<SoundLanguage> {
         .collect();
     out.sort_by(|a, b| b.original.cmp(&a.original).then(a.code.cmp(&b.code)));
     out
+}
+
+/// Whether the sounds alone `sounds` of `v` hold its original without its language: Facebook
+/// names the language of each dub it made (`es`, `pt`) and none for the video's own sound, which
+/// was then left out, the video coming in Spanish. Facebook only ([`Video::dubs_named`]): on
+/// another site a sound without a language says nothing of the kind.
+fn unnamed_original(v: &Video, sounds: &[&Format]) -> bool {
+    v.dubs_named
+        && sounds.iter().any(|f| f.language.is_none())
+        && sounds.iter().any(|f| f.language.is_some())
+}
+
+/// [`choices`], those of a Facebook video with dubs in its own sound ([`unnamed_original`]): the
+/// command line's list, which names no languages.
+pub fn choices_in_own_sound(v: &Video, can_merge: bool) -> Vec<Choice> {
+    if unnamed_original(v, &sounds(v, true)) {
+        choices_in(v, can_merge, Some(UNNAMED))
+    } else {
+        choices(v, can_merge)
+    }
+}
+
+/// `selector`, for a video at `page` not looked up yet: on Facebook its own sound comes before
+/// its dubs' ([`unnamed_original`]), after the language `selector` asks for already; as it is on
+/// any other site.
+pub fn own_sound_first(selector: &str, page: &str) -> String {
+    let facebook = url::Url::parse(page)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+        .is_some_and(|h| h == "facebook.com" || h.ends_with(".facebook.com") || h == "fb.watch");
+    // A conversion takes one filter: the language asked for stays.
+    let asked = conversion_parts(selector).is_some() && selector.contains("[language");
+    if facebook && !asked {
+        with_language(selector, UNNAMED_FILTER)
+    } else {
+        selector.to_owned()
+    }
 }
 
 /// The language among `languages` that `wanted` asks for (#1961: Options' preferred one): that
@@ -1858,12 +1929,17 @@ pub fn choices_in(v: &Video, can_merge: bool, language: Option<&str>) -> Vec<Cho
     else {
         return choices(v, can_merge);
     };
-    let Some(filter) = language_filter(&lang, false) else {
+    let named = (lang != UNNAMED).then_some(lang.as_str());
+    let filter = match named {
+        None => Some(UNNAMED_FILTER.to_owned()),
+        Some(l) => language_filter(l, false),
+    };
+    let Some(filter) = filter else {
         return choices(v, can_merge);
     };
     let mut only = v.clone();
     only.formats
-        .retain(|f| !f.audio || f.language.as_deref() == Some(lang.as_str()));
+        .retain(|f| !f.audio || f.language.as_deref() == named);
     choices(&only, can_merge)
         .into_iter()
         .map(|mut c| {
@@ -2296,6 +2372,7 @@ mod tests {
             direct: false,
             needs_js_runtime: false,
             page_titled: false,
+            dubs_named: false,
             picked: Vec::new(),
             thumbnail: false,
         };
@@ -3411,6 +3488,156 @@ mod tests {
             langs("hls-764"),
             [("de".to_owned(), false), ("en".to_owned(), false)]
         );
+    }
+
+    /// Facebook, as yt-dlp lists it: each dub names its language, the video's own sound none, nor
+    /// do its files of picture and sound (`hd`, `sd`). `picked` and `language`: yt-dlp's own
+    /// pick, a dub's when that one is the bigger.
+    fn facebook(picked: &str, language: &str, dubs: &[&str]) -> Video {
+        let dubs: String = dubs
+            .iter()
+            .map(|l| {
+                format!(
+                    r#"{{"format_id": "{l}a", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.5", "language": "{l}", "filesize": 1100000, "tbr": 58}},"#
+                )
+            })
+            .collect();
+        parse(
+            format!(
+                r#"{{"title": "Facebook", "extractor_key": "Facebook", "duration": 151, "format_id": "{picked}", "language": {language}, "formats": [
+                {{"format_id": "sd", "ext": "mp4", "quality": -3}},
+                {{"format_id": "hd", "ext": "mp4", "quality": -2}},
+                {dubs}
+                {{"format_id": "77a", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.5", "language": null, "filesize": 1000000, "tbr": 55}},
+                {{"format_id": "91v", "ext": "mp4", "height": 1920, "width": 1080, "vcodec": "av01.0.08M.08", "acodec": "none", "filesize": 22740000}}]}}"#
+            )
+            .as_bytes(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_sound_without_a_language_beside_dubs_is_the_original() {
+        let codes = |v: &Video| {
+            sound_languages(v)
+                .into_iter()
+                .map(|l| (l.code, l.original))
+                .collect::<Vec<_>>()
+        };
+        let said = |c: &str, original| (c.to_owned(), original);
+        let v = facebook("91v+77a", "null", &["es", "pt"]);
+        assert_eq!(
+            codes(&v),
+            [said(UNNAMED, true), said("es", false), said("pt", false)]
+        );
+        // yt-dlp's own pick being a dub, or one dub alone, changes nothing.
+        let dub = facebook("91v+esa", "\"es\"", &["es", "pt"]);
+        assert_eq!(codes(&dub), codes(&v));
+        let one = facebook("91v+esa", "\"es\"", &["es"]);
+        assert_eq!(codes(&one), [said(UNNAMED, true), said("es", false)]);
+        // No dub: one sound, no list, as before.
+        assert!(codes(&facebook("91v+77a", "null", &[])).is_empty());
+
+        for v in [&v, &dub, &one] {
+            // The original by default, and for a language the video doesn't have (Arabic, which
+            // the site never named).
+            for all in [
+                choices_in(v, true, None),
+                choices_by_language(v, true, None),
+                choices_by_language(v, true, Some("ar")),
+            ] {
+                assert_eq!(
+                    all[0].selector,
+                    "91v+77a/bv*[height=1920][vcodec^=av01]+ba[language=?und]/bv*[height=1920][vcodec^=av01]+ba/bv*[height=1920]+ba[language=?und]/bv*[height=1920]+ba/b[height=1920]"
+                );
+                assert_eq!(all[0].size, Some(22740000 + 1000000));
+                assert_eq!(all[0].language.as_deref(), Some(UNNAMED));
+                let mp3 = all.iter().find(|c| c.selector.starts_with(MP3)).unwrap();
+                assert_eq!(
+                    audio_conversion(&mp3.selector).map(|a| a.sound),
+                    Some("ba[language=?und]/ba/b".into()),
+                    "{}",
+                    mp3.selector
+                );
+            }
+            // Its files of both carry that sound, and aren't a dub's lines.
+            let plain = |l: &str| {
+                choices_in(v, true, Some(l))
+                    .iter()
+                    .filter(|c| c.selector == "hd" || c.selector == "sd")
+                    .count()
+            };
+            assert_eq!((plain(UNNAMED), plain("es")), (1, 0));
+            // The command line's list and its most compatible quality.
+            for c in choices_in_own_sound(v, true)
+                .iter()
+                .chain(&compatible_choice(v, true))
+            {
+                assert!(!c.selector.contains("esa"), "{}", c.selector);
+            }
+            assert!(
+                choices_in_own_sound(v, true)[0]
+                    .selector
+                    .starts_with("91v+77a/")
+            );
+            // A dub is still there to choose.
+            let es = choices_by_language(v, true, Some("es"));
+            assert!(es[0].selector.starts_with("91v+esa/"), "{}", es[0].selector);
+        }
+    }
+
+    /// A video not looked up (a playlist's, one added with no window): Facebook's own sound
+    /// before its dubs', the language asked for before both; another site's as it was.
+    #[test]
+    fn a_facebook_page_asks_for_its_own_sound_first() {
+        let post = "https://www.facebook.com/someone/videos/1/";
+        assert_eq!(
+            own_sound_first("bv*+ba/b", post),
+            "bv*+ba[language=?und]/bv*+ba/b"
+        );
+        assert_eq!(
+            own_sound_first("bv*+ba[language^=es]/bv*+ba/b", post),
+            "bv*+ba[language^=es]/bv*+ba[language=?und]/bv*+ba/b"
+        );
+        assert_eq!(own_sound_first("mp3:320", post), "mp3:320[language=?und]");
+        let asked = "mp3:320[language=es]";
+        assert_eq!(own_sound_first(asked, post), asked);
+        for other in [
+            "https://www.youtube.com/watch?v=1",
+            "https://notfacebook.com/1",
+        ] {
+            assert_eq!(own_sound_first("bv*+ba/b", other), "bv*+ba/b");
+        }
+    }
+
+    /// A sound without a language says nothing on another site: its languages and qualities are
+    /// as before, whatever ranks or streams it has.
+    #[test]
+    fn a_sound_without_a_language_elsewhere_changes_nothing() {
+        let page = |sounds: &str| {
+            parse(format!(r#"{{"title": "T", "formats": [{sounds}]}}"#).as_bytes()).unwrap()
+        };
+        let ranked = page(
+            r#"{"format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus", "language": "en", "language_preference": -1},
+               {"format_id": "250", "ext": "webm", "vcodec": "none", "acodec": "opus", "language_preference": -1}"#,
+        );
+        assert_eq!(sound_languages(&ranked), []);
+        let beside_hls = page(
+            r#"{"format_id": "hls-en", "ext": "mp4", "vcodec": "none", "language": "en", "protocol": "m3u8_native"},
+               {"format_id": "dash-1", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2"}"#,
+        );
+        assert_eq!(sound_languages(&beside_hls), []);
+        let mixed = page(
+            r#"{"format_id": "a1", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2", "language": "de"},
+               {"format_id": "a2", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2", "language": "fr"},
+               {"format_id": "a3", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2"}"#,
+        );
+        let codes: Vec<String> = sound_languages(&mixed)
+            .into_iter()
+            .map(|l| l.code)
+            .collect();
+        assert_eq!(codes, ["de", "fr"]);
+        assert_eq!(choices_in_own_sound(&mixed, true), choices(&mixed, true));
     }
 
     #[test]

@@ -314,6 +314,7 @@ impl Master {
             direct: false,
             needs_js_runtime: false,
             page_titled: false,
+            dubs_named: false,
             picked: Vec::new(),
             thumbnail: false,
         })
@@ -1015,6 +1016,7 @@ mod tests {
                 Video {
                     language: None,
                     page_titled: false,
+                    dubs_named: false,
                     ..theirs.clone()
                 },
                 "{case}"
@@ -1598,6 +1600,7 @@ mod tests {
             Video {
                 language: None,
                 page_titled: false,
+                dubs_named: false,
                 ..theirs
             }
         );
@@ -1934,6 +1937,7 @@ mod tests {
             v,
             Video {
                 page_titled: false,
+                dubs_named: false,
                 ..theirs
             }
         );
@@ -1971,6 +1975,7 @@ mod tests {
             v,
             Video {
                 page_titled: false,
+                dubs_named: false,
                 ..theirs
             }
         );

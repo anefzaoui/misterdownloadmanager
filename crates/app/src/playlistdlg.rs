@@ -129,21 +129,24 @@ fn picks(merge: bool) -> Vec<Pick> {
     out
 }
 
-/// The best quality of a video not looked up yet (the first of [`picks`]; `merge`: with ffmpeg),
-/// its sound in Options' language when it has it: yt-dlp's selector and the file's type.
-pub fn best(merge: bool) -> (String, &'static str) {
+/// The best quality of the video at `page`, not looked up yet (the first of [`picks`]; `merge`:
+/// with ffmpeg), its sound in Options' language when it has it: yt-dlp's selector and the file's
+/// type.
+pub fn best(merge: bool, page: &str) -> (String, &'static str) {
     let pick = picks(merge).swap_remove(0);
-    (in_sound_language(&pick.selector), pick.ext)
+    (in_sound_language(&pick.selector, page), pick.ext)
 }
 
-/// `selector` with the sound in Options' language when a video has it, else its original (#1961).
-fn in_sound_language(selector: &str) -> String {
-    crate::settings::sound_language()
+/// `selector` with the sound in Options' language when a video of `page` has it, else its
+/// original (#1961; Facebook's, which has no language: `own_sound_first`).
+fn in_sound_language(selector: &str, page: &str) -> String {
+    let selector = crate::settings::sound_language()
         .and_then(|l| mdm_tools::resolve::language_filter(&l, true))
         .map_or_else(
             || selector.to_owned(),
             |f| mdm_tools::resolve::with_language(selector, &f),
-        )
+        );
+    mdm_tools::resolve::own_sound_first(&selector, page)
 }
 
 pub struct PlaylistView {
@@ -867,7 +870,7 @@ impl PlaylistView {
         let pick = &picks[self.pick.min(picks.len() - 1)];
         let container = self.container_for(merge, container);
         let width = self.number_width();
-        let entries = self
+        let entries: Vec<_> = self
             .entries
             .iter()
             .zip(&self.checked)
@@ -875,7 +878,8 @@ impl PlaylistView {
             .filter_map(|(e, _)| Some((url::Url::parse(&e.url).ok()?, self.name_of(e, width))))
             .collect();
         // Every video's sound in Options' language when it has it, else its original (#1961).
-        let selector = in_sound_language(&pick.selector);
+        let page = entries.first().map_or("", |(u, _)| u.as_str());
+        let selector = in_sound_language(&pick.selector, page);
         PlaylistAdd {
             entries,
             selector,
