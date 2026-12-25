@@ -34,7 +34,9 @@ fingerprint, so a peer can't slip in altered data.
 and folder, `Downloads\Torrents` by default.
 
 Double-click a torrent for its progress window. Its tabs show each file, the peers you get it
-from, the trackers, a map of the pieces, and the share ratio.
+from, the trackers, a map of the pieces, and the share ratio. The version after 0.6.1 adds a
+**Seeds** column to the list (hidden by default) and each peer's country, looked up on your
+computer.
 
 ## Sharing is your choice
 

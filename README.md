@@ -352,7 +352,8 @@ right-to-left window.
 - **Mirrors**: give a download other addresses of the same file and parts come from all of them,
   each checked to be the same file ([how](docs/connections-and-speed.md#mirrors)).
 - **Site rules**: a User-Agent, headers, a number of connections, "connect the way a browser
-  does" and a proxy for every download from a site (`*.example.com`)
+  does", a proxy and a choice about unprotected (http) addresses for every download from a site
+  (`*.example.com`)
   ([how](docs/connections-and-speed.md#site-rules)).
 - **Leaves you some speed**: limit one download or all of them, and see what the limit does. Speeds
   can show in Kbit/s, Mbit/s and Gbit/s if you like ([how](docs/options-regional.md#speed-in-bits)).
@@ -363,18 +364,19 @@ right-to-left window.
 
 - **Downloads videos** from web pages: pick the quality, the sound language, the subtitles (or
   only the subtitles, or only the thumbnail, in one click, from the window or the browser's
-  button), a part of the video, MP4 or MKV; playlists named from a template (a video opened from a playlist asks: this
+  button), or the subtitles of a whole playlist at once (of a list of addresses too, on the command line); a part of the video, MP4 or MKV; playlists named from a template (a video opened from a playlist asks: this
   video or the whole playlist); a thumbnail as the cover
   ([how](docs/video.md)). Videos that need you signed in use your browser's cookies or a
   `cookies.txt`, which never leave your computer. **Image galleries** come with gallery-dl.
 - **Stops and keeps a live stream**, and **plays a video or song while it downloads**: right-click
   it → **Preview**, HLS and DASH streams too ([how](docs/download-list.md#opening-a-download)).
 - **Torrents and magnet links**: pick files by name, `*.srt` or a regular expression, or several
-  with Space; set priorities; rename files inside the torrent; encrypted connections, web seeds,
-  your own trackers, a watched folder, RSS ([how](docs/torrents.md)). Leave magnet links to another
-  torrent program if you like. Other peers are let in through Windows Firewall, with one question
-  on first use. They share only once you say yes, with limits for each torrent, and stop once
-  enough other seeds have them ([safety](docs/torrent-security.md)).
+  with Space; names never downloaded (`*.lnk`, `*.exe`); set priorities; rename files inside the
+  torrent; encrypted connections, web seeds, your own trackers, a watched folder, RSS
+  ([how](docs/torrents.md)). Leave magnet links to another torrent program if you like. Other
+  peers are let in through Windows Firewall, with one question on first use. They share only
+  once you say yes, with limits for each torrent, and stop once enough other seeds have them
+  ([safety](docs/torrent-security.md)).
 - **Debrid accounts** (Real-Debrid, AllDebrid, Premiumize, TorBox, Mega-Debrid; experimental)
   download file-host links through your own account ([how](docs/debrid.md)).
 
@@ -393,8 +395,8 @@ right-to-left window.
 - **Categories** by file type, each with its own folder (or **one folder for every download**), and
   a category can take files from some sites only ([how](docs/options-save-to.md#category-sites)).
 - **A list laid out your way**: columns you choose (**Save To**, **Download duration**, **Average
-  speed**, or **No.** to number the downloads), a preview pane, drag finished files out,
-  greyed-out downloads whose file is gone ([how](docs/download-list.md)). Deleted files go to the
+  speed**, **No.** to number the downloads, or a torrent's **Seeds**), a preview pane, **Quick Look with
+  Space on a Mac**, drag finished files out, greyed-out downloads whose file is gone ([how](docs/download-list.md)). Deleted files go to the
   **Recycle Bin** (the Trash on macOS and Linux), or for good if you ask.
 - **Mini mode**: a small window of the running downloads that stays on top
   ([how](docs/getting-started.md#mini-mode)).
