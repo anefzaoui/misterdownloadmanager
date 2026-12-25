@@ -2221,6 +2221,10 @@
 #. a country's name (where a download's server is)
 	Cook Islands	جزر كوك
 #. text in settingsnames.rs
+#. Import settings: a site rule's box: its Cookie and Authorization headers go on to http addresses that a secure (https) page or link leads to
+#, machine
+	Cookie and Authorization on to unprotected (http) addresses	Cookie و Authorization إلى العناوين غير المحمية (http)
+#. text in settingsnames.rs
 #. Import settings: Options → Sites Logins → Cookies for video sites: the cookie file chosen
 #, machine
 	Cookie file for video sites	ملف تعريف الارتباط لمواقع الفيديو
@@ -2940,6 +2944,10 @@
 #. a download's note: its file was dragged out of the download list and moved to that folder
 #, machine
 	Dragged out of the list and moved to {folder}	أخرج بالسحب من القائمة ونقل إلى {folder}
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a switch; the graphics chip = the phone's GPU
+#, machine
+	Draw pages without the graphics chip	رسم الصفحات دون شريحة الرسومات
 #. message or event log entry in the main window
 #. in Import, where the addresses came from: dragged onto the window
 	Dropped links	روابط مفلتة
@@ -2956,6 +2964,10 @@
 #. Options → Regional → Videos' sound: the first choice, each video's own sound (the language it was made in), the default
 #, machine
 	Each video's original	مقطع الفيديو الأصلي
+#. text in the Download video window
+#. in the Subtitles list of Download video for a whole playlist: each video's subtitles in the language that video is spoken in
+#, machine
+	Each video's own language	اللغة الأصلية لكل فيديو
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Ecuador	الإكوادور
@@ -4868,6 +4880,10 @@
 #. remote control page (on a phone): no pairing code is shown in MDM; "Pair a device" is MDM's button
 #, machine
 	MDM shows no code now. Click Pair a device there first.	لا يعرض MDM أي رمز الآن. انقر فوق إقران جهاز هناك أولا.
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Draw pages without the graphics chip", once MDM turned it on by itself
+#, machine
+	MDM turned this on because pages weren't drawn on this phone. Pages are slower, and videos inside a page show only in full screen.	شغّل MDM هذا الخيار لأن الصفحات لم تُرسم على هذا الهاتف. تصبح الصفحات أبطأ، ولا تظهر مقاطع الفيديو داخل الصفحة إلا في وضع ملء الشاشة.
 #. text in videophone.rs
 #. the phone's Download video page: "Signed in, try again" found no sign-in for the site in MDM's browser; {site} the site
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
@@ -6310,6 +6326,10 @@
 #. the phone's Link grabber: the box for a page's address (its links are taken) or links
 #, machine
 	Page or link address	عنوان الصفحة أو الرابط
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar: MDM turned "Draw pages without the graphics chip" on by itself
+#, machine
+	Pages stayed black on this phone, so MDM now draws them without the graphics chip.	بقيت الصفحات سوداء على هذا الهاتف، لذا يرسمها MDM الآن دون شريحة الرسومات.
 #. button in the Options window; text in remote.rs
 #. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM
@@ -7306,6 +7326,10 @@
 #. crash report window, under the note box, when Send automatically is offered: what an automatic report holds
 #, machine
 	Send automatically sends where in MDM's code this happened and which MDM and system it ran on, and your note privately. Nothing personal.	يرسل الإرسال التلقائي موضع حدوث المشكلة في كود MDM، ونسخة MDM والنظام اللذين كانا يعملان، وملاحظتك بسرية. لا يرسل أي معلومات شخصية.
+#. text in requestedit.rs
+#. Site rule: check box; Cookie and Authorization are header names and stay as they are; "on to": where a secure (https) page or link leads. http addresses are the unprotected ones (not https)
+#, machine
+	Send Cookie and Authorization on to unprotected (http) addresses	تمرير Cookie و Authorization إلى العناوين غير المحمية (http)
 #. text in the Options window
 #. checkbox: MDM sends its crash, freeze and internal error reports to its developers by itself (the user agreed); unticked, the crash report window offers to send each one from the browser
 #, machine
@@ -8906,6 +8930,10 @@
 #. text in errors.rs
 	the server answered {status}	أجاب الخادم {status}
 #. text in errors.rs
+#. why a download failed: the site refused it ({status}: 401 or 403) because MDM left out the Cookie and Authorization headers the user set for the site (Options → Connection → Site rules): a secure (https) page or link led to an address that is only http. {box}: the check box's own text, as in the Site rule window
+#, machine
+	the server answered {status}: a secure page or link led to this unprotected (http) address, so MDM didn't send it the site rule's Cookie and Authorization. To send them, tick "{box}" in Options → Connection → Site rules	أجاب الخادم {status}: أدّت صفحة آمنة أو رابط آمن إلى هذا العنوان غير المحمي (http)، لذلك لم يُرسل MDM إليه Cookie و Authorization الخاصين بقاعدة الموقع. لإرسالهما، حدّد «{box}» في الخيارات ← الاتصال ← قواعد المواقع
+#. text in errors.rs
 	the server can't send parts of the file, so it can't be resumed	لا يمكن للخادم إرسال أجزاء من الملف، لذلك لا يمكن متابعته
 #. text in errors.rs
 #. Zip preview (#1775): the server doesn't send parts of a file (HTTP ranges), so MDM can't fetch only some files from inside a ZIP; the whole archive still downloads
@@ -9841,6 +9869,10 @@
 #. the network notice's steps (#2545) when the proxy may break MDM's secure connections
 #, machine
 	Turn the proxy off once and try again, or ask whoever runs it to let MDM through.	أوقف الوكيل مرة واحدة وحاول مجددا، أو اطلب ممن يديره السماح بمرور MDM.
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Draw pages without the graphics chip"
+#, machine
+	Turn this on if pages stay black. Pages are slower, and videos inside a page show only in full screen.	شغّل هذا الخيار إذا بقيت الصفحات سوداء. تصبح الصفحات أبطأ، ولا تظهر مقاطع الفيديو داخل الصفحة إلا في وضع ملء الشاشة.
 #. text in the Add torrent window
 #. Torrent settings, under the public tracker list's address: turning the switch off doesn't take away the trackers it added to torrents
 #, machine
@@ -10493,6 +10525,10 @@
 #. the phone's Settings → General: a row; what happens when a link added is one already in the downloads list
 #, machine
 	When a link is already in the list	عندما يكون الرابط موجودا بالفعل في القائمة
+#. text in requestedit.rs
+#. Site rule: under the check box "Send Cookie and Authorization on to unprotected (http) addresses"; Cookie and Authorization are header names and stay as they are
+#, machine
+	When a secure (https) page or link leads to an unprotected (http) address, this rule's Cookie and Authorization go there too, where others on your network could read them. An http address you add yourself always gets them.	عندما تؤدي صفحة آمنة (https) أو رابط آمن إلى عنوان غير محمي (http)، يُرسَل Cookie و Authorization الخاصان بهذه القاعدة إليه أيضًا، حيث يمكن لآخرين على شبكتك قراءتهما. أما عنوان http الذي تضيفه بنفسك فيتلقاهما دائمًا.
 #. text in the Options window
 #, machine
 	When it is off, downloads go on in the main window's list. Double-click one there to see its progress.	عند إيقاف تشغيله، تستمر التنزيلات في قائمة النافذة الرئيسية. انقر نقرا مزدوجا فوق أحدها هناك لرؤية تقدمه.
@@ -11410,6 +11446,11 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	{site}'s list of files couldn't be read.	تعذر قراءة قائمة ملفات {site}.
+#. text in settingsio.rs
+#. Import settings: a site rule ({site}) of the file has the check box {box} ticked; this computer's rule for the site has a sign-in the file doesn't, so the box is left unticked. {box}: the check box's own text, as in the Site rule window
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	{site}: this computer's own sign-in is kept, so "{box}" stays off	{site}: يبقى تسجيل الدخول الخاص بهذا الكمبيوتر محفوظًا، لذلك يبقى «{box}» غير محدد
 #. text in a download's Properties window
 #. {size} = a file size such as "4.2 MB"; {bytes} = a number of bytes (keep the braces as they are)
 	{size} ({bytes} Bytes)	{size} ({bytes} بايت)
