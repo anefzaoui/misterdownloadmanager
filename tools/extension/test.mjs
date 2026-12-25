@@ -7752,7 +7752,10 @@ for (const here of [true, false]) {
         this.clicks = 0;
       }
       closest() {
-        return this;
+        return this.href ? this : null;
+      }
+      matches() {
+        return Boolean(this.href);
       }
       getAttribute(n) {
         return this.attrs[n] || "";
@@ -7763,7 +7766,7 @@ for (const here of [true, false]) {
       dispatchEvent(ev) {
         this.clicks++;
         this.again = ev;
-        const plain = { type: "click", button: 0, isTrusted: false, target: this, preventDefault() {} };
+        const plain = { type: "click", button: 0, isTrusted: false, target: this, composedPath: () => [this], preventDefault() {} };
         handlers.click(plain);
         handlers["click:bubble"](plain);
       }
@@ -7813,10 +7816,13 @@ for (const here of [true, false]) {
     // A person's click: the button pressed, then the click going down to the link (capture) and
     // back up to the window (`page`: what the page's own listener does with it on the way).
     const click = (href, extra = {}, attrs, page = () => {}) => {
-      const { deleteKey, ...keys } = extra;
+      // `component`: the link is in a web component's open shadow root, so the window is told the
+      // component as the target, and only the event's path has the link.
+      const { deleteKey, component, ...keys } = extra;
       if (deleteKey) keyDown(deleteKey === true ? "Delete" : deleteKey);
       const a = new Element(href, attrs);
-      const e = { type: "click", button: 0, isTrusted: true, altKey: false, target: a, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...keys };
+      const path = component ? [a, {}, new Element("")] : [a];
+      const e = { type: "click", button: 0, isTrusted: true, altKey: false, target: path.at(-1), composedPath: () => path, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...keys };
       handlers.pointerdown({ ...e, type: "pointerdown" });
       handlers.click(e);
       // `false`: the page stopped the click, so it never reaches the window again.
@@ -7964,6 +7970,31 @@ for (const here of [true, false]) {
     assert.deepEqual(t.sent.slice(said), [{ type: "plain-click", url: "https://x.test/f/a.zip" }], `${who}: said once, as plain`);
   }
   ok("Safari: page.js holds a click on a listed file type, never Alt or other types; #332, #1494: Alt said at the press, the link followed in every browser");
+
+  // A link inside a web component is a link like any other: the bypass key, a plain click, a
+  // magnet link, and Safari's hold.
+  {
+    const url = "https://x.test/f/a.zip";
+    t = await run({ taken: true });
+    t.click(url, { altKey: true });
+    await t.settle();
+    const plain = t.sent.splice(0);
+    assert.deepEqual(plain[0], { type: "bypass", url, press: true });
+    ({ a, e } = t.click(url, { altKey: true, component: true }));
+    await t.settle();
+    assert.deepEqual(t.sent, plain, "a web component's link: Alt, as on any link");
+    assert.ok(e.defaultPrevented && a.clicks === 1, "a web component's link: followed");
+    t.sent.length = 0;
+    t.click(url, { component: true });
+    assert.deepEqual(t.sent, [{ type: "plain-click", url }], "a web component's link: a plain click");
+    t.sent.length = 0;
+    const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
+    assert.ok(t.click(magnet, { component: true }).e.defaultPrevented, "a web component's magnet link");
+    assert.deepEqual(t.sent, [{ type: "magnet", url: magnet }]);
+    t = await run({ safari: true, taken: true });
+    assert.ok(t.click(url, { component: true }).e.defaultPrevented, "Safari: a web component's link is held");
+    ok("a link inside a web component: the bypass key, a plain click and a magnet link are seen there too");
+  }
 
   // Options → General → Keys: another key is the one that leaves a link's download to the
   // browser; Alt is then the browser's own, like any other modifier.
