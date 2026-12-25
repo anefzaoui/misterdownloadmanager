@@ -47,7 +47,12 @@ pub fn is_video_page(url: &Url) -> bool {
         "tiktok.com" => matches!(segs.as_slice(), [_, "video", _] | ["t", _]),
         "vm.tiktok.com" | "vt.tiktok.com" => segs.len() == 1,
         "x.com" | "twitter.com" => matches!(segs.as_slice(), [_, "status", _, ..]),
-        "instagram.com" => matches!(segs.as_slice(), ["reel" | "reels" | "p" | "tv", _, ..]),
+        // With the account's name first too, as Instagram's own pages give them. A post of photos
+        // goes on from the video look-up to gallery-dl (#2730).
+        "instagram.com" => matches!(
+            segs.as_slice(),
+            ["reel" | "reels" | "p" | "tv", _, ..] | [_, "reel" | "p", _, ..]
+        ),
         // `web.facebook.com` is the address Facebook gives in some countries. A reel's or a
         // video's share link (`share/r/<code>`, `share/v/<code>`, what the app's Share copies)
         // leads to the reel or video: yt-dlp follows it there. Taken as a file, Facebook answered
@@ -333,6 +338,15 @@ mod tests {
         ] {
             assert!(!page(not), "{not} should not be a video page");
         }
+    }
+
+    /// Instagram gives a post's address with its account's name too (#2730).
+    #[test]
+    fn an_instagram_post_under_its_accounts_name_is_a_video_page() {
+        assert!(page("https://www.instagram.com/someone/p/DDmBy_zRria/"));
+        assert!(page("https://www.instagram.com/some.one/reel/CWqAgUZgCku/"));
+        assert!(!page("https://www.instagram.com/someone/reels/"));
+        assert!(!page("https://www.instagram.com/someone/tagged/"));
     }
 
     #[test]

@@ -23,10 +23,14 @@ pub struct GalleryAdd {
     pub name: String,
     pub limit: Option<u64>,
     pub start_now: bool,
+    /// What the browser's request for the page carried ([`GalleryDialog::with_context`]).
+    pub context: mdm_ipc::Command,
 }
 
 pub struct GalleryDialog {
     page: String,
+    /// The browser's request context, and the page it came for.
+    context: Option<(String, mdm_ipc::Command)>,
     folder: String,
     limit: String,
     install: Option<Slot<mdm_tools::Installed>>,
@@ -56,6 +60,7 @@ impl GalleryDialog {
     pub fn new(folder: PathBuf, page: &str) -> Self {
         GalleryDialog {
             page: page.to_owned(),
+            context: None,
             folder: folder.display().to_string(),
             limit: String::new(),
             install: None,
@@ -70,6 +75,21 @@ impl GalleryDialog {
             tool_wanted: 0,
             phone_limit: None,
         }
+    }
+
+    /// With what the browser's request for the page carried (its sign-in there, #2730), used
+    /// while the address stays the one it came for.
+    pub fn with_context(mut self, context: mdm_ipc::Command) -> Self {
+        self.context = Some((self.page.trim().to_owned(), context));
+        self
+    }
+
+    fn context(&self) -> mdm_ipc::Command {
+        self.context
+            .as_ref()
+            .filter(|(page, _)| *page == self.page.trim())
+            .map(|(_, c)| c.clone())
+            .unwrap_or_default()
     }
 
     /// Each frame: gallery-dl as the shared status has it now (helperstatus.rs), taken when a
@@ -154,6 +174,7 @@ impl GalleryDialog {
                     page,
                     limit: self.limit.trim().parse().ok().filter(|n| *n > 0),
                     start_now: self.start_now.unwrap_or(true),
+                    context: self.context(),
                 })
             }
         }

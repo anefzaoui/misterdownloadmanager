@@ -1115,6 +1115,17 @@ impl Claims {
     }
 }
 
+/// The folder an automation request named for a post that turned out to be photos (#2730), as it
+/// named it for the video window (#3163).
+fn photos_folder(context: &ipc::Command) -> Option<PathBuf> {
+    context
+        .dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+}
+
 /// What one row claims on the disk: the files of a torrent with a record, else its path.
 fn item_claims(item: &Item, paths: &mut Vec<PathBuf>) {
     if let Some(spec) = &item.torrent
@@ -11463,7 +11474,7 @@ impl App {
             String::new(),
             None,
             None,
-            Default::default(),
+            add.context,
             // i18n: where a download came from, in its log: an image gallery, by gallery-dl
             crate::i18n::mark("from a gallery (gallery-dl)"),
         );
@@ -22489,7 +22500,24 @@ impl App {
                 self.dirty = true;
             }
             match outcome {
-                Outcome::Open => {}
+                // A post of photos (Instagram's, #2730): gallery-dl's, in this window's place.
+                // One open already is answered first: this window waits until then.
+                Outcome::Open => {
+                    if self.gallery_dlg.is_none()
+                        && let Some((page, context)) = v.take_photos()
+                    {
+                        tracing::info!("video: a post of photos, taken to Download a gallery");
+                        self.video_dlg = None;
+                        let dir = photos_folder(&context).unwrap_or_else(|| {
+                            self.settings
+                                .category_dir(Category::General, &self.downloads)
+                        });
+                        self.gallery_dlg = Some(
+                            crate::gallerydlg::GalleryDialog::new(dir, &page).with_context(context),
+                        );
+                        ctx.request_repaint();
+                    }
+                }
                 Outcome::Closed => self.video_dlg = None,
                 Outcome::Done(out) => {
                     let send_to = v.send_to.take().and_then(|i| peers.get(i).cloned());

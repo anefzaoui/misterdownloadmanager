@@ -20,6 +20,10 @@ If the button turns amber and says **Open the post to download it**, open the po
 
 If MDM says *This video needs you to be signed in*, choose your browser in **Options → Sites Logins → Cookies for video sites** (Firefox on Windows: Chrome, Edge and Brave keep their cookies locked there) or **From a file** with a `cookies.txt` you exported, sign in to Instagram in it, and look the video up again. See [How do I download a video that needs me signed in?](guide-video-signed-in.md)
 
+## A post of photos
+
+Give MDM the post's link the same way. A post's link doesn't say whether it holds photos or a video, so **Download video from a page** looks first; when the post has no video, **Download a gallery** opens in its place with the same link, and saves the photos with gallery-dl. See [Image galleries](galleries.md).
+
 ## On a phone
 
 In MDM for Android, share the reel from Instagram's app to MDM, or open it in MDM's own browser. When Instagram gives nothing, MDM says *Instagram didn't give this video: it may want you signed in, or it is limiting requests for a while.* Sign in with MDM's browser, or look it up again later. See [MDM on Android](android.md).
