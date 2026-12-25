@@ -295,7 +295,10 @@ fn system_matcher() -> hyper_util::client::proxy::matcher::Matcher {
 }
 
 /// The matcher for Windows' manual proxy: `server` is its `ProxyServer` value (None: off) and
-/// `bypass` its `ProxyOverride`, read as hyper-util reads them, the environment left out.
+/// `bypass` its `ProxyOverride`, the environment left out. A lone `host:port` serves every
+/// address; of one proxy per protocol (`http=host:port;https=…;socks=…`) each address takes its
+/// own, else one listed without a protocol, else the SOCKS one. Browsers speak SOCKS4 to that one;
+/// SOCKS5 is taken here, as Get System does.
 #[cfg(any(windows, test))]
 fn windows_matcher(
     server: Option<&str>,
@@ -305,9 +308,28 @@ fn windows_matcher(
     let Some(server) = server.map(str::trim).filter(|s| !s.is_empty()) else {
         return builder.build();
     };
+    let entries: Vec<&str> = server.split(';').map(str::trim).collect();
+    let plain = entries
+        .iter()
+        .find(|e| !e.is_empty() && !e.contains('='))
+        .copied();
+    let named = |key: &str| {
+        entries.iter().find_map(|e| {
+            let (k, v) = e.split_once('=')?;
+            (k.trim().eq_ignore_ascii_case(key) && !v.trim().is_empty()).then(|| v.trim())
+        })
+    };
+    let socks = || match named("socks")? {
+        at if at.contains("://") => Some(at.to_owned()),
+        at => Some(format!("socks5h://{at}")),
+    };
+    let proxy = |scheme: &str| {
+        let own = named(scheme).or(plain).map(str::to_owned);
+        own.or_else(socks).unwrap_or_default()
+    };
     builder
-        .http(server.to_owned())
-        .https(server.to_owned())
+        .http(proxy("http"))
+        .https(proxy("https"))
         .no(bypass.map(windows_bypass).unwrap_or_default())
         .build()
 }
@@ -742,6 +764,50 @@ mod tests {
             windows_bypass("*.a.example; 10.*;b.example;"),
             "a.example,10.0.0.0/8,b.example"
         );
+    }
+
+    /// Windows keeps one proxy for everything, or one for each protocol (`http=…;https=…;socks=…`):
+    /// each address goes through its own, else the SOCKS one, else straight to the server.
+    #[test]
+    fn windows_proxies_per_protocol_each_carry_their_own() {
+        let goes = |server: &str, url: &str| {
+            windows_matcher(Some(server), None)
+                .intercept(&url.parse().unwrap())
+                .map(|i| i.uri().to_string())
+        };
+        let (a, b) = ("http://a.example:1/", "http://b.example:2/");
+        let socks = "socks5h://s.example:3/";
+        for (server, http, https) in [
+            ("a.example:1", Some(a), Some(a)),
+            ("http://a.example:1", Some(a), Some(a)),
+            ("http=a.example:1;https=b.example:2", Some(a), Some(b)),
+            (
+                "ftp=f.example:21;http=a.example:1;https=b.example:2;socks=s.example:3",
+                Some(a),
+                Some(b),
+            ),
+            ("http=a.example:1;b.example:2", Some(a), Some(b)),
+            ("http=a.example:1", Some(a), None),
+            ("https=b.example:2", None, Some(b)),
+            ("socks=s.example:3", Some(socks), Some(socks)),
+            ("http=a.example:1;socks=s.example:3", Some(a), Some(socks)),
+            ("http=;socks=s.example:3", Some(socks), Some(socks)),
+            (
+                " HTTP = http://a.example:1/ ; Socks=socks4://s.example:3 ;",
+                Some(a),
+                Some("socks4://s.example:3/"),
+            ),
+            ("ftp=f.example:21", None, None),
+        ] {
+            assert_eq!(
+                (
+                    goes(server, "http://files.example.org/a.zip").as_deref(),
+                    goes(server, "https://files.example.org/a.zip").as_deref()
+                ),
+                (http, https),
+                "{server}"
+            );
+        }
     }
 
     fn nic(name: &str, v4: &[&str], v6: &[&str], local: &[&str]) -> Adapter {
