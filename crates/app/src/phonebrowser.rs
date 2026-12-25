@@ -893,7 +893,7 @@ pub fn texts_json() -> String {
         // i18n: the phone's browser's settings: under "Draw pages without the graphics chip", once MDM turned it on by itself
         "MDM turned this on because pages weren't drawn on this phone. Pages are slower, and videos inside a page show only in full screen.",
         // i18n: the phone's browser: a snackbar: MDM turned "Draw pages without the graphics chip" on by itself
-        "Pages stayed black on this phone, so MDM now draws them without the graphics chip.",
+        "Pages weren't drawn on this phone, so MDM now draws them without the graphics chip.",
         // i18n: the phone's browser's settings: the search engine
         "Search engine",
         // i18n: the phone's browser's settings: the page new tabs open

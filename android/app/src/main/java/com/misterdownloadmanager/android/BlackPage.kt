@@ -254,7 +254,12 @@ class PageLook<P : Any>(
         if (undrawn == 0f) {
             when {
                 phase == Phase.FIRST -> over = true
-                phase == Phase.AGAIN -> end(Verdict.CHIP)
+                // On a busy phone this may still be the try's picture, not the chip's: only its
+                // last look says the chip shows the page.
+                phase == Phase.AGAIN -> {
+                    lit = 0
+                    next()
+                }
                 pageSilent -> end(Verdict.ONCE)
                 givenBack -> end(Verdict.KEEP)
                 else -> {
@@ -338,7 +343,7 @@ class PageLook<P : Any>(
         val BEFORE = longArrayOf(3000, 3000, 5000)
 
         /** With the chip once more: the page is there to be drawn, so soon. */
-        val ONCE_MORE = longArrayOf(1000, 1500, 1500)
+        val ONCE_MORE = longArrayOf(1000, 1500, 1500, 1500)
 
         /** Looks that must all say so. */
         const val SURE = 3
@@ -348,6 +353,53 @@ class PageLook<P : Any>(
         const val PLACE_MS = 1500L
         const val PICTURE_MS = 5000L
         const val PAGE_MS = 4000L
+    }
+}
+
+/**
+ * What of MDM's own lies over the whole page (the tabs, the settings, a full screen video), from
+ * the moment it opens until it is no longer drawn: a picture taken meanwhile isn't the page's.
+ * `drawn`: whether a view is still on the screen. `uncovered` runs each time the page has the
+ * screen to itself again. Main thread only.
+ */
+class PageCover<V : Any>(private val drawn: (V) -> Boolean, private val uncovered: () -> Unit) {
+    /** The open ones, the top one last. */
+    val open = ArrayList<V>()
+
+    /** Closed, on their way out. */
+    private val leaving = ArrayList<V>()
+    private var fullScreen = false
+
+    val covers: Boolean get() = open.isNotEmpty() || fullScreen || leaving.any(drawn)
+
+    /** The top one is closed; it may be drawn until [gone]. */
+    fun close(): V? = open.removeLastOrNull()?.also { leaving += it }
+
+    fun gone(v: V) {
+        leaving.remove(v)
+        settled()
+    }
+
+    fun fullScreen(on: Boolean) {
+        fullScreen = on
+        if (!on) settled()
+    }
+
+    /** The screen is built anew: none of MDM's own views is on it. */
+    fun clear() {
+        open.clear()
+        leaving.clear()
+    }
+
+    private fun settled() {
+        if (!covers) uncovered()
+    }
+
+    companion object {
+        /** The page is uncovered: on with its `look`, or a new one (`anew`) when that is over. One that needed the try (`tried`) stays as it is. */
+        fun resume(look: PageLook<*>?, tried: Boolean, anew: () -> Unit) {
+            if (look != null && !look.isOver) look.uncovered() else if (!tried) anew()
+        }
     }
 }
 
@@ -376,6 +428,12 @@ object DrawChoice {
 
     /** A choice made before the version was known (Settings open with no page yet), now that it is; null: nothing to write. */
     fun completed(kept: String?, version: String): String? = if (kept == AUTO || kept == CHIP) kept + version else null
+
+    /**
+     * Whether the person is still to be told of MDM's choice: it was made as the drawing hung
+     * (`hung`), and the app was closed since (not `here`, in this very run), so nothing was said.
+     */
+    fun tells(hung: Boolean, here: Boolean, kept: String?, version: String?): Boolean = hung && !here && isFound(kept, version)
 
     private fun holds(kept: String?, how: String, version: String?) =
         kept != null && kept.startsWith(how) && (version == null || kept == how || kept == how + version)
