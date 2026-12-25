@@ -512,9 +512,7 @@ impl App {
         };
         let out = kit::app_bar(ui, bar, egui::Id::unique("phone-settings-bar"), &spec);
         // Back leaves the search first (the app's Back reaches this page as Escape).
-        let back = searching
-            && (out.nav
-                || ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)));
+        let back = searching && (out.nav || (!kit::covered(ui.ctx()) && kit::take_back(ui.ctx())));
         if out.action == Some(0) && !searching {
             query = Some(String::new());
         }

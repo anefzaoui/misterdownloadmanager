@@ -5327,8 +5327,8 @@ pub fn edit_light(
 
 /// A whole number in `min..=max` typed in a box (the one number box of the dialogs): digits
 /// only, no longer than `max` has; Up / Down step it by 1, Page Up / Down by 10; out of range,
-/// its frame is red while typed and it comes back into range, visibly, when the box is left.
-/// [`number_in`] reads it.
+/// its frame is red while typed and it comes back into range, visibly, when the box is left;
+/// left empty, to the number it had when it was entered. [`number_in`] reads it.
 #[allow(clippy::too_many_arguments)]
 pub fn number_field(
     ui: &mut Ui,
@@ -5428,7 +5428,8 @@ pub fn field_text(ui: &mut Ui, rc: Rect, value: &mut String, enabled: bool) -> R
 }
 
 /// A number box's text and keys: digits only, no longer than `max` has; Up / Down step it by 1,
-/// Page Up / Down by 10; left, it comes back into `min..=max`.
+/// Page Up / Down by 10; left, it comes back into `min..=max`, or left empty to the number it
+/// had when it was entered: nothing typed is no wish for the smallest number.
 fn number_text(
     ui: &mut Ui,
     rc: Rect,
@@ -5437,9 +5438,17 @@ fn number_text(
     max: u64,
     enabled: bool,
 ) -> Response {
+    let before = value.clone();
     let resp = field_text(ui, rc, value, enabled);
     value.retain(|c| c.is_ascii_digit());
     value.truncate(max.to_string().len());
+    // The text the box was entered with, and the last pass that saw the focus in it: an older
+    // one is from a window closed since.
+    let (pass, kept) = (ui.ctx().cumulative_pass_nr(), resp.id.with("entered-with"));
+    let entered = ui
+        .data(|d| d.get_temp::<(u64, String)>(kept))
+        .filter(|(at, _)| (*at..=at.saturating_add(1)).contains(&pass))
+        .map_or(before, |(_, text)| text);
     if resp.has_focus() {
         keep_keys(ui, &resp, false, true, false);
         let n = value.parse::<u64>().unwrap_or(min) as i64;
@@ -5457,8 +5466,11 @@ fn number_text(
         if step != 0 {
             *value = (n + step).clamp(min as i64, max as i64).to_string();
         }
-    }
-    if resp.lost_focus() {
+        ui.data_mut(|d| d.insert_temp(kept, (pass, entered)));
+    } else if resp.lost_focus() {
+        if value.is_empty() {
+            *value = entered;
+        }
         *value = number_in(value, min, max).to_string();
     }
     resp
@@ -6197,13 +6209,18 @@ pub fn enter_pressed(ui: &Ui) -> bool {
 }
 
 /// Escape that no control took first (an open list or picker closes itself): a dialog's Cancel.
+/// On the phone it is Back, for the window in front only, not for one under it.
 pub fn escape_pressed(ui: &Ui) -> bool {
     ui.input(|i| i.key_pressed(egui::Key::Escape))
+        && !crate::phonekit::covered_layer(ui.ctx(), ui.layer_id().id)
 }
 
 /// Take `key` (without modifiers) for a control that answers it, so the dialog under it doesn't
 /// too: Escape closes an open list, not the window; Enter in a multi-line box is a new line.
 pub fn take_key(ui: &Ui, key: egui::Key) -> bool {
+    if key == egui::Key::Escape && crate::phonekit::covered_layer(ui.ctx(), ui.layer_id().id) {
+        return false;
+    }
     ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key))
 }
 
