@@ -274,7 +274,8 @@ its type, or with a file name, still goes to Add link). What it does for a user:
 - **The screen:** the address bar (search or address, the security sign, the shield with the
   page's blocked count) with its loading bar (WebView's real progress, shown after 300 ms and
   for 500 ms at least), the page, then Back, Forward, Reload or Stop, the tabs and the menu at
-  the bottom. The tab switcher shows the tabs as a grid or a list, the private ones apart, with
+  the bottom. The address bar can stand over those buttons instead (`placeBar`, the setting
+  `barAtBottom`): the same views are moved, so the page isn't made again. The tab switcher shows the tabs as a grid or a list, the private ones apart, with
   New tab and Close all. The menu's sheet: New tab, New private tab, Home, Share, Find in page,
   Desktop site, Open in another app, Copy address, Add to MDM, History, Downloads and Settings.
   A long press on a link or a picture opens its sheet (new tab, private tab, copy, share,

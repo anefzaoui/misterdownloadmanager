@@ -31,6 +31,7 @@ TEST=com.misterdownloadmanager.android.TEST_DOWNLOAD
 LAB=http://10.0.2.2:8090
 # Every adb call bounded, `wait_for`, MDM's transfer job.
 . "$(dirname "$0")/../android/device.sh"
+. "$(dirname "$0")/../android/bar-steps.sh"
 . "$(dirname "$0")/../android/update-steps.sh"
 trap update_server_stop EXIT
 
@@ -162,6 +163,48 @@ handed() {
   back
 }
 
+# The browser's address bar at the top and at the bottom (docs/android-browser.md), in light and
+# dark: over a page, typed in with the keyboard up, on its side, and its choice in the settings.
+bar_pictures() {
+  local lang=$1 where mode m field
+  adb shell settings put secure show_ime_with_hard_keyboard 1
+  for where in top bottom; do
+    [ "$where" = bottom ] && bar_seed true || bar_seed false
+    bar_open
+    sleep 10
+    for mode in no yes; do
+      night "$mode"
+      [ "$mode" = yes ] && m=dark || m=light
+      shot "$lang-$m-bar-$where"
+      field="10.0.2.2:8090/page?title=Field%20recordings&files=60"
+      tap_view "$field" || fail "no address in the bar ($lang, $where)"
+      sleep 3
+      shot "$lang-$m-bar-$where-typing"
+      # The keyboard, then the address left.
+      back
+      back
+      adb shell settings put system user_rotation 1
+      sleep 4
+      shot "$lang-$m-bar-$where-landscape"
+      adb shell settings put system user_rotation 0
+      sleep 4
+    done
+    night no
+  done
+  for mode in no yes; do
+    night "$mode"
+    [ "$mode" = yes ] && m=dark || m=light
+    show browser-settings 4
+    adb shell input swipe 500 1400 500 500 600
+    sleep 2
+    shot "$lang-$m-bar-settings"
+    back
+  done
+  night no
+  bar_seed false
+  adb shell settings delete secure show_ime_with_hard_keyboard > /dev/null
+}
+
 # Click'n'Load (docs/android-browser.md), in light and dark: its switch in Settings → Link
 # grabber, the question about the site whose page sent links, and Link grabber with them. The page
 # is opened once: a site brings MDM in front once a minute.
@@ -227,6 +270,7 @@ for lang in $LANGS; do
   sleep 3
   night no
   handed "$lang"
+  bar_pictures "$lang"
   click_n_load "$lang"
   if [ "$lang" = en ]; then
     echo "== en, a tablet's screen (800 x 1280 dp)"

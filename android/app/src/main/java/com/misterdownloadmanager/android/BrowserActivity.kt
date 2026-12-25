@@ -94,6 +94,15 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     /** The browser's own bar and MDM's bottom bar under it: hidden while the page scrolls down. */
     private lateinit var bars: LinearLayout
     private lateinit var nav: LinearLayout
+    /** The address bar (the lock, the address, the shield), at the top or at the bottom ([placeBar]). */
+    private lateinit var addressBar: LinearLayout
+    /** Where it is now: at the bottom. */
+    private var barLow = false
+    /** The address it last showed, without its fragment ([keepBarInSight]). */
+    private var barUrl = ""
+    /** A finger moves up or down the page, or did until this moment (uptime, in ms): the page scrolls by hand. */
+    private var draggedUntil = 0L
+    private var dragFrom = 0f
     private var barsHidden = false
     /**
      * A phone on its side (or a tablet): MDM's pages on a rail along the reading's start, the
@@ -384,6 +393,8 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             marginStart = k.dp(4)
         })
         column.addView(top, k.matchWrap())
+        addressBar = top
+        barLow = false
 
         // The loading bar: real progress (WebView's), shown after 300 ms, for 500 ms at least.
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -556,6 +567,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             bars.addView(nav, k.matchWrap())
             column.addView(bars, k.matchWrap())
         }
+        placeBar()
         // Edge to edge: the bars stand clear of the status and navigation bars and the keyboard.
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -578,6 +590,31 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         }
         root.setBackgroundColor(k.surface)
         setContentView(root)
+    }
+
+    /**
+     * The address bar where the setting has it. At the bottom, it stands over the browser's
+     * buttons with the loading bar on it and find in page above it; on its side the screen has
+     * no bars below, so they stand under the page themselves. The keyboard lifts all of it
+     * (the insets), and a private tab still says so at the top.
+     */
+    private fun placeBar() {
+        val low = Browser.barAtBottom
+        if (low == barLow) return
+        barLow = low
+        if (barsHidden) barsShown(true, animate = false)
+        val moved = listOf(findBar, progress, addressBar)
+        // Each keeps its size where it goes (addView takes a view's own LayoutParams).
+        moved.forEach { (it.parent as? ViewGroup)?.removeView(it) }
+        when {
+            !low -> {
+                column.addView(addressBar, 0)
+                column.addView(progress, 1)
+                column.addView(findBar, column.indexOfChild(privateBar) + 1)
+            }
+            wide -> moved.forEach { column.addView(it) }
+            else -> moved.forEachIndexed { i, v -> bars.addView(v, i) }
+        }
     }
 
     /**
@@ -665,8 +702,38 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
      */
     private fun pageScrolled(w: WebView, dy: Int, y: Int) {
         if (wide) return
+        // With the bars go the address and find in page when they are there: not while one is
+        // used, not before the page is there, and only by a finger. A page that scrolled itself
+        // could take the address away and draw one of its own.
+        if (barLow && !barsHidden) {
+            val t = BrowserTabs.current
+            if (address.hasFocus() || findBar.visibility == View.VISIBLE) return
+            if (t == null || t.loading || t.error != null) return
+            if (android.os.SystemClock.uptimeMillis() > draggedUntil) return
+        }
         if (dy > k.dp(6) && !barsHidden && y > k.dp(64) && roomBelow(w) > bars.height) barsShown(false)
         else if ((dy < -k.dp(6) || y <= 0) && barsHidden) barsShown(true)
+    }
+
+    /** The address bar at the bottom comes back for another address, a page on its way and an error: whose page it is, is always said. */
+    private fun keepBarInSight(tab: BrowserTab) {
+        val url = tab.url.substringBefore('#')
+        val other = url != barUrl
+        barUrl = url
+        if (barLow && barsHidden && (other || tab.loading || tab.error != null)) barsShown(true, animate = false)
+    }
+
+    /** Whether the page is scrolled by hand: from a finger's move of 8 dp until its fling is over. */
+    private fun dragged(e: android.view.MotionEvent) {
+        val now = android.os.SystemClock.uptimeMillis()
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                dragFrom = e.rawY
+                draggedUntil = 0
+            }
+            android.view.MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(e.rawY - dragFrom) > k.dp(8)) draggedUntil = Long.MAX_VALUE
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> if (draggedUntil > 0) draggedUntil = now + 1500
+        }
     }
 
     /** How much of `w`'s page is left below what it shows (a tab's are PageViews). */
@@ -817,7 +884,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         pageHolder.addView(w, k.frameMatch())
         if (!t.painted) coverPage()
         w.setOnScrollChangeListener { _, _, y, _, oldY -> pageScrolled(w, y - oldY, y) }
-        w.setOnTouchListener { v, e -> pulled(v as WebView, e); false }
+        w.setOnTouchListener { v, e -> dragged(e); pulled(v as WebView, e); false }
         if (barsHidden) barsShown(true, animate = false)
         w.onResume()
         if (t.url.isEmpty() && t.private) privateIntro()
@@ -1002,6 +1069,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             show(tab)
             return
         }
+        keepBarInSight(tab)
         showAddress(tab)
         val https = tab.url.startsWith("https://")
         val plain = tab.url.startsWith("http://")
@@ -1058,6 +1126,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     private fun offered(url: String): Boolean = url.isEmpty() || BrowserNative.nativeRefused(url) == null
 
     private fun refresh() {
+        placeBar()
         BrowserTabs.current?.let { tabChanged(it) }
         overlays.lastOrNull()?.let { top ->
             when (top.tag) {
@@ -1341,6 +1410,13 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         val custom = Browser.get("home").orEmpty()
         body.addView(k.row(null, tr("The search engine's page"), Browser.engine.home, if (custom.isEmpty()) checkView() else null) { Browser.set("home", "") }, k.matchWrap())
         body.addView(k.row(null, tr("An address"), custom.ifEmpty { null }, if (custom.isNotEmpty()) checkView() else null) { homeDialog(custom) }, k.matchWrap())
+        header(tr("Address bar"))
+        for ((name, low) in listOf(tr("At the top") to false, tr("At the bottom") to true)) {
+            val on = low == Browser.barAtBottom
+            body.addView(k.row(null, name, null, if (on) checkView() else null) {
+                Browser.set("barAtBottom", if (low) "1" else "0")
+            }.apply { if (on) contentDescription = "$name ✓" }, k.matchWrap())
+        }
         header(tr("History"))
         body.addView(k.row(Glyph.Kind.HISTORY, tr("Clear history"), null) {
             Browser.History.clear()

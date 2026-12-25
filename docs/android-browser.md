@@ -6,7 +6,8 @@ start.
 
 ## Browsing
 
-- Type an address or a search in the bar at the top and press **Go**. Searches go to
+- Type an address or a search in the bar at the top (or [at the bottom](#the-address-bar-at-the-bottom))
+  and press **Go**. Searches go to
   Google to begin with, and a new tab opens Google's page; choose another search engine in the
   browser's **Settings**.
 - **Back**, **Forward**, **Reload** (or **Stop** while a page loads), the **tabs** and the
@@ -41,6 +42,19 @@ desktop browser's private window).
 
 Tabs you aren't looking at keep their place: after a while they let their page go to save
 memory, and load it again when you come back to them.
+
+## The address bar at the bottom
+
+It comes in the version after 0.6.1. In the browser's menu, choose **Settings**, then under
+**Address bar** choose **At the bottom**. The bar then stands over the browser's buttons, in your
+thumb's reach, on a phone held upright, on its side and on a tablet. It is at the top until you
+choose.
+
+- The keyboard lifts the bar, so you see what you type. **Find in page** stands over it.
+- As you scroll down a page, the bar goes with the buttons and leaves the page the whole screen; scroll
+  up a little and it is back. It stays while you type or find in the page, and when a page scrolls
+  by itself. It comes back for every new page, so you always see whose page you are on.
+- A private tab still says so at the top.
 
 ## Downloads and videos
 

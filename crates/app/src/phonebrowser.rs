@@ -898,6 +898,12 @@ pub fn texts_json() -> String {
         "Search engine",
         // i18n: the phone's browser's settings: the page new tabs open
         "Home page",
+        // i18n: the phone's browser's settings: a heading: where the bar with the web address stands; the choices under it are "At the top" and "At the bottom"
+        "Address bar",
+        // i18n: the phone's browser's settings: "Address bar": over the page
+        "At the top",
+        // i18n: the phone's browser's settings: "Address bar": under the page, in a thumb's reach
+        "At the bottom",
         // i18n: the phone's browser's settings: home page: the search engine's own page
         "The search engine's page",
         // i18n: the phone's browser's settings: home page: an address the person types

@@ -997,6 +997,8 @@ GET /page?<any of>
                    a link: to /gen/1K files, as a big page gives Link grabber: two in five a split
                    archive's volumes (setK.part1.rar, setK.part2.rar), the others fileK.zip,
                    clipK.mp4, docK.pdf
+    selfscroll=1   the page scrolls down by itself, a little every 100 ms (with files, so that it
+                   can): a phone browser's bars must not go for it
     pathlen=L      with files: /gen/1K/<folder>/fileK.zip?seed=K instead, each path L characters
                    long, its folder's name made that long
     images=1       a gallery for the add-on's Find images (#1781), pictures made by image=WxH:
