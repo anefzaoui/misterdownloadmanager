@@ -23,6 +23,10 @@ use crate::torrentsleft::{Record, Turn};
 pub struct TorrentSpec {
     /// The info hash, 40 hex digits; the .torrent itself is in [`torrent_file`].
     pub hash: String,
+    /// Added from a magnet link, not a .torrent file (its row's address is a magnet link either
+    /// way). False on rows added before this was kept.
+    #[serde(default)]
+    pub from_magnet: bool,
     /// The chosen files (indexes into the torrent's list); None: all of them.
     pub files: Option<Vec<usize>>,
     /// Where its files go (a multi-file torrent's own folder included).
@@ -553,10 +557,11 @@ pub fn preview_file(spec: &TorrentSpec) -> Option<PathBuf> {
             .map(|f| (!f.padding).then_some((f.path, f.size)))
             .collect()
     });
+    let on = chosen_flags(spec.files.as_deref(), files.len());
     files
         .iter()
         .enumerate()
-        .filter(|(i, _)| spec.files.as_ref().is_none_or(|chosen| chosen.contains(i)))
+        .filter(|(i, _)| on[*i])
         .filter_map(|(_, f)| f.as_ref())
         // Only a plain path inside the torrent's folder.
         .filter(|(p, _)| {
@@ -958,6 +963,9 @@ struct Unrecorded {
     record: Option<Record>,
     /// Written down without a look at its files ([`Host::write_deletes_down`]).
     bare: bool,
+    /// The disk refused to write it down (a full one): tried again as its files go
+    /// ([`Host::write_refused`]).
+    refused: bool,
 }
 
 /// The deletes not written down yet, by info hash.
@@ -1911,7 +1919,7 @@ impl Host {
             let _writing = host.writing.lock().unwrap();
             let recording = host.recording.lock().unwrap().clone();
             if let Some(dir) = crate::torrentsleft::folder() {
-                for (hash, r) in recording.into_iter().filter(|(_, r)| !r.bare) {
+                for (hash, r) in recording.into_iter().filter(|(_, r)| !r.bare && !r.refused) {
                     write_record(&dir, &hash, r.record.as_ref());
                     if let Some(r) = host.recording.lock().unwrap().get_mut(&hash) {
                         r.bare = true;
@@ -1929,7 +1937,48 @@ impl Host {
 
     /// Whether [`Host::write_deletes_down`] has something to write.
     pub fn unwritten_deletes(&self) -> bool {
-        self.recording.lock().unwrap().values().any(|r| !r.bare)
+        (self.recording.lock().unwrap().values()).any(|r| !r.bare && !r.refused)
+    }
+
+    /// Whether a delete under way is one the disk refused to write down: no later start would
+    /// know of what is left of it.
+    pub fn refused_deletes(&self) -> bool {
+        self.recording.lock().unwrap().values().any(|r| r.refused)
+    }
+
+    /// The deletes the disk refused to write down in `dir` are written down once it takes them:
+    /// the files that go make room. Tried now and then beside the deletes, on one thread for all
+    /// of them, until none is left.
+    fn write_refused(&self, dir: &Path) {
+        let (host, dir) = (self.clone(), dir.to_owned());
+        let trying = std::thread::Builder::new()
+            .name("delete records".into())
+            .spawn(move || {
+                let mut pause = crate::deleter::TRY_AGAIN;
+                loop {
+                    std::thread::sleep(pause);
+                    let _writing = host.writing.lock().unwrap_or_else(|e| e.into_inner());
+                    let refused: Vec<Record> = (host.recording.lock().unwrap().values())
+                        .filter(|r| r.refused)
+                        .filter_map(|r| r.record.clone())
+                        .collect();
+                    if refused.is_empty() {
+                        return;
+                    }
+                    let began = std::time::Instant::now();
+                    for record in refused {
+                        if record.write(&dir).is_err() {
+                            break;
+                        }
+                        (host.recording.lock().unwrap()).remove(&record.spec.hash);
+                    }
+                    // Long records are a small part of the work, however often they are refused.
+                    pause = crate::deleter::TRY_AGAIN.max(10 * began.elapsed());
+                }
+            });
+        if let Err(e) = trying {
+            tracing::warn!("torrents: no thread to write the deletes down on ({e})");
+        }
     }
 
     /// The delete of `hash` written down in `dir`, its files as they are now.
@@ -1939,8 +1988,21 @@ impl Host {
             r.note(payload(&r.spec, &r.dest, file));
         }
         let _writing = self.writing.lock().unwrap();
-        write_record(dir, hash, record.as_ref());
-        self.recording.lock().unwrap().remove(hash);
+        let written = write_record(dir, hash, record.as_ref());
+        let mut recording = self.recording.lock().unwrap();
+        if written {
+            recording.remove(hash);
+        } else {
+            let first = !recording.values().any(|r| r.refused);
+            if let Some(r) = recording.get_mut(hash) {
+                r.record = record.clone();
+                r.refused = true;
+            }
+            if first {
+                self.write_refused(dir);
+            }
+        }
+        drop(recording);
         record
     }
 
@@ -1965,6 +2027,7 @@ impl Host {
                     since: std::time::Instant::now(),
                     record,
                     bare: false,
+                    refused: false,
                 },
             );
         }
@@ -2089,8 +2152,13 @@ impl Host {
             }
             // Its files are gone, or were said to stay.
             if let Some(dir) = records {
-                let hash = spec.hash.clone();
-                let over = move || crate::torrentsleft::remove(&dir, &hash);
+                let (host, hash) = (host.clone(), spec.hash.clone());
+                let over = move || {
+                    // One the disk refused to the end: not written any more from here on.
+                    let _writing = host.writing.lock().unwrap_or_else(|e| e.into_inner());
+                    host.recording.lock().unwrap().remove(&hash);
+                    crate::torrentsleft::remove(&dir, &hash);
+                };
                 let _ = tokio::task::spawn_blocking(over).await;
             }
             // Keep both the hash and its paths reserved until every old side effect is done.
@@ -2121,16 +2189,20 @@ fn payload(spec: &TorrentSpec, dest: &Path, file: Option<&Path>) -> Vec<PathBuf>
     }
 }
 
-/// `record` written in `dir`; None: an older one of that torrent goes.
-fn write_record(dir: &Path, hash: &str, record: Option<&Record>) {
+/// `record` written in `dir`; None: an older one of that torrent goes. False when the disk
+/// refused it.
+fn write_record(dir: &Path, hash: &str, record: Option<&Record>) -> bool {
     match record {
         // The files go all the same (a full disk is why they are deleted, maybe).
-        Some(r) => {
-            if let Err(e) = r.write(dir) {
+        Some(r) => (r.write(dir))
+            .inspect_err(|e| {
                 tracing::warn!("torrents: what is being deleted can't be written down ({e})");
-            }
+            })
+            .is_ok(),
+        None => {
+            crate::torrentsleft::remove(dir, hash);
+            true
         }
-        None => crate::torrentsleft::remove(dir, hash),
     }
 }
 
@@ -3003,32 +3075,6 @@ impl Run {
     }
 }
 
-/// A peer's program as its torrent's Peers tab shows it, said encrypted when its connection is
-/// (#2654); the desktop's and the phone's.
-pub fn peer_client_text(q: &mdm_torrent::Peer) -> String {
-    let client = q.client.as_deref().unwrap_or("");
-    match (q.encrypted, client.is_empty()) {
-        (false, _) => client.to_owned(),
-        // i18n: a torrent's Peers tab: the connection to this peer is encrypted (its program unknown)
-        (true, true) => crate::i18n::t("Encrypted").to_owned(),
-        (true, false) => crate::i18n::fmt(
-            // i18n: a torrent's Peers tab: {client} = the peer's torrent program (e.g. qBittorrent 5.0), and the connection to it is encrypted
-            crate::i18n::t("{client}, encrypted"),
-            &[("client", client)],
-        ),
-    }
-}
-
-/// A torrent's Peers tab's Encrypted column (#2654): Yes, or nothing for a plain connection.
-pub fn encrypted_text(encrypted: bool) -> &'static str {
-    if encrypted {
-        // i18n: a torrent's Peers tab, the Encrypted column: the connection to this peer is encrypted
-        crate::i18n::t("Yes")
-    } else {
-        ""
-    }
-}
-
 /// What a web seed (#2155) is doing, for its row in a torrent's Peers tab (where a peer's
 /// program is): in use, fetching now, or dropped (a piece that failed its check, a server that
 /// kept failing).
@@ -3053,15 +3099,13 @@ pub fn details_of(t: &Torrents, hash: &str) -> Option<Details> {
     let done = stats.file_done.clone();
     let (entries, chosen, piece_length) = t.seen_files(hash).unwrap_or_default();
     let swarm = t.seen_swarm(hash);
+    let on = chosen_flags(chosen.as_deref(), entries.len());
     Some(Details {
         files: entries
             .into_iter()
             .enumerate()
             .filter(|(_, f)| !f.padding)
-            .map(|(i, f)| {
-                let on = chosen.as_ref().is_none_or(|c| c.contains(&i));
-                (i, f, on, done.get(i).copied().unwrap_or(0))
-            })
+            .map(|(i, f)| (i, f, on[i], done.get(i).copied().unwrap_or(0)))
             .collect(),
         piece_length,
         peers: swarm.peers,
@@ -3107,13 +3151,14 @@ fn kept_details_from(
             .collect(),
         _ => Vec::new(),
     };
+    let chosen = chosen_flags(spec.files.as_deref(), entries.len());
     Some(Details {
         files: entries
             .into_iter()
             .enumerate()
             .filter(|(_, f)| !f.padding)
             .map(|(i, f)| {
-                let on = spec.files.as_ref().is_none_or(|c| c.contains(&i));
+                let on = chosen[i];
                 let done = match &mapped {
                     Some(m) => m.get(i).copied().unwrap_or(0).min(f.size),
                     None if complete && on => f.size,
@@ -3214,6 +3259,22 @@ pub fn url_marks_direct(url: &url::Url) -> bool {
             .any(|(k, v)| k == DIRECT_MARK && v == "direct")
 }
 
+/// Which of a torrent's `count` files are among `files` (None: all). A torrent can have tens of
+/// thousands of files with nearly all of them chosen: searching the list for each file would be
+/// a billion steps, some of them in every frame of the progress window.
+pub fn chosen_flags(files: Option<&[usize]>, count: usize) -> Vec<bool> {
+    let Some(files) = files else {
+        return vec![true; count];
+    };
+    let mut on = vec![false; count];
+    for &i in files {
+        if let Some(f) = on.get_mut(i) {
+            *f = true;
+        }
+    }
+    on
+}
+
 /// The file the list row stands for: the torrent's folder, or its one file.
 pub fn dest_for(
     meta: &mdm_torrent::Meta,
@@ -3222,11 +3283,12 @@ pub fn dest_for(
     create_subfolder: bool,
 ) -> PathBuf {
     let folder = meta.folder_in_with_subfolder(dir, create_subfolder);
+    let on = chosen_flags(files, meta.files.len());
     let chosen: Vec<&mdm_torrent::FileEntry> = meta
         .files
         .iter()
         .enumerate()
-        .filter(|(i, f)| !f.padding && files.is_none_or(|c| c.contains(i)))
+        .filter(|(i, f)| !f.padding && on[*i])
         .map(|(_, f)| f)
         .collect();
     match chosen.as_slice() {
@@ -3242,11 +3304,12 @@ pub fn remote_choice(
     meta: &mdm_torrent::Meta,
     files: Option<&[usize]>,
 ) -> (Option<Vec<String>>, u64) {
+    let on = chosen_flags(files, meta.files.len());
     let ticked: Vec<&mdm_torrent::FileEntry> = meta
         .files
         .iter()
         .enumerate()
-        .filter(|(i, f)| !f.padding && files.is_none_or(|c| c.contains(i)))
+        .filter(|(i, f)| !f.padding && on[*i])
         .map(|(_, f)| f)
         .collect();
     let size = ticked.iter().map(|f| f.size).sum();
@@ -3268,6 +3331,18 @@ pub fn remote_choice(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_chosen_files_as_flags() {
+        assert_eq!(super::chosen_flags(None, 3), [true; 3]);
+        assert_eq!(super::chosen_flags(Some(&[]), 2), [false; 2]);
+        // In any order, twice, or past the end.
+        assert_eq!(
+            super::chosen_flags(Some(&[3, 0, 3, 9]), 4),
+            [true, false, false, true]
+        );
+        assert!(super::chosen_flags(Some(&[1]), 0).is_empty());
+    }
+
     #[test]
     fn saving_a_torrent_file_copies_the_kept_one() {
         let tmp = tempfile::tempdir().unwrap();
@@ -3442,6 +3517,7 @@ mod tests {
 
     fn a_spec() -> TorrentSpec {
         TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "h".into(),
             files: None,
@@ -3769,6 +3845,14 @@ mod tests {
     async fn a_torrent_without_peers_shows_no_speed() {
         let pair = Pair::new().await;
         let mut item = pair.download(false).await;
+        // Its files are checked first, however long a busy computer takes; the time left shown
+        // then is the check's.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while pair.session.stats(&pair.hash).unwrap().phase == Phase::Checking {
+            assert!(std::time::Instant::now() < deadline, "never checked");
+            // sleep-ok: a pause between polls, under the deadline above
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
         let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
         while std::time::Instant::now() < until {
             item.poll();
@@ -3958,11 +4042,8 @@ mod tests {
         })
         .await
         .unwrap();
-        assert!(
-            crate::dialogs::told()
-                .iter()
-                .any(|(title, text)| *title == "Delete" && text.contains(&name))
-        );
+        let ours = crate::dialogs::told_with(&name);
+        assert!(ours.iter().any(|(title, _)| *title == "Delete"));
         assert_eq!(std::fs::read(file).unwrap(), b"keep metadata");
     }
 
@@ -4381,12 +4462,7 @@ mod tests {
         assert!(over.await.unwrap());
         assert_eq!(t.left(), ["a.bin", "b.bin", "sub/c.bin"]);
         assert!(!host.recording_deletes() && !host.unwritten_deletes());
-        // Other tests' messages may be there too: they are put back.
-        let (ours, others): (Vec<_>, Vec<_>) = (crate::dialogs::told().into_iter())
-            .partition(|(_, text)| text.contains("The one that broke"));
-        others
-            .into_iter()
-            .for_each(|(t, text)| crate::dialogs::tell(t, text));
+        let ours = crate::dialogs::told_with("The one that broke");
         assert_eq!(ours.len(), 1);
     }
 
@@ -4434,6 +4510,55 @@ mod tests {
                 assert_eq!(seen.try_recv(), Ok((true, true)));
             }
         }
+    }
+
+    /// #2728: a delete the disk has no room to write down (a file stands where the records go)
+    /// keeps the list's save waiting, and is written down once there is room.
+    #[tokio::test]
+    async fn a_torrents_delete_a_full_disk_refused_to_record_is_recorded_later() {
+        let t = OnDisk::new(true).await;
+        std::fs::write(&t.records, b"in the way").unwrap();
+        let host = Host::new(None);
+        let (records, hash, asked) = (t.records.clone(), t.spec.hash.clone(), host.clone());
+        let (tx, seen) = mpsc::channel();
+        host.start_delete(
+            &tokio::runtime::Handle::current(),
+            DeleteRequest {
+                spec: t.spec.clone(),
+                dest: t.folder.clone(),
+                files: true,
+                // Asked for as its files are about to go.
+                protected: Box::new(move || {
+                    let waits = asked.recording_deletes();
+                    std::fs::remove_file(&records).unwrap();
+                    let record = records.join(format!("{hash}.json"));
+                    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+                    while !record.exists() && std::time::Instant::now() < until {
+                        // sleep-ok: a poll interval
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                    let _ = tx.send((waits, record.exists()));
+                    Vec::new()
+                }),
+                name: "Set".into(),
+                file: Some(t.torrent()),
+                data: Some(t.data.clone()),
+                records: Some(t.records.clone()),
+                left: None,
+            },
+        );
+        let over = host.clone();
+        let over = tokio::task::spawn_blocking(move || {
+            over.finish_deletes(std::time::Duration::from_secs(60))
+        });
+        assert!(over.await.unwrap());
+        assert_eq!(
+            seen.try_recv(),
+            Ok((true, true)),
+            "(the list waits, recorded)"
+        );
+        assert_eq!(t.left(), [""; 0]);
+        assert!(!host.recording_deletes() && !t.recorded());
     }
 
     /// A file ticked on a torrent out of the session (finished, its session stopped while
@@ -4675,6 +4800,7 @@ mod tests {
     #[test]
     fn seeding_limits_are_reached() {
         let spec = |uploaded, seeded_secs| TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "h".into(),
             files: None,
@@ -4734,6 +4860,7 @@ mod tests {
     #[test]
     fn enough_other_seeds_stop_sharing() {
         let mut spec = TorrentSpec {
+            from_magnet: false,
             ownership: None,
             hash: "h".into(),
             files: None,
@@ -4780,26 +4907,6 @@ mod tests {
         spec.uploaded = 0;
         spec.share = Some(OwnShare::default());
         assert_eq!(sharing_limit_reached(&spec, 100, three), None);
-    }
-
-    /// #2654: an encrypted peer says so after its program, or alone when the program is unknown.
-    #[test]
-    fn an_encrypted_peer_says_so() {
-        let peer = |client: Option<&str>, encrypted| mdm_torrent::Peer {
-            addr: "1.2.3.4:6881".into(),
-            client: client.map(str::to_owned),
-            fetched: 0,
-            uploaded: 0,
-            kind: None,
-            encrypted,
-        };
-        assert_eq!(peer_client_text(&peer(Some("qB 5.0"), false)), "qB 5.0");
-        assert_eq!(
-            peer_client_text(&peer(Some("qB 5.0"), true)),
-            "qB 5.0, encrypted"
-        );
-        assert_eq!(peer_client_text(&peer(None, true)), "Encrypted");
-        assert_eq!(peer_client_text(&peer(None, false)), "");
     }
 
     /// #39: a .torrent's web address, by its path, the name the browser gave or its type.

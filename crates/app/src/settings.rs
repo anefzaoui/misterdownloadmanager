@@ -691,9 +691,15 @@ pub struct Settings {
     /// Torrent settings → "Watch this folder for .torrent files" (#2738): empty (the default):
     /// none. Each .torrent new there is added (`torrentwatch.rs`).
     pub torrent_watch_dir: String,
-    /// … "Add them without asking": straight to the Torrents folder, started, instead of Add
+    /// … "Add them without asking": straight away, as Watched folder... says, instead of Add
     /// torrent for each (off by default).
     pub torrent_watch_quiet: bool,
+    /// Watched folder...: where its torrents are saved (empty: the Torrents category's folder).
+    pub torrent_watch_save: String,
+    /// … added without starting them (they wait in the main queue), when added without asking.
+    pub torrent_watch_later: bool,
+    /// … what becomes of the .torrent once added (left where it is by default).
+    pub torrent_watch_after: crate::torrentwatch::After,
     /// Torrent settings → Banned peers (#2738): addresses torrents never connect to (a peer
     /// banned from a torrent's Peers tab lands here); empty by default.
     pub torrent_banned: Vec<String>,
@@ -1081,6 +1087,9 @@ impl Default for Settings {
             torrent_extra_trackers: Vec::new(),
             torrent_watch_dir: String::new(),
             torrent_watch_quiet: false,
+            torrent_watch_save: String::new(),
+            torrent_watch_later: false,
+            torrent_watch_after: crate::torrentwatch::After::Keep,
             torrent_banned: Vec::new(),
             torrent_excluded: Vec::new(),
             torrent_create_folder: true,
@@ -2107,6 +2116,7 @@ pub fn share_video_settings(s: &Settings) {
     mdm_tools::video::set_chapters(s.video_chapters);
     mdm_tools::video::set_split_chapters(s.video_split_chapters);
     mdm_tools::video::set_cover(s.video_cover);
+    mdm_tools::video::set_interface_language(crate::i18n::code());
     // Shared at every frame: written only when it changed.
     if *SOUND_LANGUAGE.read().unwrap_or_else(|e| e.into_inner()) != s.video_sound_language {
         *SOUND_LANGUAGE.write().unwrap_or_else(|e| e.into_inner()) = s.video_sound_language.clone();

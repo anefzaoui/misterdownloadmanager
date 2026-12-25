@@ -437,6 +437,13 @@ impl Tests {
         }
     }
 
+    /// The test under way has ended, and [`Self::poll`] hasn't seen it yet.
+    #[cfg(test)]
+    pub fn ended_unseen(&self) -> bool {
+        let running = self.running.as_ref();
+        running.is_some_and(|r| r.result.lock().unwrap().is_some())
+    }
+
     /// A test done: its outcome into the logs, and what the app does next; the next one
     /// started.
     pub fn poll(
