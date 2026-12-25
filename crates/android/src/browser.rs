@@ -69,6 +69,17 @@ pub extern "system" fn Java_com_misterdownloadmanager_android_BrowserNative_nati
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
 }
 
+/// `BrowserNative.nativeWhen(ms)`: a time as MDM's own pages say it, in the interface's language.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_misterdownloadmanager_android_BrowserNative_nativeWhen<'local>(
+    mut env: jni::EnvUnowned<'local>,
+    _this: JObject<'local>,
+    ms: jni::sys::jlong,
+) -> JString<'local> {
+    env.with_env(|env| java(env, Some(mdm_app::phonebrowser::when(ms))))
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>()
+}
+
 /// `BrowserNative.nativeDownload(json)`: a caught download to MDM; null when it was added, else
 /// why not.
 #[unsafe(no_mangle)]
