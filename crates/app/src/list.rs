@@ -1025,11 +1025,11 @@ pub fn show(
             // At the cell's right edge, vertically centred in the header.
             let cx = x1 - 9.0;
             let mid = ct + (header_h() / 2.0).floor() - 2.0;
-            for i in 0..4 {
-                let y = mid + if asc { i as f32 } else { 3.0 - i as f32 };
-                let half = i as f32;
-                fill(&p, cx - half, y, cx + half, y, SORT_ARROW());
-            }
+            let head = screen(Rect::from_min_size(
+                pos2(cx - 3.0, mid),
+                egui::vec2(7.0, 4.0),
+            ));
+            winui::arrow_head(&p, head.min, !asc, SORT_ARROW());
         } else if let Some(t) = tint {
             fill(&p, *x0, ct, x1 - 1.0, ct + header_h() - 1.0, t);
         }

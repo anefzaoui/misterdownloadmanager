@@ -42,7 +42,7 @@
 </p>
 
 <p align="center">
-  Windows 10 and 11 (x64, ARM64, 32-bit) · Linux (Ubuntu, Debian, Mint, Fedora, openSUSE, Arch and more; x86-64 and ARM64) · macOS (Apple Silicon and Intel) · Android (Google Play soon) · Windows 7 SP1<br>
+  Windows 10 and 11 (x64, ARM64, 32-bit) · Linux (Ubuntu, Debian, Mint, Fedora, openSUSE, Arch and more; x86-64 and ARM64) · macOS (Apple Silicon and Intel) · Android (on <a href="https://play.google.com/store/apps/details?id=com.misterdownloadmanager.android">Google Play</a>, or the APK) · Windows 7 SP1<br>
   87 languages · no ads, no trial, no sign-up
 </p>
 
@@ -69,7 +69,7 @@
 | --- | --- | --- | --- | --- |
 
 <p align="center">
-  <b>📱 MDM for Android: the APKs are on the download page, Google Play is coming</b><br>
+  <b>📱 MDM for Android is on <a href="https://play.google.com/store/apps/details?id=com.misterdownloadmanager.android">Google Play</a>, and the APK is on the <a href="https://github.com/anefzaoui/misterdownloadmanager/releases/latest">download page</a></b><br>
   <a href="#on-android"><img src="docs/images/android-play-shots.webp" width="920" alt="Mister Download Manager on Android: the download list, a video's quality picker, a torrent's files, resuming after a drop, queues and the scheduler, the built-in browser finding a video, and the same app on a computer"></a>
 </p>
 
