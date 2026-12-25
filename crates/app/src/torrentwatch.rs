@@ -102,6 +102,20 @@ pub struct Found {
     pub many: bool,
 }
 
+#[cfg(test)]
+impl Found {
+    /// One of this name, for the tests that add it.
+    pub fn named(name: &str) -> Found {
+        Found {
+            path: name.into(),
+            name: name.into(),
+            seen: (0, 0),
+            what: Ok(String::new()),
+            many: false,
+        }
+    }
+}
+
 /// The watched folder as the app has it: the thread that looks in it, and what it found.
 #[derive(Default)]
 pub struct Watch {

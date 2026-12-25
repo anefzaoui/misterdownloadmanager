@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use mdm_debrid::torrents::{Order, RemoteTorrent};
+use mdm_debrid::torrents::{Order, RemoteTorrent, Skip};
 use mdm_debrid::{Account, Credential, Debrid, Http, ServiceKind, Services};
 use mdm_engine::download::State;
 use mdm_engine::{Options, ServiceFault};
@@ -45,6 +45,17 @@ async fn run_with(
     folder: &Path,
     files: Option<Vec<String>>,
 ) -> (RemoteTorrent, mdm_engine::Snapshot) {
+    run_order(d, hash, folder, files, None).await
+}
+
+/// `skip`: the files left out when none were ticked.
+async fn run_order(
+    d: &Debrid,
+    hash: &str,
+    folder: &Path,
+    files: Option<Vec<String>>,
+    skip: Option<Skip>,
+) -> (RemoteTorrent, mdm_engine::Snapshot) {
     let order = Order {
         account: d.torrent_account().expect("an account").0,
         magnet: format!("magnet:?xt=urn:btih:{hash}&dn=Lab%20Show")
@@ -54,6 +65,7 @@ async fn run_with(
         folder: folder.to_owned(),
         renamed: None,
         files,
+        skip,
         net: Options {
             max_retries: 1,
             retry_delay: Duration::from_millis(50),
@@ -250,6 +262,43 @@ async fn a_ticked_file_the_service_doesnt_list_fails_rather_than_taking_all() {
     }
 }
 
+/// A magnet link sent straight to the service: the files the excluded names leave out stay there,
+/// the others come down in their places, and Real-Debrid is never asked for them.
+#[tokio::test]
+async fn excluded_files_of_a_magnet_stay_at_the_service() {
+    for service in ServiceKind::ALL.into_iter().filter(|s| s.takes_magnets()) {
+        let (lab, d) = setup(service).await;
+        let dir = tempfile::tempdir().unwrap();
+        let skip = Skip::new(|p| p.ends_with(".txt"));
+        let (t, s) = run_order(&d, "1234abcd", dir.path(), None, Some(skip)).await;
+        assert_eq!(s.state, State::Done, "{service:?}: {:?}", s.events);
+        assert_eq!(tree(dir.path()), ["Lab Show/video.mkv"], "{service:?}");
+        assert_eq!(s.size, Some(2 << 20), "{service:?}");
+        if service == ServiceKind::RealDebrid {
+            let id = t.transfer().expect("sent");
+            assert_eq!(rd_selected(&lab, &id).await.as_deref(), Some("1"));
+        }
+    }
+}
+
+/// Every file an excluded name: the download fails with why, and nothing is written.
+#[tokio::test]
+async fn a_magnet_of_excluded_files_only_fails_with_why() {
+    for service in ServiceKind::ALL.into_iter().filter(|s| s.takes_magnets()) {
+        let (lab, d) = setup(service).await;
+        let dir = tempfile::tempdir().unwrap();
+        let skip = Skip::new(|_| true);
+        let (t, s) = run_order(&d, "1234abcd", dir.path(), None, Some(skip)).await;
+        assert_eq!(s.state, State::Failed, "{service:?}: {:?}", s.events);
+        assert_eq!(t.failure(), Some(ServiceFault::EveryFileExcluded));
+        assert!(tree(dir.path()).is_empty(), "{service:?}: nothing written");
+        if service == ServiceKind::RealDebrid {
+            let id = t.transfer().expect("sent");
+            assert_eq!(rd_selected(&lab, &id).await, None, "nothing selected");
+        }
+    }
+}
+
 #[tokio::test]
 async fn a_torrent_of_one_file_goes_into_the_folder_itself() {
     // The service keeps it as `Lab Show/video.mkv`: it lands as `video.mkv`, no folder made.
@@ -353,6 +402,7 @@ async fn a_stopped_torrent_continues_from_its_transfer() {
         folder: dir.path().to_owned(),
         renamed: None,
         files: None,
+        skip: None,
         net: Options::default(),
         poll: Duration::from_millis(300),
     };

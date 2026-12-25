@@ -396,12 +396,13 @@ impl TorrentDialog {
     /// The files' tree, made from the torrent and what is chosen when first needed.
     fn phone_tree(&mut self) -> &mut crate::phonefiletree::FileTree {
         let (meta, chosen, levels) = (&self.meta, &self.chosen, &self.levels);
+        let excluded = &self.excluded;
         self.phone.tree.get_or_insert_with(|| {
             let files = meta
                 .as_ref()
                 .map(|m| m.files.as_slice())
                 .unwrap_or_default();
-            crate::phonefiletree::FileTree::new(
+            let mut tree = crate::phonefiletree::FileTree::new(
                 files
                     .iter()
                     .enumerate()
@@ -414,7 +415,11 @@ impl TorrentDialog {
                         padding: f.padding,
                     }),
                 false,
-            )
+            );
+            if let Some(meta) = meta {
+                mark_excluded(&mut tree, meta, excluded);
+            }
+            tree
         })
     }
 
