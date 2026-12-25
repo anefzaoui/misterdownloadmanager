@@ -3,7 +3,7 @@
 
 use mdm_engine::ruleheaders::{RuleHeaders, Ruled};
 use mdm_ipc::siterules::{self, Applied, SiteRule};
-use reqwest::header::{HeaderName, HeaderValue, USER_AGENT};
+use reqwest::header::{HeaderName, USER_AGENT};
 
 /// Whether any of `named_by`, the addresses that named a download's own (its page, its Referer, a
 /// player's Origin), is HTTPS: a rule's sign-in then doesn't go to a plain HTTP address unless its
@@ -46,7 +46,7 @@ pub(crate) fn headers_of(site: &Applied) -> Ruled {
         }
         if let (Ok(n), Ok(v)) = (
             HeaderName::from_bytes(name.as_bytes()),
-            HeaderValue::from_str(value),
+            mdm_engine::header_value(value),
         ) {
             if site.over_http.iter().any(|o| o.eq_ignore_ascii_case(name)) {
                 out.plain.push(n.clone());
@@ -55,7 +55,7 @@ pub(crate) fn headers_of(site: &Applied) -> Ruled {
         }
     }
     // The rules' own User-Agent, before one among their headers.
-    if let Some(Ok(agent)) = site.user_agent.as_deref().map(HeaderValue::from_str) {
+    if let Some(Ok(agent)) = site.user_agent.as_deref().map(mdm_engine::header_value) {
         out.headers.insert(USER_AGENT, agent);
     }
     out
@@ -64,6 +64,26 @@ pub(crate) fn headers_of(site: &Applied) -> Ruled {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn letters_beyond_ascii_are_sent_as_typed() {
+        let rules = [SiteRule {
+            site: "a.test".into(),
+            user_agent: "Agent/1 (Z\u{fc}rich)".into(),
+            headers: vec![
+                ("X-Key".into(), "cl\u{e9} \u{645}".into()),
+                ("X-Broken".into(), "a\r\nX-Other: 1".into()),
+            ],
+            ..SiteRule::default()
+        }];
+        let url = "http://a.test/f".parse().unwrap();
+        let sent = headers_of(&siterules::for_url(&rules, &[], &url));
+        let sent = |name: &str| sent.headers.get(name).map(|v| v.as_bytes().to_vec());
+        let text = |t: &str| Some(t.as_bytes().to_vec());
+        assert_eq!(sent("x-key"), text("cl\u{e9} \u{645}"));
+        assert_eq!(sent("user-agent"), text("Agent/1 (Z\u{fc}rich)"));
+        assert_eq!(sent("x-broken"), None, "a line break is refused");
+    }
 
     #[test]
     fn what_named_an_address_over_https() {

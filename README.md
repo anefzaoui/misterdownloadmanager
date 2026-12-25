@@ -364,7 +364,7 @@ right-to-left window.
 
 - **Downloads videos** from web pages: pick the quality, the sound language, the subtitles (or
   only the subtitles, or only the thumbnail, in one click, from the window or the browser's
-  button), a part of the video, MP4 or MKV; playlists named from a template (a video opened from a playlist asks: this
+  button), or the subtitles of a whole playlist at once (of a list of addresses too, on the command line); a part of the video, MP4 or MKV; playlists named from a template (a video opened from a playlist asks: this
   video or the whole playlist); a thumbnail as the cover
   ([how](docs/video.md)). Videos that need you signed in use your browser's cookies or a
   `cookies.txt`, which never leave your computer. **Image galleries** come with gallery-dl.
@@ -394,8 +394,8 @@ right-to-left window.
 - **Categories** by file type, each with its own folder (or **one folder for every download**), and
   a category can take files from some sites only ([how](docs/options-save-to.md#category-sites)).
 - **A list laid out your way**: columns you choose (**Save To**, **Download duration**, **Average
-  speed**, or **No.** to number the downloads), a preview pane, drag finished files out,
-  greyed-out downloads whose file is gone ([how](docs/download-list.md)). Deleted files go to the
+  speed**, or **No.** to number the downloads), a preview pane, **Quick Look with
+  Space on a Mac**, drag finished files out, greyed-out downloads whose file is gone ([how](docs/download-list.md)). Deleted files go to the
   **Recycle Bin** (the Trash on macOS and Linux), or for good if you ask.
 - **Mini mode**: a small window of the running downloads that stays on top
   ([how](docs/getting-started.md#mini-mode)).
