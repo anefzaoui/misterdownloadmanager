@@ -15,6 +15,16 @@ pub fn describe(e: &Error) -> String {
             t("the server answered {status}"),
             &[("status", &ltr(&s.to_string()))],
         ),
+        Error::RuleKeptBack(s) => fmt(
+            // i18n: why a download failed: the site refused it ({status}: 401 or 403) because MDM left out the Cookie and Authorization headers the user set for the site (Options → Connection → Site rules): a secure (https) page or link led to an address that is only http. {box}: the check box's own text, as in the Site rule window
+            t(
+                "the server answered {status}: a secure page or link led to this unprotected (http) address, so MDM didn't send it the site rule's Cookie and Authorization. To send them, tick \"{box}\" in Options → Connection → Site rules",
+            ),
+            &[
+                ("status", &ltr(&s.to_string())),
+                ("box", t(crate::requestedit::HTTP_TOO)),
+            ],
+        ),
         // i18n: why a download failed: the site's bot check (Cloudflare) lets browsers through, not programs. {key}: the key held while clicking the link (Alt by default), which leaves the download to the browser
         Error::BotCheck => fmt(
             t("this site lets only browsers through; {key}+click the link"),

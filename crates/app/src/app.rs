@@ -433,6 +433,8 @@ fn video_leftovers(items: &[Item], id: u64, outputs: bool) -> Vec<PathBuf> {
 struct LeftoverSearch {
     dir: PathBuf,
     stem: String,
+    /// Its page: the resume states of its streams are for it.
+    page: url::Url,
     outputs: bool,
     /// The downloads in that folder, itself among them (`id`): shared by those deleted together,
     /// never a copy each (#3368: 5,000 videos deleted together held 12 million of them).
@@ -507,13 +509,15 @@ fn held_by(items: &[Item], begun: impl Fn(&Item) -> bool) -> crate::deleter::Lis
     let held: HashSet<String> = held.iter().map(|p| low(p)).collect();
     let places = Places::of(items.iter().filter(|i| begun(i)), &Default::default());
     Box::new(move |file, by_name| {
+        let own = held.contains(&low(file));
+        // A piece is whose its folder is.
+        let file = mdm_tools::pieces::folder_of(file).unwrap_or(file);
         let path = low(file);
         let name = file.file_name().map(|n| n.to_string_lossy().to_lowercase());
-        held.contains(&path)
-            || by_name
-                && (file.parent().and_then(|f| places.0.get(&low(f))))
-                    .zip(name)
-                    .is_some_and(|(there, name)| there.iter().any(|o| o.may_own(&path, &name)))
+        own || by_name
+            && (file.parent().and_then(|f| places.0.get(&low(f))))
+                .zip(name)
+                .is_some_and(|(there, name)| there.iter().any(|o| o.may_own(&path, &name)))
     })
 }
 
@@ -585,6 +589,7 @@ impl LeftoverSearch {
         Some(LeftoverSearch {
             dir: dir.to_owned(),
             stem,
+            page: item.url.clone(),
             outputs,
             places: places.0.get(&folder).cloned().unwrap_or_default(),
             id: item.id,
@@ -598,6 +603,11 @@ impl LeftoverSearch {
     fn find(&self, looks: &mut mdm_tools::video::Looks) -> Vec<PathBuf> {
         let low = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
         let mut found = looks.own_files(&self.dir, &self.stem, self.outputs);
+        for f in looks.own_streams(&self.dir, &self.stem, &self.page) {
+            if !found.contains(&f) {
+                found.push(f);
+            }
+        }
         for p in &self.kept {
             if p.is_file() && !found.iter().any(|f| low(f) == low(p)) {
                 found.push(p.clone());
@@ -612,6 +622,8 @@ impl LeftoverSearch {
         found
             .into_iter()
             .filter(|f| {
+                // A piece is whose its folder is.
+                let f = mdm_tools::pieces::folder_of(f).unwrap_or(f);
                 let name = f
                     .file_name()
                     .map(|n| n.to_string_lossy().to_lowercase())
@@ -2069,6 +2081,8 @@ pub struct App {
     list_view: View,
     /// The download Move/Rename's dialog is for (winui::start_pick answers later).
     move_rename_for: Option<u64>,
+    /// Its Save As box asked about replacing the file it answered with (set on the box's thread).
+    move_rename_replaces: Arc<std::sync::atomic::AtomicBool>,
     /// The torrent (its info hash) whose .torrent Save .torrent file as... saves (winui::start_pick
     /// answers later).
     save_torrent_for: Option<String>,
@@ -2081,6 +2095,9 @@ pub struct App {
     /// The preview pane has the keys (#1368), and its own state (where it is scrolled to).
     preview_keys: bool,
     preview: crate::preview::Pane,
+    /// macOS: the system's Quick Look panel (Space in the list).
+    #[cfg(any(test, target_os = "macos"))]
+    quick_look: crate::quicklook::QuickLook,
     /// The toolbar has the keys (Tab reaches it, #1190), at button `toolbar_at` (kept when Tab
     /// leaves it, as Windows' toolbars keep theirs).
     toolbar_keys: bool,
@@ -2761,6 +2778,18 @@ fn extra_trackers_note(added: Option<usize>) -> Option<String> {
     }
 }
 
+/// Whether an HTTPS page named a download's address, by the browser's request for it (`context`)
+/// or by what its `row` of the list keeps.
+fn named_over_https(context: &ipc::Command, row: Option<&Item>) -> bool {
+    mdm_tools::ruleheaders::over_https([
+        context.page_url.as_deref(),
+        context.referer.as_deref(),
+        context.origin.as_deref(),
+        row.and_then(|i| i.page.as_deref()),
+        row.and_then(|i| i.referer.as_deref()),
+    ])
+}
+
 /// The Referer a browser would send for `url` from page `referrer` (its default policy,
 /// strict-origin-when-cross-origin): the whole address on the same site, only the site's origin
 /// to another, nothing from https to http.
@@ -3166,7 +3195,7 @@ pub fn auth_headers(login: Option<&(String, String)>) -> HeaderMap {
 pub fn token_headers(login: Option<&(String, String)>) -> HeaderMap {
     let mut h = HeaderMap::new();
     if let Some((_, token)) = login.filter(|(_, t)| !t.trim().is_empty())
-        && let Ok(mut v) = HeaderValue::from_str(&format!("Bearer {}", token.trim()))
+        && let Ok(mut v) = mdm_engine::header_value(&format!("Bearer {}", token.trim()))
     {
         v.set_sensitive(true);
         h.insert(AUTHORIZATION, v);
@@ -3569,11 +3598,18 @@ impl App {
             tree_keys: false,
             preview_keys: false,
             preview: Default::default(),
+            #[cfg(target_os = "macos")]
+            quick_look: crate::quicklook::QuickLook::new(Box::new(
+                crate::unix::quick_look::SystemPanel,
+            )),
+            #[cfg(all(test, not(target_os = "macos")))]
+            quick_look: crate::quicklook::tests::fake().0,
             toolbar_keys: false,
             bar_keys: false,
             menubar_at: 0,
             toolbar_at: 0,
             move_rename_for: None,
+            move_rename_replaces: Default::default(),
             save_torrent_for: None,
             phone_move: None,
             move_many_for: Vec::new(),
@@ -3868,6 +3904,10 @@ impl App {
             wake: Default::default(),
             commands,
         }
+    }
+
+    fn listed(&self, id: u64) -> Option<&Item> {
+        self.items.iter().find(|i| i.id == id)
     }
 
     fn item(&mut self, id: u64) -> Option<&mut Item> {
@@ -6876,6 +6916,7 @@ impl App {
                 .map(|url| crate::transfer::Imported {
                     url: url.clone(),
                     referer: cmd.referer.clone(),
+                    page: cmd.page_url.clone(),
                     cookies: page_data_for(url, cmd.referer.as_deref(), cmd.cookies.as_deref()),
                     user_agent: cmd.user_agent.clone(),
                     private: cmd.private,
@@ -6950,7 +6991,8 @@ impl App {
             && !cmd.silent
             && (torrent(&url) || final_url.as_ref().is_some_and(torrent))
         {
-            let parts = self.request_parts(&url, None, &cmd, crate::debrid::browser_started(&cmd));
+            let parts =
+                self.request_parts(&url, None, &cmd, crate::debrid::browser_started(&cmd), None);
             self.show_for_dialog(ctx);
             self.open_torrent_dialog_with(
                 Some(url.to_string()),
@@ -6973,6 +7015,7 @@ impl App {
             let found = crate::transfer::Imported {
                 url: url.to_string(),
                 referer: cmd.referer.clone(),
+                page: cmd.page_url.clone(),
                 cookies: cmd.cookies.clone(),
                 user_agent: cmd.user_agent.clone(),
                 private: cmd.private,
@@ -7060,12 +7103,17 @@ impl App {
     ///
     /// Through the first debrid account whose service takes its host (#44), unless turned off
     /// or `direct` (`Item::direct`).
+    ///
+    /// `row`: the download of the list it is for, if it is there already. It keeps the page and
+    /// the Referer it was added with, which `context` has lost after a restart: whether they were
+    /// HTTPS decides what a site rule sends to a plain HTTP address (`named_over_https`).
     pub fn request_parts(
         &self,
         url: &url::Url,
         login: Option<&(String, String)>,
         context: &ipc::Command,
         direct: bool,
+        row: Option<&Item>,
     ) -> RequestParts {
         let site_login = self.settings.site_login(url);
         let url_login = mdm_engine::ftp::is_ftp(url)
@@ -7091,7 +7139,7 @@ impl App {
             (reqwest::header::COOKIE, &context.cookies),
             (reqwest::header::CONTENT_TYPE, &post_type.cloned()),
         ] {
-            if let Some(v) = v.as_deref().and_then(|v| HeaderValue::from_str(v).ok()) {
+            if let Some(v) = v.as_deref().and_then(|v| mdm_engine::header_value(v).ok()) {
                 headers.insert(name, v);
             }
         }
@@ -7161,7 +7209,10 @@ impl App {
             browser_first: site.browser_like,
             // The site rules' headers and User-Agent (#1778), each for the addresses its rule
             // names: they replace the browser's of their names there.
-            rule_headers: mdm_tools::ruleheaders::rule_headers(&self.settings.site_rules),
+            rule_headers: mdm_tools::ruleheaders::rule_headers(
+                &self.settings.site_rules,
+                named_over_https(context, row),
+            ),
             allowed_certs: self.settings.allowed_certs.clone(),
             // The browser's cookies for each host the download goes through (#1540): the
             // address's, its redirects', where they ended; each to its own hosts only.
@@ -7588,7 +7639,7 @@ impl App {
         let RequestParts {
             mut headers,
             mut opts,
-        } = self.request_parts(&url, login.as_ref(), &context, direct);
+        } = self.request_parts(&url, login.as_ref(), &context, direct, self.listed(id));
         // Its own settings, from its Properties (#1778): above the site rules' and Options'.
         if let Some(own) = self
             .items
@@ -9576,8 +9627,7 @@ impl App {
                     saved.final_url = saved.url.clone();
                 }
                 if let Some(url) = readdressed {
-                    saved.final_url = url.clone();
-                    saved.url = url;
+                    saved.go_on_from(url);
                 }
                 let _ = saved.write(&state);
             }
@@ -9713,7 +9763,7 @@ impl App {
         let RequestParts {
             mut headers,
             mut opts,
-        } = self.request_parts(&at, login, &context, direct);
+        } = self.request_parts(&at, login, &context, direct, Some(item));
         let limit = self.settings.connection_limit();
         crate::requestedit::apply_own(&own, &mut headers, &mut opts, limit);
         let rt = self.rt.clone();
@@ -9774,7 +9824,7 @@ impl App {
         let RequestParts {
             mut headers,
             mut opts,
-        } = self.request_parts(&url, login, &context, direct);
+        } = self.request_parts(&url, login, &context, direct, Some(item));
         let limit = self.settings.connection_limit();
         crate::requestedit::apply_own(&own, &mut headers, &mut opts, limit);
         let state_file = Some(mdm_engine::state::state_path(&item.dest));
@@ -9884,8 +9934,15 @@ impl App {
     /// Move a download to `target` (its name too, from Save As): a finished file moves beside
     /// the window, after the moves asked before it (`mover.rs`), `target` held from now on; one
     /// of MDM's own engine that isn't finished takes its part file and resume state along
-    /// (#1739); another not started just takes the new place. A failure says why.
+    /// (#1739); another not started just takes the new place. A failure says why. A file at
+    /// `target` is never replaced: the moved one is numbered beside it.
     fn start_move(&mut self, id: u64, target: PathBuf) {
+        self.start_move_over(id, target, false);
+    }
+
+    /// [`Self::start_move`]; `replace`: the user was asked about the file at `target` and agreed
+    /// to replace it.
+    fn start_move_over(&mut self, id: u64, target: PathBuf, replace: bool) {
         if self.mover.is_moving(id) {
             return;
         }
@@ -9933,6 +9990,7 @@ impl App {
             id,
             from,
             to: target,
+            replace,
             hold,
             around: torrent_around(torrent),
         }]);
@@ -11355,11 +11413,12 @@ impl App {
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
             let mut opts = self
-                .request_parts(&i.url, None, &i.context, true)
+                .request_parts(&i.url, None, &i.context, true, Some(i))
                 .for_helper(&i.url);
             opts.speed_limit = one_file;
             mdm_tools::streams::Engine {
                 handle: self.rt.clone(),
+                named_over_https: named_over_https(&i.context, Some(i)),
                 opts,
             }
         });
@@ -11532,11 +11591,12 @@ impl App {
         let one_file = self.helper_limits(id).0;
         let engine = self.items.iter().find(|i| i.id == id).map(|i| {
             let mut opts = self
-                .request_parts(&i.url, None, &i.context, true)
+                .request_parts(&i.url, None, &i.context, true, Some(i))
                 .for_helper(&i.url);
             opts.speed_limit = one_file;
             mdm_tools::streams::Engine {
                 handle: self.rt.clone(),
+                named_over_https: named_over_https(&i.context, Some(i)),
                 opts,
             }
         });
@@ -11849,7 +11909,7 @@ impl App {
         // The files' requests: Options' connections, proxy, DNS and adapter; the service's own
         // unlocking is the torrent job's (not a host's link).
         let mut net = self
-            .request_parts(&url, None, &Default::default(), true)
+            .request_parts(&url, None, &Default::default(), true, self.listed(id))
             .for_helper(&url);
         net.speed_limit = own.or(limit);
         let rt = self.rt.clone();
@@ -11904,7 +11964,7 @@ impl App {
             return;
         };
         let RequestParts { headers, mut opts } =
-            self.request_parts(&url, login.as_ref(), &context, direct);
+            self.request_parts(&url, login.as_ref(), &context, direct, self.listed(id));
         opts.speed_limit = own.or(limit);
         let into = folder.clone();
         let sink: mdm_engine::remotezip::Sink = Box::new(move |e, data| {
@@ -14499,9 +14559,10 @@ impl App {
         #[cfg(windows)]
         if w.hang_up && !dialogs::power_held_for_test("hang up") {
             crate::launch::spawn("rasdial", move || {
-                let _ = std::process::Command::new("rasdial")
-                    .arg("/disconnect")
-                    .spawn();
+                let mut cmd = std::process::Command::new("rasdial");
+                if let Err(e) = crate::launch::start(cmd.arg("/disconnect")) {
+                    tracing::warn!("hang up: rasdial didn't start: {e}");
+                }
             });
         }
         if let Some(mode) = w.turn_off {
@@ -17768,6 +17829,54 @@ impl App {
         left - 4.0 - o.x
     }
 
+    /// What Quick Look has to do with the selection (macOS).
+    #[cfg(any(test, target_os = "macos"))]
+    fn quick_look_picked(&self) -> crate::quicklook::Picked {
+        let selected: Vec<&Item> = self
+            .selection
+            .ids()
+            .iter()
+            .filter_map(|id| self.items.iter().find(|i| i.id == *id))
+            .collect();
+        crate::quicklook::Picked::of(&selected)
+    }
+
+    /// This frame's Space or Esc, and the selection before the list takes its keys (macOS).
+    /// `free`: no menu, no column's filter and no text box has the keys.
+    #[cfg(any(test, target_os = "macos"))]
+    fn quick_look_press(
+        &self,
+        ctx: &egui::Context,
+        free: bool,
+    ) -> Option<(crate::quicklook::Press, crate::quicklook::Picked)> {
+        let typing = self.list.typing(ctx.input(|i| i.time));
+        crate::quicklook::Press::read(ctx, self.list.has_keys(), !free, typing)
+            .map(|press| (press, self.quick_look_picked()))
+    }
+
+    /// Quick Look's part of a frame, once the list has taken its keys (macOS). A Space is for
+    /// the selection it found: the one before the list's own Space (which picks one of several
+    /// rows), or the one a key before it in the same frame moved to.
+    #[cfg(any(test, target_os = "macos"))]
+    fn quick_look_step(
+        &mut self,
+        ctx: &egui::Context,
+        press: Option<(crate::quicklook::Press, crate::quicklook::Picked)>,
+    ) {
+        use crate::quicklook::{Act, act};
+        let now = self.quick_look_picked();
+        let act = press.map_or(Act::Nothing, |(press, before)| {
+            let picked = if press.moved { &now } else { &before };
+            let act = act(press, picked, self.quick_look.is_open());
+            tracing::debug!(target: "mdm_app::quicklook", "Quick Look: {press:?} on {picked:?}: {act:?}");
+            act
+        });
+        if !ctx.input(|i| i.focused) {
+            self.quick_look.left();
+        }
+        self.quick_look.step(ctx, act, &now);
+    }
+
     fn give_keys(&mut self, pane: Pane) {
         self.toolbar_keys = pane == Pane::Toolbar;
         self.tree_keys = pane == Pane::Tree;
@@ -18512,6 +18621,9 @@ impl App {
                 .and_then(|k| self.items.get(*k))
                 .map_or(String::new(), |it| it.log_lines(12))
         };
+        // Read before the list takes its keys: a Space may be a letter of a name typed there.
+        #[cfg(any(test, target_os = "macos"))]
+        let quick_look = self.quick_look_press(&ctx, free && !self.list.filter_open());
         // The list's state and icons out of `self` while it draws: its rows read the rest.
         let mut list_state = std::mem::take(&mut self.list);
         let mut icons = std::mem::take(&mut self.icons);
@@ -18551,6 +18663,8 @@ impl App {
         if let Some(pick) = r.pick {
             self.selection.apply(pick, &ids);
         }
+        #[cfg(any(test, target_os = "macos"))]
+        self.quick_look_step(&ctx, quick_look);
         if let Some(i) = r.properties {
             self.properties(ids[i]);
         }
@@ -18757,7 +18871,7 @@ impl App {
         ctx: &egui::Context,
     ) {
         let direct = crate::debrid::browser_started(&context);
-        let request = self.request_parts(&new.url, new.login.as_ref(), &context, direct);
+        let request = self.request_parts(&new.url, new.login.as_ref(), &context, direct, None);
         let mut fi = FileInfo::new(
             new,
             context,
@@ -20247,7 +20361,8 @@ impl App {
         if let Some(target) = winui::picked(ctx, "app-move-rename")
             && let Some(id) = self.move_rename_for.take()
         {
-            self.start_move(id, target);
+            let replace = (self.move_rename_replaces).load(std::sync::atomic::Ordering::Relaxed);
+            self.start_move_over(id, target, replace);
         }
         if let Some(dir) = winui::picked(ctx, "app-move-many") {
             let ids = std::mem::take(&mut self.move_many_for);
@@ -20536,8 +20651,13 @@ impl App {
     /// Add URL's address read as a web page for its files ("Add the page's files instead of the
     /// page"), off the window's thread; [`Self::poll_page_files`] takes the answer.
     fn read_page_files(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
-        let RequestParts { headers, opts } =
-            self.request_parts(&new.url, new.login.as_ref(), &Default::default(), false);
+        let RequestParts { headers, opts } = self.request_parts(
+            &new.url,
+            new.login.as_ref(),
+            &Default::default(),
+            false,
+            None,
+        );
         let slot: PageFilesSlot = Default::default();
         let (out, wake, url) = (slot.clone(), ctx.clone(), new.url.clone());
         self.rt.spawn(async move {
@@ -20667,13 +20787,7 @@ impl App {
                 // Numbered on as it starts if the name is taken then (#743): no disk here, for
                 // each of thousands of links.
                 let dest = mdm_engine::naming::guess(&dir, &name);
-                let context = ipc::Command {
-                    referer: d.referer,
-                    cookies: d.cookies,
-                    user_agent: d.user_agent,
-                    private: d.private,
-                    ..Default::default()
-                };
+                let context = d.request();
                 // A file on the site of the web page Add URL gave keeps the sign-in typed there
                 // (pagefiles.rs).
                 let login = self.grab_logins.remove(url.as_str());
@@ -20773,12 +20887,6 @@ impl App {
         self.grabber_reads(ctx);
         let Some(g) = &self.grabber else { return };
         for (i, url, d) in g.to_check() {
-            let context = ipc::Command {
-                referer: d.referer.clone(),
-                cookies: d.cookies.clone(),
-                user_agent: d.user_agent.clone(),
-                ..Default::default()
-            };
             // Batch download's login (#2676), or the sign-in typed in Add URL for a web page's
             // files (pagefiles.rs).
             let login = d
@@ -20786,7 +20894,7 @@ impl App {
                 .as_ref()
                 .map(crate::transfer::Login::pair)
                 .or_else(|| self.grab_logins.get(url.as_str()).cloned());
-            let parts = self.request_parts(&url, login.as_ref(), &context, false);
+            let parts = self.request_parts(&url, login.as_ref(), &d.request(), false, None);
             let slot: std::sync::Arc<std::sync::Mutex<Option<_>>> = Default::default();
             let (out, ctx) = (slot.clone(), ctx.clone());
             self.rt.spawn(async move {
@@ -20814,13 +20922,7 @@ impl App {
         let depth = self.settings.grabber_depth;
         let types = self.settings.grabber_types.trim().to_owned();
         for (i, url, d) in g.to_read() {
-            let context = ipc::Command {
-                referer: d.referer.clone(),
-                cookies: d.cookies.clone(),
-                user_agent: d.user_agent.clone(),
-                ..Default::default()
-            };
-            let parts = self.request_parts(&url, None, &context, false);
+            let parts = self.request_parts(&url, None, &d.request(), false, None);
             let slot: crate::grabber::Read = Default::default();
             // A Hugging Face repository or a GitHub release (#1772): its site's API lists it.
             if let Some(source) = mdm_engine::hub::Source::of(&url) {
@@ -20837,6 +20939,9 @@ impl App {
                 continue;
             }
             let (out, ctx, types) = (slot.clone(), ctx.clone(), types.clone());
+            // The page its files came from: the one it was found on itself, else its own address,
+            // as asked (a redirect may have led elsewhere).
+            let page = d.page.clone().or_else(|| Some(url.to_string()));
             self.rt.spawn(async move {
                 let keep =
                     |name: &str| types.is_empty() || mdm_ipc::capture::type_listed(&types, name);
@@ -20849,6 +20954,7 @@ impl App {
                             .map(|u| crate::transfer::Imported {
                                 url: u.into(),
                                 referer: Some(at.to_string()),
+                                page: page.clone(),
                                 user_agent: d.user_agent.clone(),
                                 private: d.private,
                                 ..Default::default()
@@ -20884,6 +20990,7 @@ impl App {
                             .map(|file| crate::transfer::Imported {
                                 url: file.url.into(),
                                 referer: Some(file.listing.to_string()),
+                                page: page.clone(),
                                 user_agent: d.user_agent.clone(),
                                 private: d.private,
                                 folder: std::iter::once(name.clone()).chain(file.folders).collect(),
@@ -21070,15 +21177,23 @@ impl App {
             return;
         }
         self.move_rename_for = Some(id);
+        let replaces = self.move_rename_replaces.clone();
+        replaces.store(false, std::sync::atomic::Ordering::Relaxed);
         winui::start_pick(&self.ui_ctx, "app-move-rename", move || {
             // Off-screen test runs have no Save As box to answer: that folder, the same name.
             if let Some(dir) = std::env::var_os("MDM_TEST_MOVE_TO") {
                 return Some(PathBuf::from(dir).join(&name));
             }
-            crate::winui::file_dialog(&title)
+            let picked = crate::winui::file_dialog(&title)
                 .set_directory(from)
                 .set_file_name(name)
-                .save_file()
+                .save_file()?;
+            // The box asked "Replace?" about a file that is there before it answered with it.
+            replaces.store(
+                winui::replaces_picked(&picked, &picked),
+                std::sync::atomic::Ordering::Relaxed,
+            );
+            Some(picked)
         });
     }
 
@@ -21254,8 +21369,10 @@ impl App {
             }
             let due = crate::setup::due(self.settings.language_asked, self.settings.helpers_asked);
             // Which helpers are there is looked for beside the window (helperstatus.rs): the
-            // setup waits for it, a moment at most, when it may offer them.
-            let helpers = if due && !self.settings.helpers_asked {
+            // setup waits for it, a moment at most, when it may offer them. The phone's Welcome
+            // offers none: it never waits for the app's own helpers to be unpacked (#2736).
+            let offers = due && !self.settings.helpers_asked && !phone::active(ctx);
+            let helpers = if offers {
                 match crate::helperstatus::latest() {
                     Some(status) => crate::helpers::worth_asking(&status),
                     None => {
@@ -21834,6 +21951,7 @@ impl App {
                         new.login.as_ref(),
                         &Default::default(),
                         false,
+                        None,
                     );
                     let remote = crate::torrents::Remote {
                         url: new.url.clone(),
@@ -22688,7 +22806,11 @@ impl App {
                     if let (Some(peer), Some(remote)) = (&send_to, &self.remote) {
                         let send = mdm_remote::client::Send {
                             url: fi.url.to_string(),
-                            referer: fi.context.referer.clone(),
+                            referer: named_by(
+                                &fi.url,
+                                fi.context.referer.as_deref(),
+                                fi.context.page_url.as_deref(),
+                            ),
                             cookies: fi.context.cookies.clone().filter(|c| !c.is_empty()),
                             user_agent: fi.context.user_agent.clone(),
                             name: fi
@@ -23407,6 +23529,13 @@ impl App {
         self.apply_gallery_waits();
         self.apply_gone_looks(ctx);
         self.track_window_focus(ctx);
+        // The Quick Look panel is over with the window it belongs to.
+        #[cfg(any(test, target_os = "macos"))]
+        if self.hidden {
+            self.quick_look.close();
+        } else {
+            self.quick_look.tend();
+        }
         self.poll_missing_scan();
         self.poll_move_look();
         self.poll(ctx);
@@ -24199,13 +24328,30 @@ fn file_origin(item: &Item) -> Option<String> {
     matches!(url.scheme(), "http" | "https" | "ftp" | "ftps").then(|| url.to_string())
 }
 
+/// The Referer to hand on with `url` where only one goes along (another MDM, an exported list):
+/// its own, except that a plain HTTP address from an HTTPS `page` says so, as what a site rule
+/// sends there depends on it. No server is ever sent that one ([`sent_referrer`]).
+pub(crate) fn named_by(
+    url: &url::Url,
+    referer: Option<&str>,
+    page: Option<&str>,
+) -> Option<String> {
+    let https = |a: Option<&str>| mdm_tools::ruleheaders::over_https([a]);
+    let page = page.filter(|p| url.scheme() == "http" && https(Some(p)) && !https(referer));
+    page.or(referer).map(str::to_owned)
+}
+
 /// A download as an address for another MDM (#2141): what its request needs goes with it, to
 /// that paired MDM only.
 fn send_of(item: &Item) -> mdm_remote::client::Send {
     let ctx = &item.context;
     mdm_remote::client::Send {
         url: item.url.to_string(),
-        referer: item.referer.clone().or_else(|| ctx.referer.clone()),
+        referer: named_by(
+            &item.url,
+            item.referer.as_deref().or(ctx.referer.as_deref()),
+            item.page.as_deref(),
+        ),
         cookies: ctx.cookies.clone().filter(|c| !c.is_empty()),
         user_agent: item
             .own
@@ -25736,6 +25882,84 @@ mod duplicate_tests {
         );
     }
 
+    /// #2731: a video paused while its streams come, removed with its files, leaves nothing: not
+    /// the pieces of a stream that comes in pieces, nor the part of a stream saved under another
+    /// extension than the video's (a sound to convert). Another download's stay, and so does a
+    /// file MDM didn't make, with its folder.
+    #[test]
+    fn a_paused_videos_pieces_go_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let put = |f: &str| {
+            let f = d.join(f);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, b"x").unwrap();
+        };
+        let state = |f: &str, url: &str| {
+            let state = serde_json::json!({
+                "version": 1, "url": url, "final_url": "https://cdn.example/1",
+                "dest": d.join(f), "size": 9, "segments": [],
+            });
+            std::fs::write(state_path(&d.join(f)), state.to_string()).unwrap();
+            put(&format!("{f}.mdm.part"));
+        };
+        for f in [
+            "Clip.f137.mp4.mdm.part",
+            "Clip.f137.mp4.mdm.pieces/list",
+            "Clip.f137.mp4.mdm.pieces/joined",
+            "Clip.f137.mp4.mdm.pieces/000007",
+            "Clip.f137.mp4.mdm.pieces/000009.mdm.part",
+            "Clip.fhls-English.mp4.mdm.part",
+            "Clip.webm.mdm.pieces/000001",
+            "Clip.f140.m4a.mdm.pieces/000001",
+            "Clip.f140.m4a.mdm.pieces/mine.txt",
+            // Not this video's.
+            "Clip.final.mp4.mdm.pieces/000001",
+            "Clip.v2.f137.mp4.mdm.pieces/000001",
+            "Clip (1).f137.mp4.mdm.pieces/000001",
+        ] {
+            put(f);
+        }
+        let list = d.join("Clip.fhls-English.mp4.mdm.pieces");
+        std::fs::create_dir_all(&list).unwrap();
+        std::fs::write(list.join("list"), "stream hls-English\na.ts").unwrap();
+        state("Clip.m4a", page().as_str());
+        state("Clip.opus", "https://example.com/another");
+
+        let items = [
+            video_row(1, d, "Clip.mp3", Status::Stopped),
+            // On the list too: its stream is named as one of the first's could be.
+            video_row(2, d, "Clip (1).mp4", Status::Stopped),
+        ];
+        let search = LeftoverSearch::of(&items, 1, false).unwrap();
+        let deleter = crate::deleter::Deleter::with(|p| std::fs::remove_file(p), |_| {});
+        deleter.delete(vec![crate::deleter::Doomed::new(
+            "Clip.mp3".into(),
+            d.join("Clip.mp3"),
+            false,
+            Some(Box::new(move |looks: &mut _| search.find(looks))),
+        )]);
+        assert!(deleter.finish(Duration::from_secs(60)));
+        let mut left: Vec<String> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "Clip (1).f137.mp4.mdm.pieces",
+                "Clip.f140.m4a.mdm.pieces",
+                "Clip.final.mp4.mdm.pieces",
+                "Clip.opus.mdm.json",
+                "Clip.opus.mdm.part",
+                "Clip.v2.f137.mp4.mdm.pieces",
+            ]
+        );
+        assert!(d.join("Clip.f140.m4a.mdm.pieces/mine.txt").exists());
+        assert!(!d.join("Clip.f140.m4a.mdm.pieces/000001").exists());
+    }
+
     /// A running download is left alone; #342's automatic replacement (its finished file gone)
     /// takes its row, state and part file only, never what yt-dlp left beside it.
     #[test]
@@ -26629,6 +26853,162 @@ mod mark_hook_tests {
         TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown)
     }
 
+    /// What the browser gave (its Referer, Origin and cookies) and an access token keep their
+    /// letters beyond ASCII; one with a line break isn't sent.
+    #[test]
+    fn a_browsers_headers_keep_their_letters() {
+        let app = app();
+        let url: url::Url = "https://files.test/setup.exe".parse().unwrap();
+        let given = |value: &str| ipc::Command {
+            referer: Some(format!("https://files.test/{value}")),
+            origin: Some(format!("https://{value}.test")),
+            cookies: Some(format!("name={value}")),
+            ..Default::default()
+        };
+        let sent = |value: &str| {
+            app.request_parts(&url, None, &given(value), true, None)
+                .headers
+        };
+        let headers = sent("Jos\u{e9}");
+        for (name, want) in [
+            ("origin", "https://Jos\u{e9}.test"),
+            ("cookie", "name=Jos\u{e9}"),
+        ] {
+            let got = headers.get(name).map(|v| v.as_bytes());
+            assert_eq!(got, Some(want.as_bytes()), "{name}");
+        }
+        assert!(headers.contains_key("referer"));
+        assert_eq!(sent("a\r\nX-Other: 1").get("cookie"), None);
+        let login = (String::new(), "cl\u{e9}".to_owned());
+        assert_eq!(
+            token_headers(Some(&login))[AUTHORIZATION].as_bytes(),
+            "Bearer cl\u{e9}".as_bytes()
+        );
+    }
+
+    /// A site rule's sign-in and an http address: left out of the request where a secure page (the
+    /// browser's page, its Referer, a player's Origin) led there, for a download of the list after
+    /// a restart and for Link grabber's links too; sent to an address given by itself, or with
+    /// the rule's box ticked. What the server got decides.
+    #[test]
+    fn a_rules_sign_in_stays_behind_where_a_secure_page_led_to_http() {
+        const PAGE: &str = "https://site.test/files";
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let lab = rt
+            .block_on(mdm_labserver::LabServer::start(Default::default()))
+            .unwrap();
+        let url: url::Url = lab.url("/gen/1K/f.bin").parse().unwrap();
+        let mut app = app();
+        app.settings.site_rules = vec![ipc::siterules::SiteRule {
+            site: "127.0.0.1".into(),
+            headers: vec![
+                ("Cookie".into(), "rule=1".into()),
+                ("Authorization".into(), "Bearer rule".into()),
+                ("X-Rule".into(), "1".into()),
+            ],
+            ..Default::default()
+        }];
+        let got = |parts: RequestParts| {
+            lab.clear_log();
+            rt.block_on(async {
+                mdm_engine::probe(url.clone(), parts.headers, &parts.opts)
+                    .await
+                    .unwrap();
+                lab.settled().await;
+            });
+            let log = lab.log();
+            assert!(!log.is_empty());
+            for e in &log {
+                assert!(e.x_headers.iter().any(|(n, _)| n == "x-rule"), "{e:?}");
+                assert_eq!(e.cookie.is_some(), e.authorization.is_some(), "{e:?}");
+            }
+            log.iter().any(|e| e.cookie.is_some())
+        };
+        let from = |page: Option<&str>, referer: Option<&str>, origin: Option<&str>| {
+            let own = |s: Option<&str>| s.map(str::to_owned);
+            ipc::Command {
+                page_url: own(page),
+                referer: own(referer),
+                origin: own(origin),
+                ..Default::default()
+            }
+        };
+        let plain = Some("http://site.test/files");
+        for (context, sent) in [
+            (from(None, None, None), true),
+            (from(plain, plain, None), true),
+            (from(Some(PAGE), None, None), false),
+            (from(None, Some(PAGE), None), false),
+            (from(plain, plain, Some("https://player.test")), false),
+        ] {
+            for ticked in [false, true] {
+                app.settings.site_rules[0].http_too = ticked;
+                let parts = app.request_parts(&url, None, &context, true, None);
+                assert_eq!(got(parts), sent || ticked, "{context:?} {ticked}");
+            }
+            app.settings.site_rules[0].http_too = false;
+
+            // In the list, then read back: the browser's request is gone.
+            let id = app.push_item(
+                url.clone(),
+                "f.bin".into(),
+                Category::General,
+                String::new(),
+                None,
+                None,
+                context.clone(),
+                "",
+            );
+            let saved = serde_json::to_string(app.listed(id).unwrap()).unwrap();
+            let item: Item = serde_json::from_str(&saved).unwrap();
+            assert!(item.context.page_url.is_none() && item.context.referer.is_none());
+            // An Origin is a playing video's, whose page came with it.
+            if context.origin.is_none() {
+                let parts = app.request_parts(&url, None, &item.context, true, Some(&item));
+                assert_eq!(got(parts), sent, "after a restart: {context:?}");
+            }
+
+            // Link grabber: a page's links sent by the browser.
+            app.grabber = None;
+            app.handle_command(
+                ipc::Command {
+                    links: vec![url.to_string(), format!("{url}?2")],
+                    ..context.clone()
+                },
+                &egui::Context::default(),
+            );
+            if context.origin.is_none() {
+                let request = app.grabber.as_ref().unwrap().links[0].found.request();
+                let parts = app.request_parts(&url, None, &request, false, None);
+                assert_eq!(got(parts), sent, "Link grabber: {context:?}");
+            }
+        }
+    }
+
+    /// Where only a Referer goes along (another MDM, an exported list), an http address from a
+    /// secure page still says so; any other keeps its own.
+    #[test]
+    fn a_secure_page_goes_along_as_the_referer_of_an_http_address() {
+        let (http, https) = ("http://site.test/p", "https://site.test/p");
+        for (url, referer, page, want) in [
+            ("http://f.test/a", None, Some(https), Some(https)),
+            ("http://f.test/a", Some(http), Some(https), Some(https)),
+            (
+                "http://f.test/a",
+                Some(https),
+                Some("https://other.test/"),
+                Some(https),
+            ),
+            ("http://f.test/a", Some(http), Some(http), Some(http)),
+            ("https://f.test/a", None, Some(https), None),
+        ] {
+            assert_eq!(
+                named_by(&url.parse().unwrap(), referer, page).as_deref(),
+                want
+            );
+        }
+    }
+
     /// The engine's files are marked through the options every download's requests go with
     /// (`request_parts`): an FTP file (one of a folder Link grabber lists, #1774) with its
     /// address's login left out, and a torrent's files delivered through a debrid account
@@ -26653,7 +27033,7 @@ mod mark_hook_tests {
         {
             let url: url::Url = url.parse().unwrap();
             let opts = app
-                .request_parts(&url, None, &Default::default(), true)
+                .request_parts(&url, None, &Default::default(), true, None)
                 .opts;
             let path = dir.path().join(format!("engine{k}.bin"));
             std::fs::write(&path, b"x").unwrap();
@@ -28145,6 +28525,285 @@ mod pane_tests {
         assert_eq!(tab_to(Some(Preview), false, true, true), List);
         // Hidden with the keys: on to the toolbar, as the tree.
         assert_eq!(tab_to(Some(Preview), true, false, false), Toolbar);
+    }
+}
+
+/// Quick Look's keys in the main window itself, drawn whole, with a panel of the test's own
+/// (discussion #3563).
+#[cfg(test)]
+mod quick_look_tests {
+    use super::*;
+    use egui::{Event, Key, Modifiers};
+
+    struct Window {
+        app: TestApp,
+        ctx: egui::Context,
+        panel: std::rc::Rc<std::cell::RefCell<crate::quicklook::tests::Seen>>,
+        time: f64,
+        focused: bool,
+        dir: PathBuf,
+    }
+
+    impl Window {
+        /// Three downloads: two finished files, and one still to come.
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("mdm-ql-{name}-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let items = ["beta 1.txt", "alpha 2.txt", "to come.txt"]
+                .iter()
+                .enumerate()
+                .map(|(i, name)| {
+                    let url = url::Url::parse("http://127.0.0.1:9/f.txt").unwrap();
+                    let mut it = Item::new(i as u64 + 1, url, dir.join(name), Category::General);
+                    it.file_name = name.to_string();
+                    if i < 2 {
+                        std::fs::write(&it.dest, b"text").unwrap();
+                        it.status = Status::Complete;
+                    } else {
+                        it.status = Status::Stopped;
+                    }
+                    it
+                })
+                .collect();
+            let mut app = start_disk_tests::app_with(items);
+            let (quick_look, panel) = crate::quicklook::tests::fake();
+            app.quick_look = quick_look;
+            let ctx = egui::Context::default();
+            let mut fonts = egui::FontDefinitions::default();
+            winui::install_fonts(&mut fonts, None);
+            ctx.set_fonts(fonts);
+            let mut w = Window {
+                app,
+                ctx,
+                panel,
+                time: 0.0,
+                focused: true,
+                dir,
+            };
+            w.frame(Vec::new());
+            w
+        }
+
+        fn frame(&mut self, events: Vec<Event>) {
+            self.time += 0.1;
+            let input = egui::RawInput {
+                events,
+                time: Some(self.time),
+                focused: self.focused,
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(1000.0, 600.0),
+                )),
+                ..Default::default()
+            };
+            let app = &mut self.app;
+            let mut out = self.ctx.run_ui(input, |ui| app.paint(ui));
+            out.textures_delta.clear();
+        }
+
+        /// `key` pressed and let go, with the text it types; then frames until the disk answered.
+        fn press(&mut self, key: Key, modifiers: Modifiers, text: &str) {
+            let event = |pressed| Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            };
+            let mut down = vec![Event::ModifiersChanged(modifiers), event(true)];
+            if !text.is_empty() {
+                down.push(Event::Text(text.into()));
+            }
+            self.frame(down);
+            self.frame(vec![event(false), Event::ModifiersChanged(Modifiers::NONE)]);
+            self.settle();
+        }
+
+        /// Frames until the disk has answered.
+        fn settle(&mut self) {
+            let start = Instant::now();
+            while self.app.quick_look.waits() {
+                assert!(start.elapsed() < Duration::from_secs(10), "no answer");
+                std::thread::sleep(Duration::from_millis(2)); // sleep-ok: between two looks
+                self.frame(Vec::new());
+            }
+        }
+
+        fn space(&mut self) {
+            self.press(Key::Space, Modifiers::NONE, " ");
+        }
+
+        /// The name of the file the panel shows.
+        fn shown(&self) -> Option<String> {
+            let seen = self.panel.borrow();
+            let file = seen.now.as_ref()?.file_name()?;
+            Some(file.to_string_lossy().into_owned())
+        }
+    }
+
+    impl Drop for Window {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    #[test]
+    fn space_opens_the_selected_file_and_space_or_esc_closes_it() {
+        let mut w = Window::new("keys");
+        w.space();
+        assert_eq!(w.shown(), None, "nothing selected");
+        w.app.selection.set(1);
+        for close in [Key::Space, Key::Escape] {
+            w.space();
+            assert_eq!(w.shown().as_deref(), Some("beta 1.txt"));
+            w.press(close, Modifiers::NONE, "");
+            assert_eq!(w.shown(), None, "{close:?}");
+            assert_eq!(w.app.selection.ids(), [1], "the row stays selected");
+            assert!(w.app.list.has_keys(), "the list keeps the keys");
+        }
+        w.app.selection.set(3);
+        w.space();
+        assert_eq!(w.shown(), None, "a download still to come");
+        w.app.selection.set_many(&[1, 2]);
+        w.space();
+        assert_eq!(w.shown(), None, "several");
+    }
+
+    /// A slow Mac draws once for several keys: each is judged by what those before it did.
+    #[test]
+    fn keys_drawn_in_one_frame_count_in_their_order() {
+        // Keys pressed and let go, each with the text it types.
+        let taps = |keys: &[(Key, &str)]| {
+            let mut events = Vec::new();
+            for (key, text) in keys {
+                let event = |pressed| Event::Key {
+                    key: *key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                };
+                events.push(event(true));
+                if !text.is_empty() {
+                    events.push(Event::Text((*text).into()));
+                }
+                events.push(event(false));
+            }
+            events
+        };
+        let mut w = Window::new("one-frame");
+        let rows = w.app.shown_ids();
+        // Home (End, where the download still to come is first), then Space, nothing selected.
+        let (to, id) = match rows[0] {
+            3 => (Key::End, rows[2]),
+            first => (Key::Home, first),
+        };
+        let name = ["beta 1.txt", "alpha 2.txt"][id as usize - 1];
+        assert!(w.app.selection.ids().is_empty());
+        w.frame(taps(&[(to, ""), (Key::Space, " ")]));
+        w.settle();
+        assert_eq!(w.app.selection.ids(), [id]);
+        assert_eq!(w.shown().as_deref(), Some(name), "the row {to:?} went to");
+        w.space();
+        assert_eq!(w.shown(), None);
+        // Several rows: the list's own Space picks one of them, and opens nothing.
+        w.app.selection.set_many(&[1, 2]);
+        w.space();
+        assert_eq!((w.app.selection.ids().len(), w.shown()), (1, None));
+        // A name begun in the same frame: its Space is a letter.
+        w.app.selection.set(1);
+        w.time += 1.5;
+        w.frame(taps(&[(Key::A, "a"), (Key::Space, " ")]));
+        w.settle();
+        assert_eq!(w.shown(), None, "a letter of the name");
+    }
+
+    /// A column's check-box filter has the keys while it is open, as a menu has.
+    #[test]
+    fn space_with_a_columns_filter_open_opens_nothing() {
+        let mut w = Window::new("filter");
+        w.app.selection.set(1);
+        w.app.list.open_filter(3);
+        w.space();
+        assert!(w.app.list.filter_open());
+        assert_eq!(w.shown(), None);
+        w.press(Key::Escape, Modifiers::NONE, "");
+        assert!(!w.app.list.filter_open());
+        w.space();
+        assert_eq!(w.shown().as_deref(), Some("beta 1.txt"));
+    }
+
+    /// Space, a drive that takes its time, and another window opened meanwhile.
+    #[test]
+    fn a_panel_still_to_come_is_off_when_the_window_loses_the_keys() {
+        let mut w = Window::new("left");
+        crate::quicklook::tests::unanswered(&mut w.app.quick_look);
+        w.app.selection.set(1);
+        let space = Event::Key {
+            key: Key::Space,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        w.frame(vec![space]);
+        w.frame(Vec::new());
+        assert!(w.app.quick_look.waits());
+        w.focused = false;
+        w.frame(Vec::new());
+        assert!(!w.app.quick_look.waits());
+        assert_eq!(w.shown(), None);
+    }
+
+    #[test]
+    fn the_arrows_take_an_open_panel_along() {
+        let mut w = Window::new("arrows");
+        let rows = w.app.shown_ids();
+        let at = rows.iter().position(|id| *id == 1).unwrap();
+        // The other finished file's row is beside it.
+        let to = if rows.get(at + 1) == Some(&2) {
+            Key::ArrowDown
+        } else {
+            Key::ArrowUp
+        };
+        w.app.selection.set(1);
+        w.space();
+        w.press(to, Modifiers::NONE, "");
+        assert_eq!(w.app.selection.ids(), [2]);
+        assert_eq!(w.shown().as_deref(), Some("alpha 2.txt"));
+        w.app.selection.set(3);
+        w.frame(Vec::new());
+        assert_eq!(w.shown(), None);
+    }
+
+    #[test]
+    fn space_stays_the_lists_the_toolbars_and_the_text_boxs() {
+        let mut w = Window::new("others");
+        w.app.selection.set(1);
+        w.press(Key::Space, Modifiers::COMMAND, "");
+        w.app.selection.set(1);
+        w.press(Key::Space, Modifiers::SHIFT, " ");
+        w.app.selection.set(1);
+        // A name typed: its Space is a letter.
+        w.press(Key::A, Modifiers::NONE, "a");
+        w.space();
+        assert_eq!(w.app.selection.ids(), [2]);
+        assert_eq!(w.shown(), None);
+        // A second later it is a key again.
+        w.time += 1.5;
+        w.space();
+        assert_eq!(w.shown().as_deref(), Some("alpha 2.txt"));
+        w.space();
+        w.app.give_keys(Pane::Preview);
+        w.space();
+        w.app.give_keys(Pane::Tree);
+        w.space();
+        assert_eq!(w.shown(), None);
+        w.app.give_keys(Pane::List);
+        let id = egui::Id::unique("a text box");
+        w.ctx.memory_mut(|m| m.request_focus(id));
+        w.space();
+        assert_eq!(w.shown(), None, "a text box's");
     }
 }
 
@@ -31836,6 +32495,30 @@ mod move_unfinished_tests {
             std::fs::read(prop_dst.join("p (1).bin")).unwrap(),
             b"done p"
         );
+    }
+
+    /// Move/Rename to a name a file has, nobody asked about replacing it (the phone's sheet):
+    /// that file stays, and the moved one is numbered beside it.
+    #[test]
+    fn a_rename_onto_another_file_never_replaces_it_unasked() {
+        let _ = data_dir();
+        let root = tempfile::tempdir().unwrap();
+        let (a, b) = (root.path().join("a.bin"), root.path().join("b.bin"));
+        std::fs::write(&a, b"a").unwrap();
+        std::fs::write(&b, b"someone's").unwrap();
+        let mut app = app_with(vec![fresh(1, a.clone(), Status::Complete)]);
+        app.start_move(1, b.clone());
+        until_all_moved(&mut app);
+        assert_eq!(std::fs::read(&b).unwrap(), b"someone's");
+        let numbered = root.path().join("b (1).bin");
+        assert_eq!(get(&app, 1).dest, numbered);
+        assert_eq!(std::fs::read(&numbered).unwrap(), b"a");
+        // Asked, and agreed: replaced.
+        app.start_move_over(1, b.clone(), true);
+        until_all_moved(&mut app);
+        assert_eq!(get(&app, 1).dest, b);
+        assert_eq!(std::fs::read(&b).unwrap(), b"a");
+        assert!(!numbered.exists());
     }
 
     /// A finished file's move that lands after its row was taken off the list, or changed, is

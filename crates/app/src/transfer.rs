@@ -150,6 +150,9 @@ pub struct Imported {
     /// file name with any folder parts stripped; `None` lets the URL/server name the download.
     pub name: Option<String>,
     pub referer: Option<String>,
+    /// The web page it was found on, whole (the browser's, or the one Link grabber read), where
+    /// the Referer may be another page's or none: the download keeps it (`Item::page`).
+    pub page: Option<String>,
     pub cookies: Option<String>,
     pub user_agent: Option<String>,
     /// From a private window's page: kept out of the saved list (unless Options → General →
@@ -202,6 +205,20 @@ impl Login {
     }
 }
 
+impl Imported {
+    /// The browser's request it is asked and downloaded with.
+    pub fn request(&self) -> mdm_ipc::Command {
+        mdm_ipc::Command {
+            referer: self.referer.clone(),
+            page_url: self.page.clone(),
+            cookies: self.cookies.clone(),
+            user_agent: self.user_agent.clone(),
+            private: self.private,
+            ..Default::default()
+        }
+    }
+}
+
 /// One address per line.
 pub fn export_text(items: &[Item]) -> String {
     items.iter().map(|i| format!("{}\r\n", i.url)).collect()
@@ -214,7 +231,8 @@ pub fn export_ef2(items: &[Item]) -> String {
         out.push_str("<\r\n");
         out.push_str(&format!("{}\r\n", i.url));
         let c = &i.context;
-        if let Some(r) = c.referer.as_deref().filter(|r| !r.is_empty()) {
+        let referer = c.referer.as_deref().filter(|r| !r.is_empty());
+        if let Some(r) = crate::app::named_by(&i.url, referer, i.page.as_deref()) {
             out.push_str(&format!("referer: {r}\r\n"));
         }
         if let Some(k) = c.cookies.as_deref().filter(|k| !k.is_empty()) {

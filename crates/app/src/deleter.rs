@@ -317,6 +317,15 @@ fn delete_one(r: &mut Ready, remove: &Remove, bin: &Bin, stayed: &Stayed) -> Wen
             let _ = remove(&f.path);
         }
     }
+    // The folders a video's pieces waited in, once nothing is in them any more.
+    let mut folders: Vec<&Path> = (r.working.iter().filter(|f| f.beside))
+        .filter_map(|f| mdm_tools::pieces::folder_of(&f.path))
+        .filter(|f| Some(*f) != d.place.parent())
+        .collect();
+    folders.dedup();
+    for folder in folders {
+        let _ = std::fs::remove_dir(folder);
+    }
     if r.left {
         match r.finished.as_ref().map(Doom::now) {
             Some(Now::Away) => return Went::Away,
@@ -1354,15 +1363,18 @@ mod tests {
             state,
             part,
             d.join("film.f137.mp4"),
+            d.join("film.f251.webm.mdm.pieces").join("000004"),
+            d.join("film.f251.webm.mdm.pieces").join("list"),
             d.join("film.mp4"),
             d.join("binned.pdf"),
             d.join("z.zip"),
         ];
         for f in &ours {
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
             std::fs::write(f, b"downloaded").unwrap();
         }
-        let left = d.join("film.f137.mp4");
-        let later: Later = Box::new(move |_| vec![left.clone()]);
+        let left = ours[3..6].to_vec();
+        let later: Later = Box::new(move |_| left.clone());
         let batch = vec![
             doomed(&d.join("a.zip"), true),
             doomed(&d.join("half.iso"), false),
@@ -1371,6 +1383,12 @@ mod tests {
             doomed(&d.join("z.zip"), true),
         ];
         (batch, ours)
+    }
+
+    /// The one of [`several`]'s files called `name`.
+    fn called<'a>(ours: &'a [PathBuf], name: &str) -> &'a PathBuf {
+        let is = |f: &&PathBuf| f.file_name().is_some_and(|n| n == name);
+        ours.iter().find(is).unwrap()
     }
 
     /// An MDM that ends (its delete thread does) as it comes to its `cut`th file that is there.
@@ -1454,7 +1472,7 @@ mod tests {
     /// record.
     #[test]
     fn wherever_mdm_ends_the_next_start_deletes_the_rest() {
-        for cut in 0..=7 {
+        for cut in 0..=9 {
             let (_dir, d, records) = folders();
             std::fs::write(d.join("film.txt"), b"the person's").unwrap();
             let (batch, _) = several(&d);
@@ -1474,7 +1492,11 @@ mod tests {
         let (_dir, d, records) = folders();
         let (batch, ours) = several(&d);
         ends_after(0, &d, &records, batch);
-        let (new, twin, edited) = (&ours[0], &ours[4], &ours[6]);
+        let (new, twin, edited) = (
+            called(&ours, "a.zip"),
+            called(&ours, "film.mp4"),
+            called(&ours, "z.zip"),
+        );
         std::fs::remove_file(new).unwrap();
         std::fs::write(new, b"another file").unwrap();
         let time = std::fs::metadata(twin).unwrap().modified().unwrap();
@@ -1484,8 +1506,9 @@ mod tests {
         f.set_modified(time).unwrap();
         drop(f);
         std::fs::write(edited, b"downloaded, and more").unwrap();
-        std::fs::remove_file(&ours[5]).unwrap();
-        std::fs::create_dir(&ours[5]).unwrap();
+        let folder = called(&ours, "binned.pdf");
+        std::fs::remove_file(folder).unwrap();
+        std::fs::create_dir(folder).unwrap();
         let (said, _) = next_start(&d, &records, none_listed());
         assert_eq!(
             names(&d),
@@ -1500,9 +1523,9 @@ mod tests {
     #[test]
     fn what_the_list_holds_stays() {
         let (_dir, d, records) = folders();
-        let (batch, ours) = several(&d);
+        let (batch, _) = several(&d);
         ends_after(0, &d, &records, batch);
-        let (place, beside) = (d.join("half.iso"), ours[3].clone());
+        let (place, beside) = (d.join("half.iso"), d.join("film.f137.mp4"));
         let (said, _) = next_start(
             &d,
             &records,
@@ -1535,7 +1558,12 @@ mod tests {
         std::fs::write(&part, b"kept part").unwrap();
         let elsewhere = dir.path().join("film.f1.mp4");
         std::fs::write(&elsewhere, b"another folder's").unwrap();
-        let found = vec![part.clone(), elsewhere.clone(), ours[3].clone()];
+        let mut found = vec![part.clone(), elsewhere.clone()];
+        // And what the video left as in the others' batch.
+        found.extend(ours.into_iter().filter(|f| {
+            let at = f.strip_prefix(&d).unwrap();
+            at.to_string_lossy().starts_with("film.f")
+        }));
         batch[2] = {
             // Its place is let go first: the new one holds it.
             batch[2].hold = None;
@@ -1557,8 +1585,12 @@ mod tests {
     fn a_file_taken_back_out_of_the_bin_stays() {
         let (_dir, d, records) = folders();
         let (batch, ours) = several(&d);
-        ends_after(6, &d, &records, batch);
-        std::fs::rename(d.join("bin/binned.pdf"), &ours[5]).unwrap();
+        // `ours` are in the order they go: only z.zip is left.
+        let binned = called(&ours, "binned.pdf");
+        let cut = ours.iter().position(|f| f == binned).unwrap() + 1;
+        ends_after(cut, &d, &records, batch);
+        assert_eq!(names(&d), ["bin", "z.zip"]);
+        std::fs::rename(d.join("bin/binned.pdf"), binned).unwrap();
         next_start(&d, &records, none_listed());
         assert_eq!(names(&d), ["bin", "binned.pdf"]);
     }
@@ -1663,7 +1695,7 @@ mod tests {
             let before = tries();
             deleter.resume(none_listed(), &none_listed());
             let until = Instant::now() + Duration::from_secs(30);
-            while tries() == before || naming::reserve(&ours[6]).is_none() {
+            while tries() == before || naming::reserve(called(&ours, "z.zip")).is_none() {
                 assert!(Instant::now() < until, "it never ended");
                 // sleep-ok: a poll interval
                 std::thread::sleep(Duration::from_millis(5));

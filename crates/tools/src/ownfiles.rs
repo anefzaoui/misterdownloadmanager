@@ -91,14 +91,27 @@ impl OwnFiles {
         own.lock().running = true;
         let ending = Ending {
             own: own.clone(),
-            dir: dir.to_owned(),
-            stem: stem.to_owned(),
+            name: Arc::new(Name {
+                dir: dir.to_owned(),
+                stem: stem.to_owned(),
+                state: Mutex::default(),
+            }),
         };
         (own, ending)
     }
 
     fn lock(&self) -> MutexGuard<'_, Noted> {
         self.0.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// What the job left, once it has ended; None when that takes longer than `wait`.
+    pub(crate) fn left(&self, wait: Duration) -> Option<Vec<OwnFile>> {
+        let (_, ended) = &*self.0;
+        let noted = ended
+            .wait_timeout_while(self.lock(), wait, |n| n.running)
+            .unwrap_or_else(|e| e.into_inner())
+            .0;
+        noted.files.clone().filter(|_| !noted.running)
     }
 
     /// Nothing noted: not written in the list.
@@ -154,16 +167,93 @@ impl<'de> Deserialize<'de> for OwnFiles {
     }
 }
 
+/// Said of a download whose name another program's file took while it waited: started again, it
+/// takes another name.
+pub const NAME_TAKEN: &str = "Another file was saved under this video's name while it waited: start it again, under another name";
+
+/// A running job's name. It waits before it writes (for its page, for its turn, for a site that
+/// slows it down: minutes), and another program can save a file of that name meanwhile.
+#[derive(Debug)]
+pub(crate) struct Name {
+    dir: PathBuf,
+    stem: String,
+    state: Mutex<Held>,
+}
+
+#[derive(Debug, Default)]
+struct Held {
+    /// From [`Name::go_on`] to [`Name::settle`] what comes under the name is the job's own.
+    writing: bool,
+    /// Its files as it last stopped writing. None: not looked at yet.
+    settled: Option<Vec<OwnFile>>,
+    /// Another program's, saved while it waited.
+    foreign: Vec<String>,
+}
+
+impl Name {
+    fn state(&self) -> MutexGuard<'_, Held> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The job writes nothing until [`Name::go_on`]: what is there now is its own (its caller
+    /// asked just before it started it).
+    pub(crate) fn settle(&self) {
+        let now = self.now();
+        let mut held = self.state();
+        held.settled = Some(now);
+        held.writing = false;
+    }
+
+    /// Right before the job writes: false when a file that isn't its own came meanwhile, which
+    /// is never counted as its own from here on.
+    pub(crate) fn go_on(&self) -> bool {
+        let mut held = self.state();
+        if held.writing {
+            return true;
+        }
+        held.writing = true;
+        let mut now = found(&self.dir, &self.stem);
+        now.retain(|f| !held.foreign.contains(&f.rest));
+        let own = held.settled.take().unwrap_or_else(|| now.clone());
+        let free = all_own(&now, &own);
+        if !free {
+            now.retain(|f| !own.contains(f));
+            held.foreign.extend(now.into_iter().map(|f| f.rest));
+        }
+        free
+    }
+
+    /// Whether `file` was saved by another program while the job waited.
+    pub(crate) fn foreign(&self, file: &Path) -> bool {
+        let held = self.state();
+        let name = file.file_name().map(|n| n.to_string_lossy().to_lowercase());
+        let stem = self.stem.to_lowercase();
+        name.is_some_and(|n| held.foreign.iter().any(|f| n == format!("{stem}.{f}")))
+    }
+
+    /// The job's own files now.
+    pub(crate) fn now(&self) -> Vec<OwnFile> {
+        let held = self.state();
+        if !held.writing
+            && let Some(settled) = &held.settled
+        {
+            return settled.clone();
+        }
+        let mut now = found(&self.dir, &self.stem);
+        now.retain(|f| !held.foreign.contains(&f.rest));
+        now
+    }
+}
+
 /// Held by a job's thread to its end, however that comes.
 pub(crate) struct Ending {
     own: OwnFiles,
-    dir: PathBuf,
-    stem: String,
+    pub(crate) name: Arc<Name>,
 }
 
 impl Drop for Ending {
     fn drop(&mut self) {
-        let files = found(&self.dir, &self.stem);
+        let files = self.name.now();
         let mut noted = self.own.lock();
         noted.files = Some(files);
         noted.running = false;
@@ -197,6 +287,8 @@ mod tests {
 
         // Stopped part-way, a language's subtitles saved.
         let (own, ending) = OwnFiles::starting(d, "Talk");
+        ending.name.settle();
+        assert!(ending.name.go_on());
         put("Talk.en.srt", "its own");
         put("Talk.f137.mp4.mdm.part", "its own");
         drop(ending);
@@ -209,6 +301,32 @@ mod tests {
         away("Talk.mp4");
         put("Talk.en.srt", "another's, in its place");
         assert!(own.theirs(d, "Talk", &[]));
+    }
+
+    /// A file saved under the name while the job waits is never written over nor counted as its
+    /// own; what it wrote itself is.
+    #[test]
+    fn a_name_taken_while_the_job_waits_is_seen() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let put = |name: &str, text: &str| std::fs::write(d.join(name), text).unwrap();
+        let (own, ending) = OwnFiles::starting(d, "Talk");
+        let name = ending.name.clone();
+        name.settle();
+        assert!(name.go_on());
+        put("Talk.en.srt", "its own");
+        name.settle();
+        assert!(name.go_on(), "nothing came");
+        name.settle();
+        put("Talk.fr.srt", "another's");
+        assert_eq!(name.now().len(), 1);
+        assert!(!name.go_on());
+        assert!(name.foreign(&d.join("Talk.fr.srt")) && !name.foreign(&d.join("Talk.en.srt")));
+        assert_eq!(name.now().len(), 1);
+        drop(ending);
+        assert!(own.theirs(d, "Talk", &[]), "the note leaves it out too");
+        std::fs::remove_file(d.join("Talk.fr.srt")).unwrap();
+        assert!(!own.theirs(d, "Talk", &[]));
     }
 
     /// The job itself notes them, whatever ends it (here: no such yt-dlp).

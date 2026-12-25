@@ -1263,6 +1263,18 @@ fn without_queries(text: &str) -> String {
     out
 }
 
+/// The engine's own error when `why`, a video's failure in the tools' English, is a stream refused
+/// without a site rule's sign-in.
+fn kept_back(why: &str) -> Option<mdm_engine::Error> {
+    [
+        reqwest::StatusCode::UNAUTHORIZED,
+        reqwest::StatusCode::FORBIDDEN,
+    ]
+    .into_iter()
+    .map(mdm_engine::Error::RuleKeptBack)
+    .find(|e| why.ends_with(&e.to_string()))
+}
+
 /// A helper's progress (yt-dlp's, gallery-dl's) as the engine's view: one segment when its size
 /// is known, one connection (theirs: neither opens more), its notes as events. A video whose
 /// streams MDM's engine downloads (#769) shows the engine's own: the streams' segments one after
@@ -1272,6 +1284,8 @@ fn tool_snapshot(p: mdm_tools::video::Progress, url: &Url) -> mdm_engine::Snapsh
     use mdm_tools::video::State as V;
     // Its streams being chosen from the page in hand (read below, before `p.state` is taken).
     let choosing = p.stage() == mdm_tools::video::Stage::Starting;
+    // Refused for want of a site rule's sign-in: told in the interface language.
+    let mut failure = None;
     let (state, file, error) = match p.state {
         // Every stream in, their file being joined (#736).
         V::Running if p.merging.is_some() => (State::Merging, None, None),
@@ -1293,6 +1307,7 @@ fn tool_snapshot(p: mdm_tools::video::Progress, url: &Url) -> mdm_engine::Snapsh
                 Some(trouble) => ffmpeg_trouble(trouble),
                 None => why,
             };
+            failure = kept_back(&why);
             (State::Failed, None, Some(why))
         }
         V::Stopped => (State::Cancelled, None, None),
@@ -1344,7 +1359,7 @@ fn tool_snapshot(p: mdm_tools::video::Progress, url: &Url) -> mdm_engine::Snapsh
         segments,
         connections: own.into_iter().chain(engine.connections).collect(),
         error,
-        failure: None,
+        failure,
         events: p
             .events
             .iter()
