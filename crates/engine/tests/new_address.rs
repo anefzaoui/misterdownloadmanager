@@ -947,6 +947,25 @@ async fn a_comparison_goes_on_over_links_that_end() {
     );
 }
 
+/// Links good for a few requests each, whose refusals come before their answers: a connection
+/// refused by a fresh one waits for the others' answers from it, and the next link is asked for.
+#[tokio::test]
+async fn a_refusal_quicker_than_the_answers_is_no_dead_link() {
+    let a = first(24 * MIB);
+    let link = Copy {
+        etag: Some("\"v2\""),
+        uses: Some(4),
+        late: Some((4, Duration::from_millis(200))),
+        ..plain(&a)
+    };
+    let s = Server::start(&[]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    from_links(&s, &d, vec![link]);
+    let (r, log) = d.resume().await;
+    let out = r.unwrap_or_else(|e| panic!("{e}: {log:#?}"));
+    assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
+}
+
 /// Links that each end before what is on the disk is compared, and nothing says they lead to one
 /// copy: the download ends, saying that the address is the trouble, and nothing is written.
 #[tokio::test]

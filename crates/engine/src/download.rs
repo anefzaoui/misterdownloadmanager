@@ -2710,6 +2710,30 @@ struct Target {
 /// After asking the original address didn't help, how long until it may be asked again.
 const REFRESH_EVERY: Duration = Duration::from_secs(120);
 
+/// How long a connection a fresh address refused waits for the others' answers from it.
+const OTHERS_ANSWERS: Duration = Duration::from_secs(5);
+
+/// A range request on its way, from its sending until its answer is judged (`Ctx::asking`).
+struct Asking<'a>(&'a Ctx, u64);
+
+impl<'a> Asking<'a> {
+    fn new(ctx: &'a Ctx, target: &Target) -> Self {
+        ctx.asking.lock().unwrap().push(target.generation);
+        Asking(ctx, target.generation)
+    }
+}
+
+impl Drop for Asking<'_> {
+    fn drop(&mut self) {
+        let mut asking = self.0.asking.lock().unwrap();
+        if let Some(i) = asking.iter().position(|g| *g == self.1) {
+            asking.swap_remove(i);
+        }
+        drop(asking);
+        self.0.asked.notify_waiters();
+    }
+}
+
 /// The refreshes of a download's target so far (`Ctx::refresh_target`).
 #[derive(Default)]
 struct Refreshes {
@@ -2737,6 +2761,10 @@ struct Ctx {
     /// a target a refresh gave that was refused before answering once isn't refreshed again
     /// at once (`refresh_target`).
     answered: std::sync::atomic::AtomicU64,
+    /// The range requests on their way: the generation of each one's target ([`Asking`]).
+    asking: Mutex<Vec<u64>>,
+    /// Signalled when one of them is over.
+    asked: tokio::sync::Notify,
     size: u64,
     file: Arc<File>,
     opts: Options,
@@ -3048,6 +3076,29 @@ impl Ctx {
         }
     }
 
+    /// Whether `generation`'s address answered a range request; when none did yet, once those on
+    /// their way to it are over. A link good for a few requests refuses one connection while its
+    /// answers to the others are still coming, and a refusal is often the quicker one.
+    async fn gave_a_part(&self, generation: u64) -> bool {
+        let answered = || self.answered.load(Ordering::SeqCst) > generation;
+        let wait = async {
+            loop {
+                let over = self.asked.notified();
+                tokio::pin!(over);
+                over.as_mut().enable();
+                if answered() || !self.asking.lock().unwrap().contains(&generation) {
+                    return;
+                }
+                over.await;
+            }
+        };
+        tokio::select! {
+            _ = tokio::time::timeout(OTHERS_ANSWERS, wait) => {}
+            _ = self.cancel.cancelled() => {}
+        }
+        answered()
+    }
+
     /// After `generation`'s address answered as a dead link: ask the original address for
     /// today's target (once for all connections, at most every `REFRESH_EVERY`) and switch to
     /// it if it is the same file. True when there is a newer target to retry with.
@@ -3074,10 +3125,10 @@ impl Ctx {
         // page again at once would only repeat that, connection after connection: an unhelpful
         // refresh, waited out as one.
         if generation > 0
-            && self.answered.load(Ordering::SeqCst) <= generation
             && refreshes
                 .switched_at
                 .is_some_and(|t| t.elapsed() < REFRESH_EVERY)
+            && !self.gave_a_part(generation).await
         {
             self.shared.event(
                 "The fresh address was refused before it gave any of the file; not asking again for now",
@@ -4151,6 +4202,8 @@ async fn run_fresh(
             ),
             refreshed: Default::default(),
             answered: Default::default(),
+            asking: Default::default(),
+            asked: Default::default(),
             size,
             file: file.clone(),
             opts: opts.clone(),
@@ -4452,6 +4505,8 @@ async fn run_fresh_ftp(
             origin: None,
             refreshed: Default::default(),
             answered: Default::default(),
+            asking: Default::default(),
+            asked: Default::default(),
             size,
             file: file.clone(),
             opts: opts.clone(),
@@ -4723,6 +4778,8 @@ async fn run_resume(
         origin,
         refreshed: Default::default(),
         answered: Default::default(),
+        asking: Default::default(),
+        asked: Default::default(),
         size,
         file: file.clone(),
         opts,
@@ -8095,6 +8152,7 @@ struct PartAnswer {
 /// One request of [`request`]. FTP: `REST from` and `RETR`.
 async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<PartAnswer, Error> {
     let asked = std::time::Instant::now();
+    let _asking = Asking::new(ctx, target);
     if let Some(site) = &ctx.ftp {
         return match cancellable(&ctx.cancel, site.open_at(from, Some(ctx.size))).await {
             Ok(t) => {
