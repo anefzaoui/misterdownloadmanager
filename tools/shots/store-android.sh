@@ -32,6 +32,34 @@ share() {
 # x as in a left-to-right screen: mirrored for a right-to-left language.
 case $L in ar|fa|he|ur|ckb|ug|ps|sd) RTL=1 ;; *) RTL=0 ;; esac
 tap() { local x=$1; [ $RTL = 1 ] && x=$((1080 - x)); adb shell input tap "$x" "$2"; sleep "${3:-2}"; }
+# The raw screen (RGBA after a 16-byte head) through a few lines of Python: `look boxes` prints the
+# y of each ticked box in the files' column, `look counted` succeeds when the browser's shield has
+# its count under it.
+look() {
+  adb exec-out screencap > "$OUT/.screen.raw"
+  python3 -I - "$1" "$RTL" "$OUT/.screen.raw" <<'PY'
+import struct, sys
+what, rtl, b = sys.argv[1], sys.argv[2] == "1", open(sys.argv[3], "rb").read()
+w, h = struct.unpack("<II", b[:8]); o = len(b) - w * h * 4
+def blue(x, y):
+    i = o + (y * w + (w - 1 - x if rtl else x)) * 4; r, g, u = b[i:i + 3]
+    return u > 170 and u - r > 90 and u - g > 40
+if what == "boxes":
+    runs = []
+    for y in range(500, h - 250):
+        if blue(58, y):
+            if runs and y - runs[-1][1] <= 3: runs[-1][1] = y
+            else: runs.append([y, y])
+    print(*[(a + z) // 2 for a, z in runs if 25 < z - a < 70])
+else:
+    n = sum(blue(x, y) for y in range(238, 264) for x in range(930, 1075))
+    print("blue under the shield:", n, file=sys.stderr)
+    sys.exit(n < 40)
+PY
+  local r=$?
+  rm -f "$OUT/.screen.raw"
+  return $r
+}
 want() { case " $ONLY " in *" $1 "*) return 0 ;; esac; return 1; }
 
 # The app's data cleared, the language chosen, the speed limiter at `$1` KB/s (0: off).
@@ -120,6 +148,13 @@ if want torrent; then
   # Choose files, the torrent's own page of files.
   tap 540 1205 4
   shot light-torrent-files
+  # Only the English subtitles kept (and the film): the others' boxes emptied, by where they are.
+  # shellcheck disable=SC2046
+  set -- $(look boxes)
+  echo "boxes at $*"
+  for y in "${2:-}" "${4:-}" "${5:-}" "${6:-}"; do [ -n "$y" ] && tap 73 "$y" 1; done
+  sleep 2
+  shot light-torrent
 fi
 if want queues; then
   fresh 0
@@ -147,11 +182,15 @@ if want browser; then
   # The block lists come first; then the page once more, so what they block is counted.
   sleep 75
   shot light-browser-lists
-  adb shell am force-stop "$PKG"
-  sleep 3
-  adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
-    --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm?uselang=$L")" > /dev/null
-  sleep 45
+  # What the page asks for differs from visit to visit: up to six, until the shield has a count.
+  for k in 1 2 3 4 5 6; do
+    adb shell am force-stop "$PKG"
+    sleep 3
+    adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+      --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm?uselang=$L")" > /dev/null
+    sleep 45
+    look counted && break
+  done
   shot light-browser-0
   for k in 1 2 3; do
     adb shell input swipe 540 1500 540 1400 600
