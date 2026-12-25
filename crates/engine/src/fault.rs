@@ -168,6 +168,22 @@ pub fn of_causes(e: &(dyn StdError + 'static)) -> Fault {
     found
 }
 
+/// The TLS failure among the causes of `e` (itself included), if any.
+pub(crate) fn tls_error<'a>(e: &'a (dyn StdError + 'static)) -> Option<&'a rustls::Error> {
+    let mut next = Some(e);
+    while let Some(e) = next {
+        if let Some(tls) = e.downcast_ref::<rustls::Error>() {
+            return Some(tls);
+        }
+        // An I/O error's own `source` skips the one it carries (`one`).
+        if let Some(inner) = e.downcast_ref::<io::Error>().and_then(|io| io.get_ref()) {
+            return tls_error(inner);
+        }
+        next = e.source();
+    }
+    None
+}
+
 /// What one error says by itself.
 fn one(e: &(dyn StdError + 'static)) -> Fault {
     if e.downcast_ref::<rustls::Error>().is_some() || crate::tls::is_no_roots(e) {
