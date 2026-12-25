@@ -65,6 +65,7 @@ pub struct Segment {
     pub got: u64,
     /// Where the current worker began in it (its speed: what it fetched since `given_at`).
     pub given_from: u64,
+    pub req_end: Option<u64>,
 }
 
 impl Segment {
@@ -233,6 +234,7 @@ impl Planner {
                 since: None,
                 got: 0,
                 given_from: s.cursor,
+                req_end: None,
             })
             .collect();
         Ok(Planner {
@@ -384,6 +386,15 @@ impl Planner {
         if aligned >= seg.reserved + self.min_split {
             mid = aligned;
         }
+        // Prefer splitting right after the active bounded request to preserve HTTP/1.1 keep-alive.
+        if seg.receiving
+            && let Some(req_end) = seg.req_end
+        {
+            let hint = req_end.div_ceil(ALIGN) * ALIGN;
+            if hint > mid && hint < seg.end && seg.end - hint >= self.min_split {
+                mid = hint;
+            }
+        }
         Some(self.split_at(i, mid, w))
     }
 
@@ -391,6 +402,7 @@ impl Planner {
     fn split_at(&mut self, i: usize, mid: u64, w: WorkerId) -> Assignment {
         let end = self.segs[i].end;
         self.segs[i].end = mid;
+        self.segs[i].req_end = None;
         self.segs.insert(i + 1, fresh(mid, end, Some(w)));
         Assignment {
             from: mid,
@@ -625,6 +637,7 @@ impl Planner {
             .map(|took| s.got as f64 / took.as_secs_f64());
         s.worker = None;
         s.receiving = false;
+        s.req_end = None;
         let end = s.end;
         if let Some(v) = speed {
             self.pace = Some(self.pace.map_or(v, |p| p * 0.7 + v * 0.3));
@@ -640,7 +653,18 @@ impl Planner {
             s.worker = None;
             s.reserved = s.cursor;
             s.receiving = false;
+            s.req_end = None;
         }
+    }
+
+    pub(crate) fn set_request_end(&mut self, w: WorkerId, req_end: Option<u64>) {
+        if let Some(s) = self.segs.iter_mut().find(|s| s.worker == Some(w)) {
+            s.req_end = req_end;
+        }
+    }
+
+    pub(crate) fn is_sequential(&self) -> bool {
+        self.sequential
     }
 
     /// Whether worker `w` holds a segment (it is fetching one).
@@ -752,6 +776,7 @@ fn fresh(start: u64, end: u64, worker: Option<WorkerId>) -> Segment {
         since: None,
         got: 0,
         given_from: start,
+        req_end: None,
     }
 }
 

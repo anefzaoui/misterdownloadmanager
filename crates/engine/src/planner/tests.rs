@@ -959,3 +959,58 @@ fn a_part_with_no_speed_yet_is_not_taken_for_the_slowest() {
     assert_eq!((a.from, a.to), (25 * MB, 40 * MB), "half of the 30 MB left");
     check_invariants(&p);
 }
+
+#[test]
+fn split_prefers_request_end_hint_while_receiving() {
+    let mut p = Planner::new(100 * MB, 16 * 1024);
+    p.assign(0, None).unwrap();
+    assert_eq!(p.claim(0, 0, 64 * 1024), Claim::Granted(64 * 1024));
+    p.segs[0].receiving = true;
+    p.set_request_end(0, Some(60 * MB + 123));
+
+    let a = p.assign(1, None).unwrap();
+    let expected = (60 * MB + 123).div_ceil(ALIGN) * ALIGN;
+    assert_eq!(
+        a.from, expected,
+        "splits at the aligned req_end hint instead of midpoint"
+    );
+    assert_eq!(a.to, 100 * MB);
+    assert_eq!(p.segs[0].req_end, None, "split clears the old req_end hint");
+    check_invariants(&p);
+}
+
+#[test]
+fn split_ignores_request_end_hint_before_receiving() {
+    let mut p = Planner::new(100 * MB, 16 * 1024);
+    p.assign(0, None).unwrap();
+    p.set_request_end(0, Some(90 * MB));
+
+    let a = p.assign(1, None).unwrap();
+    assert_eq!(
+        a.from,
+        50 * MB,
+        "a worker that has not received bytes must not hold the tail via req_end"
+    );
+    assert_eq!(a.to, 100 * MB);
+    check_invariants(&p);
+}
+
+#[test]
+fn request_end_hint_clears_on_commit_and_release() {
+    let mut p = Planner::new(40 * MB, 16 * 1024);
+    p.assign(0, None).unwrap();
+    assert_eq!(p.claim(0, 0, 10 * MB), Claim::Granted(10 * MB));
+    p.set_request_end(0, Some(20 * MB));
+    p.release(0);
+    assert_eq!(p.segs[0].req_end, None, "release clears req_end");
+
+    p.assign(0, None).unwrap();
+    assert_eq!(p.claim(0, 0, 40 * MB), Claim::Granted(40 * MB));
+    p.set_request_end(0, Some(40 * MB));
+    p.commit(0, 40 * MB);
+    assert_eq!(
+        p.segs[0].req_end, None,
+        "completing a segment clears req_end"
+    );
+    check_invariants(&p);
+}

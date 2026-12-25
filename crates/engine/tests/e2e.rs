@@ -5662,3 +5662,187 @@ async fn check_fresh_address_verifies_size_validators_and_web_pages() {
     assert_eq!(content_len(&done.path, 1744), Some(8 << 20));
     drop(dir);
 }
+
+/// Without an explicit `request_cap`, ranged workers size HTTP range requests adaptively
+/// (starting at 4 MiB and growing on fast links), reuse the connection, and complete
+/// without spurious retries.
+#[tokio::test]
+async fn adaptive_range_requests_grow_without_retries() {
+    let s = server("rate=64M").await;
+    let opts = Options {
+        max_connections: 2,
+        ..fast_opts()
+    };
+    let (log, size) = fetch(&s, "/gen/32M/adaptive.bin?seed=3539", 3539, opts).await;
+    assert_eq!(size, 32 << 20);
+    let file: Vec<&LogEntry> = log.iter().filter(|e| e.path.starts_with("/gen/")).collect();
+    assert!(
+        file.iter().all(|e| e.status == 200 || e.status == 206),
+        "unexpected statuses: {file:?}"
+    );
+    let ranged: Vec<&LogEntry> = file.iter().copied().filter(|e| e.status == 206).collect();
+    let spans: Vec<u64> = ranged
+        .iter()
+        .map(|e| e.range.as_deref().and_then(asked_len).expect("a range"))
+        .collect();
+    const INIT: u64 = 4 << 20;
+    assert!(
+        spans.contains(&INIT),
+        "expected initial 4 MiB adaptive request, got {spans:?}"
+    );
+    assert!(
+        spans.iter().any(|&n| n > INIT),
+        "expected adaptive request size to grow above 4 MiB, got {spans:?}"
+    );
+    assert!(
+        ranged.iter().any(|e| e.conn_req > 1),
+        "expected keep-alive reuse across adaptive chunks"
+    );
+    let mut starts = std::collections::HashSet::new();
+    for entry in &ranged {
+        let range = entry.range.as_deref().expect("a range");
+        let start = range
+            .strip_prefix("bytes=")
+            .and_then(|s| s.split('-').next())
+            .expect("range start");
+        assert!(
+            starts.insert(start.to_owned()),
+            "unexpected duplicate range start {start} (retry): {ranged:?}"
+        );
+    }
+}
+
+/// When an HTTP/1.1 server answers a bounded range request with `Connection: close`,
+/// adaptive sizing disables itself so the next request takes the rest of the segment
+/// instead of paying repeated TCP/TLS handshakes on short chunks.
+#[tokio::test]
+async fn adaptive_disables_when_server_sends_connection_close() {
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    const TOTAL: usize = 32 << 20;
+    const INIT: usize = 4 << 20;
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    // The ranges asked, first and last byte, in order.
+    let asked: Arc<Mutex<Vec<(usize, usize)>>> = Arc::default();
+    let asked_srv = asked.clone();
+    // The whole file's answer waits after its first 1 MiB until the request that goes on from the
+    // first range has come, so its connection can't take that part over before.
+    let (went_on, _) = tokio::sync::watch::channel(false);
+
+    let srv = tokio::spawn(async move {
+        let block = vec![0x5Au8; 64 * 1024];
+        loop {
+            let Ok((mut sock, _)) = listener.accept().await else {
+                break;
+            };
+            let asked_srv = asked_srv.clone();
+            let went_on = went_on.clone();
+            let block = block.clone();
+            tokio::spawn(async move {
+                let mut req_buf = Vec::with_capacity(1024);
+                let mut tmp = [0u8; 512];
+                while !req_buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match sock.read(&mut tmp).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => req_buf.extend_from_slice(&tmp[..n]),
+                    }
+                }
+                let head = String::from_utf8_lossy(&req_buf);
+                let range = head.lines().find_map(|l| {
+                    let (k, v) = l.split_once(':')?;
+                    k.eq_ignore_ascii_case("range").then(|| v.trim().to_owned())
+                });
+                let (status, start, end) = match range.as_deref().and_then(|r| {
+                    let (a, b) = r.strip_prefix("bytes=")?.split_once('-')?;
+                    let s: usize = a.parse().ok()?;
+                    let e: usize = if b.is_empty() {
+                        TOTAL - 1
+                    } else {
+                        b.parse().ok()?
+                    };
+                    Some((s, e.min(TOTAL - 1)))
+                }) {
+                    Some((s, e)) => {
+                        let mut asked = asked_srv.lock().unwrap();
+                        if asked.first().is_some_and(|(_, last)| s == last + 1) {
+                            went_on.send_replace(true);
+                        }
+                        asked.push((s, e));
+                        (206u16, s, e)
+                    }
+                    None => (200u16, 0, TOTAL - 1),
+                };
+                let len = end - start + 1;
+                let resp = if status == 206 {
+                    format!(
+                        "HTTP/1.1 206 Partial Content\r\n\
+                        Accept-Ranges: bytes\r\n\
+                        Content-Range: bytes {start}-{end}/{TOTAL}\r\n\
+                        Content-Length: {len}\r\n\
+                        Connection: close\r\n\r\n"
+                    )
+                } else {
+                    format!(
+                        "HTTP/1.1 200 OK\r\n\
+                        Accept-Ranges: bytes\r\n\
+                        Content-Length: {TOTAL}\r\n\
+                        Connection: close\r\n\r\n"
+                    )
+                };
+                if sock.write_all(resp.as_bytes()).await.is_err() {
+                    return;
+                }
+                let mut left = len;
+                while left > 0 {
+                    if status == 200 && len - left == 1 << 20 {
+                        let _ = went_on.subscribe().wait_for(|on| *on).await;
+                    }
+                    let take = left.min(block.len());
+                    if sock.write_all(&block[..take]).await.is_err() {
+                        return;
+                    }
+                    left -= take;
+                }
+                let _ = sock.shutdown().await;
+            });
+        }
+    });
+
+    let dir = tempfile::tempdir().unwrap();
+    let req = Request {
+        url: format!("http://{addr}/close.bin").parse().unwrap(),
+        headers: reqwest::header::HeaderMap::new(),
+        dest: Destination::Dir(dir.path().to_owned()),
+    };
+    let opts = Options {
+        max_connections: 2,
+        ..fast_opts()
+    };
+    let out = tokio::time::timeout(
+        std::time::Duration::from_secs(60),
+        Download::start(req, opts).wait(),
+    )
+    .await;
+    srv.abort();
+    let asked = asked.lock().unwrap().clone();
+    let out = out
+        .unwrap_or_else(|_| panic!("the download never went on from its first range: {asked:?}"))
+        .unwrap();
+
+    let got = std::fs::read(&out.path).unwrap();
+    assert_eq!(got.len(), TOTAL);
+    assert!(got.iter().all(|&b| b == 0x5A), "file bytes corrupted");
+
+    let (first, last) = asked[0];
+    assert_eq!(last + 1 - first, INIT, "the first range asked: {asked:?}");
+    let next = asked.iter().find(|(from, _)| *from == last + 1);
+    assert_eq!(
+        next,
+        Some(&(last + 1, TOTAL - 1)),
+        "after Connection: close, one request for the rest of the part: {asked:?}"
+    );
+}

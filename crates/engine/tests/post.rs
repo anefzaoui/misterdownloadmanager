@@ -636,3 +636,24 @@ async fn the_hook_sees_the_part_file_before_any_data() {
         );
     }
 }
+
+/// A form POST whose response exceeds the 4 MiB initial adaptive request size is not bounded
+/// into range chunks and is only posted once.
+#[tokio::test]
+async fn a_large_post_download_is_not_bounded_by_adaptive_sizing() {
+    let all = data(5 << 20);
+    let file_data = all.clone();
+    let s = Server::start(move |r| {
+        if is_form_post(r) {
+            file(r, &file_data, true)
+        } else {
+            (405, vec![], vec![])
+        }
+    })
+    .await;
+    fetch(&s, "/export", post_opts(), &all).await;
+    let seen = s.seen();
+    assert!(seen.iter().all(is_form_post), "the form, every time");
+    assert_eq!(seen.len(), 1, "posted once: {seen:?}");
+    assert_eq!(s.peak.load(Ordering::SeqCst), 1);
+}
