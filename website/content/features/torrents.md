@@ -45,6 +45,10 @@ downloading it too, or not. Say yes and it shares within guard rails: it stops o
 much as you downloaded (a share ratio of 1.00), uses at most half of your measured upload speed,
 and pauses on mobile data and hotspots. Change any of it in **Tasks → Torrent settings...**.
 
+You set where sharing stops: a share ratio, a time, a time without sending anything, or enough
+other seeds, at the first of them or only once all are reached. A torrent then stays in your list,
+or leaves it with its files kept, whichever you choose.
+
 Plainly: everyone sharing the same torrent sees your IP address. That is how BitTorrent works,
 and no setting changes it. To hide it, use a VPN for the whole computer.
 [Torrents and your security](torrent-security.md) says what others can see.

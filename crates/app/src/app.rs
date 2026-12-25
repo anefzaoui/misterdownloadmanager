@@ -2383,7 +2383,7 @@ pub struct App {
     /// Each downloading torrent's bytes as last seen, when they last grew, and whether its event
     /// log said it stalled (#2738, `queue::Member::Stalled`).
     torrent_stall: std::collections::HashMap<String, (u64, Instant, bool)>,
-    account_at: Instant,
+    account_at: crate::torrents::AwakeSeconds,
     account_saved: Instant,
     /// What all torrents sent, in all, this run (`torrent_accounts`): the automatic upload
     /// cap's measure (#2577, `share_cap`).
@@ -2399,6 +2399,14 @@ pub struct App {
     share_pending: bool,
     /// "Keep sharing?" (#2577), open: the finished torrents it is about, by item id.
     share_ask: Option<ShareAsk>,
+    /// Finished torrents a limit takes off the list, not shared any more, that wait for
+    /// something of theirs to be over first (`share_leave`).
+    share_leaving: Vec<ShareLeaving>,
+    /// Torrent settings just set would take torrents off the list now: asked first
+    /// (`ask_limit_removals`).
+    limit_ask: Option<LimitAsk>,
+    /// Torrents a limit took off the list, said under it until seen (`limit_left_tick`).
+    limit_left: LimitLeft,
     /// MDM's Windows Firewall question (#1663, firewall.rs): Windows Firewall being read, then
     /// asked when its rules for MDM aren't there.
     firewall_ask: Option<FirewallAsk>,
@@ -3723,7 +3731,7 @@ impl App {
             torrent_idle_since: None,
             accountant: Default::default(),
             torrent_stall: Default::default(),
-            account_at: Instant::now(),
+            account_at: crate::torrents::AwakeSeconds::new(model::awake_us()),
             account_saved: Instant::now(),
             upload_sent: 0,
             share_cap,
@@ -3732,6 +3740,9 @@ impl App {
             metered_gate: Default::default(),
             share_pending: false,
             share_ask: None,
+            share_leaving: Vec::new(),
+            limit_ask: None,
+            limit_left: LimitLeft::default(),
             firewall_ask: None,
             torrent_fetched: HashMap::new(),
             torrent_speed: (0.0, Instant::now()),
@@ -4035,6 +4046,12 @@ impl App {
             }
             whole.clone_from(&left);
         }
+        // Torrents a limit took off the list: no window, a line here.
+        if let Some(gone) = self.limit_left.text() {
+            left += "   ";
+            left += &gone;
+            whole.clone_from(&left);
+        }
         if let Some((short, why)) = self.tray_refused() {
             whole = format!("{left}\n{why}");
             left += "   ";
@@ -4068,7 +4085,8 @@ impl App {
             &left,
             &whole,
             winui::MUTED(),
-            o.x + w / 2.0,
+            // Half the strip each, or all of it when nothing stands on the right.
+            o.x + if right.is_some() { w / 2.0 } else { w - 10.0 },
             "strip-left",
         );
         if let Some(right) = right {
@@ -5104,11 +5122,8 @@ impl App {
     /// being shared now, by info hash.
     fn torrent_accounts(&mut self) -> Vec<String> {
         let now = Instant::now();
-        let dt = now.duration_since(self.account_at).as_secs();
-        // Whole seconds only: the rest carries to the next tick.
-        if dt > 0 {
-            self.account_at += Duration::from_secs(dt);
-        }
+        // Whole seconds, none of them while the computer slept.
+        let dt = self.account_at.take(model::awake_us());
         let Some(t) = self.torrent_host.get() else {
             // No session: no check is running, whatever the last numbers said.
             self.torrent_resync.clear();
@@ -5123,9 +5138,8 @@ impl App {
         };
         let limits = self.settings.sharing_limits();
         let mut sharing_now = Vec::new();
-        // Finished torrents whose own share limit takes them off the list (#2738): id, with
-        // their files, and the limit.
-        let mut share_removals: Vec<(u64, bool, crate::torrents::Reached)> = Vec::new();
+        // Finished torrents a limit takes off the list (#2738), after this pass.
+        let mut share_removals: Vec<ShareLeaving> = Vec::new();
         let mut changed = false;
         let mut hashes = std::collections::HashSet::new();
         // Torrents that just went without data long enough: noted after the loop (#2738).
@@ -5200,23 +5214,33 @@ impl App {
             }
             // Torrent settings' seeding limits: a finished torrent over one stops being shared
             // (paused; it stays so after a restart, `complete_torrents`), with or without a Run.
+            // Not while its run hasn't said it finished yet, nor while "Keep sharing?" waits for
+            // the answer about it (it isn't shared then).
             let mut stopped = None;
+            let asking = self
+                .share_ask
+                .as_ref()
+                .is_some_and(|a| a.ids.contains(&i.id));
             if st.phase == mdm_torrent::Phase::Finished
+                && i.live.is_none()
+                && !asking
                 && let Some(why) = crate::torrents::sharing_limit_reached(spec, st.done, limits)
             {
-                // Its own choice (#2738): off the list (its files too, as chosen and asked
-                // then), after this pass; else sharing stops and it stays.
-                match crate::torrents::share_end(spec) {
+                // Its own choice (#2738), else Torrent settings': off the list (its files too,
+                // as chosen and asked then), after this pass; or sharing stops and it stays.
+                match crate::torrents::share_end(spec, limits) {
                     crate::torrents::ShareEnd::Stop => {
                         let (t2, hash) = (t.clone(), spec.hash.clone());
                         self.rt.spawn(async move {
                             let _ = t2.release(&hash).await;
                         });
                     }
-                    crate::torrents::ShareEnd::Remove => share_removals.push((i.id, false, why)),
-                    crate::torrents::ShareEnd::RemoveWithFiles => {
-                        share_removals.push((i.id, true, why));
-                    }
+                    end => share_removals.push(ShareLeaving {
+                        id: i.id,
+                        done: st.done,
+                        end,
+                        why,
+                    }),
                 }
                 stopped = Some(why);
                 self.metered_gate.forget(&spec.hash);
@@ -5246,10 +5270,6 @@ impl App {
             }
             // Its row says whether it shares now, and why not when it waits (#2577).
             use crate::torrents::ShareNow;
-            let asking = self
-                .share_ask
-                .as_ref()
-                .is_some_and(|a| a.ids.contains(&i.id));
             i.sharing = match st.phase {
                 _ if i.status != Status::Complete || stopped.is_some() => ShareNow::Off,
                 // Waiting for "Keep sharing?" (its pause may not have landed yet): not shared.
@@ -5257,7 +5277,7 @@ impl App {
                 mdm_torrent::Phase::Finished => {
                     sharing_now.push(spec.hash.clone());
                     ShareNow::On {
-                        stops_at: spec.share.map_or(limits.ratio, |s| s.limits().ratio),
+                        stops_at: spec.share.map_or(limits, |s| s.limits()).stops_at(),
                     }
                 }
                 mdm_torrent::Phase::Paused if self.metered_gate.holds(&spec.hash) => {
@@ -5271,7 +5291,10 @@ impl App {
             if i.live.is_none() {
                 let _ = t.set_torrent_limits(&hash, None, up);
             }
-            if let Some(why) = stopped {
+            // Said once: one waiting to go (`share_leave`) may be seen shared once more.
+            if let Some(why) = stopped
+                && !self.share_leaving.iter().any(|l| l.id == i.id)
+            {
                 tracing::info!("torrents: a seeding limit stopped a torrent's sharing: {why:?}");
                 i.note(sharing_stopped_note(why));
             }
@@ -5336,29 +5359,253 @@ impl App {
                 "No data for {n} minutes: it keeps looking for peers, and its queue may start the next download meanwhile",
             ));
         }
-        for (id, files, why) in share_removals {
-            // Busy with an action, it stays until the next pass.
-            let hash = self
-                .items
-                .iter()
-                .find(|i| i.id == id)
-                .and_then(|i| i.torrent.as_ref())
-                .map(|t| t.hash.clone())
-                .unwrap_or_default();
-            if self.torrent_host.busy(&hash) {
-                continue;
-            }
-            tracing::info!(
-                "torrents: a share limit ({why:?}) takes {id} off the list{}",
-                if files { " with its files" } else { "" }
-            );
-            self.remove_downloads(&[id], files);
-        }
+        self.share_leave(share_removals);
         if changed && self.account_saved.elapsed() >= Duration::from_secs(10) {
             self.account_saved = now;
             self.dirty = true;
         }
         sharing_now
+    }
+
+    /// Take the finished torrents a limit sends away (`reached` now, or waiting since) off the
+    /// list, all in one go. One that something of its own still needs (`leaving_waits`) stops
+    /// being shared at once and goes when that is over; one started again, or that the limits no
+    /// longer send away, stays.
+    fn share_leave(&mut self, reached: Vec<ShareLeaving>) {
+        if reached.is_empty() && self.share_leaving.is_empty() {
+            return;
+        }
+        let limits = self.settings.sharing_limits();
+        let at: HashMap<u64, usize> = (self.items.iter().enumerate())
+            .map(|(n, i)| (i.id, n))
+            .collect();
+        let new: HashSet<u64> = reached.iter().map(|l| l.id).collect();
+        let mut all = std::mem::take(&mut self.share_leaving);
+        all.retain(|l| !new.contains(&l.id));
+        all.extend(reached);
+        let (mut keep_files, mut with_files) = (Vec::new(), Vec::new());
+        let mut hold = Vec::new();
+        // Not to go any more: not asked about either.
+        let mut stay = HashSet::new();
+        for l in all {
+            let Some(item) = at.get(&l.id).map(|n| &self.items[*n]) else {
+                continue;
+            };
+            let Some(spec) = &item.torrent else { continue };
+            if item.live.is_some()
+                || item.status != Status::Complete
+                || crate::torrents::share_end(spec, limits) != l.end
+                || crate::torrents::sharing_limit_reached(spec, l.done, limits).is_none()
+            {
+                stay.insert(l.id);
+                continue;
+            }
+            if self.leaving_waits(item) {
+                if new.contains(&l.id) {
+                    hold.push(spec.hash.clone());
+                }
+                self.share_leaving.push(l);
+                continue;
+            }
+            let files = l.end == crate::torrents::ShareEnd::RemoveWithFiles;
+            tracing::info!(
+                "torrents: a share limit ({:?}) takes {} off the list{}",
+                l.why,
+                l.id,
+                if files { " with its files" } else { "" }
+            );
+            if files {
+                with_files.push(l.id);
+            } else {
+                keep_files.push(l.id);
+            }
+        }
+        if let Some(ask) = &mut self.limit_ask {
+            ask.ids.retain(|id| !stay.contains(id));
+        }
+        if !hold.is_empty() {
+            self.release_torrents(hold);
+        }
+        // One call for all of each kind: each call looks at the whole list (#3368).
+        for (ids, files) in [(keep_files, false), (with_files, true)] {
+            if ids.is_empty() {
+                continue;
+            }
+            self.remove_downloads(&ids, files);
+            self.limit_left.add(ids.len() as u64, files);
+        }
+    }
+
+    /// Whether finished torrent `i`, which a limit takes off the list, is still needed there: its
+    /// progress window is about to close (what it does when done and Download complete come
+    /// then), its new name or its group's summary is still to come, an action or a move is busy
+    /// with it, or the person is being asked about it.
+    fn leaving_waits(&self, i: &Item) -> bool {
+        self.finishing.iter().any(|(id, _)| *id == i.id)
+            || i.rename_on_complete.is_some()
+            || i.move_from.is_some()
+            || self.mover.is_moving(i.id)
+            || self.group_finished.contains(&i.id)
+            || i.group.is_some_and(|g| self.groups_open.contains(&g))
+            || (self.limit_ask.as_ref()).is_some_and(|a| a.ids.contains(&i.id))
+            || (i.torrent.as_ref()).is_some_and(|t| self.torrent_host.busy(&t.hash))
+    }
+
+    /// The limits in Torrent settings were just changed: the torrents shared now that they take
+    /// off the list at once stop being shared, and the person is asked before they go.
+    fn ask_limit_removals(&mut self) {
+        let limits = self.settings.sharing_limits();
+        let mut over = Vec::new();
+        let mut hashes = Vec::new();
+        for i in &mut self.items {
+            let Some(spec) = &i.torrent else { continue };
+            // Its own limits are its own: the person chose for that torrent alone.
+            if i.status != Status::Complete
+                || i.live.is_some()
+                || !i.sharing.stoppable()
+                || spec.share.is_some()
+                || crate::torrents::share_end(spec, limits) != crate::torrents::ShareEnd::Remove
+            {
+                continue;
+            }
+            let done = i.downloaded;
+            let Some(why) = crate::torrents::sharing_limit_reached(spec, done, limits) else {
+                continue;
+            };
+            hashes.push(spec.hash.clone());
+            over.push(ShareLeaving {
+                id: i.id,
+                done,
+                end: crate::torrents::ShareEnd::Remove,
+                why,
+            });
+            i.sharing = crate::torrents::ShareNow::Off;
+            i.note(sharing_stopped_note(why));
+        }
+        if over.is_empty() {
+            return;
+        }
+        tracing::info!(
+            "torrents: the limits just set take {} off the list: asked first",
+            over.len()
+        );
+        let ask = self.limit_ask.get_or_insert_default();
+        ask.ids.extend(over.iter().map(|l| l.id));
+        let asked = &ask.ids;
+        self.share_leaving.retain(|l| !asked.contains(&l.id));
+        self.share_leaving.extend(over);
+        self.release_torrents(hashes);
+        self.dirty = true;
+    }
+
+    /// The question of [`Self::ask_limit_removals`], about `n` torrents.
+    fn limit_choice(n: u64, seen: bool) -> dialogs::Choice {
+        dialogs::Choice {
+            id: "torrent-limit-removals",
+            title: crate::i18n::mark("Torrent settings"),
+            // i18n: a question after OK in Torrent settings, its headline: with the limits just set, {n} finished torrents would leave the download list at once
+            heading: crate::i18n::tn(
+                n,
+                "{n} torrent has already reached a limit. Remove it from the list?",
+                "{n} torrents have already reached a limit. Remove them from the list?",
+            ),
+            body: crate::i18n::t(
+                // i18n: the question about torrents that already reached a limit in Torrent settings: nothing is deleted from the disk with either answer
+                "The downloaded files stay where they are, whatever you choose.",
+            )
+            .to_owned(),
+            points: vec![
+                crate::i18n::t(
+                    // i18n: the question about torrents that already reached a limit, a point: what the button "Only save the settings" does with them
+                    "Only save the settings: they stay in the list and are no longer shared.",
+                )
+                .to_owned(),
+                crate::i18n::t(
+                    // i18n: the question about torrents that already reached a limit, a point: what happens to other torrents later, with either answer
+                    "From now on, a torrent that reaches a limit is removed from the list by itself.",
+                )
+                .to_owned(),
+            ],
+            // i18n: the question about torrents that already reached a limit in Torrent settings: the button that keeps the settings and leaves those torrents in the list
+            yes: crate::i18n::mark("Only save the settings"),
+            // i18n: the question about torrents that already reached a limit in Torrent settings: the button that takes them off the list (their files stay)
+            no: crate::i18n::mark("Remove from the list"),
+            seen,
+        }
+    }
+
+    /// The question's answer: `remove` them, or keep them on the list for good (also when it is
+    /// closed unanswered). The settings are saved either way.
+    fn limit_answered(&mut self, remove: bool) {
+        let Some(ask) = self.limit_ask.take() else {
+            return;
+        };
+        tracing::info!(
+            "torrents: {} over the limits just set: {}",
+            ask.ids.len(),
+            if remove { "removed" } else { "kept" }
+        );
+        if !remove {
+            let ids = ask.ids;
+            for i in self.items.iter_mut().filter(|i| ids.contains(&i.id)) {
+                if let Some(spec) = i.torrent.as_mut() {
+                    spec.stays = true;
+                }
+            }
+            self.share_leaving.retain(|l| !ids.contains(&l.id));
+            self.dirty = true;
+        }
+        self.share_leave(Vec::new());
+    }
+
+    /// The question of [`Self::ask_limit_removals`], while it is open; gone with the last
+    /// torrent it is about.
+    fn show_limit_ask(&mut self, ctx: &egui::Context) {
+        let Some(ask) = &self.limit_ask else { return };
+        let (ids, seen) = (&ask.ids, ask.seen);
+        let n = (self.items.iter()).filter(|i| ids.contains(&i.id)).count() as u64;
+        if n == 0 {
+            self.limit_ask = None;
+            return;
+        }
+        let mut choice = Self::limit_choice(n, seen);
+        let out = choice.show(ctx);
+        if let Some(ask) = &mut self.limit_ask {
+            ask.seen = choice.seen;
+        }
+        match out {
+            Outcome::Open => {}
+            Outcome::Done(keep) => self.limit_answered(!keep),
+            Outcome::Closed => self.limit_answered(false),
+        }
+    }
+
+    /// Every 2 s: torrents a limit took off the list, said quietly. The phone says it in a
+    /// message over its page; the desktop under the list, until a minute after the main window
+    /// was in front with it.
+    fn limit_left_tick(&mut self, now: Instant) {
+        if self.limit_left.text().is_none() {
+            return;
+        }
+        if phone::active(&self.ui_ctx) {
+            if self.phone_snack.is_none()
+                && let Some(text) = self.limit_left.text()
+            {
+                self.phone_snack_undo = phonedl::Undo::Resume;
+                self.phone_snack = Some(crate::phonekit::Snack::new(text, None, Vec::new()));
+                self.limit_left = LimitLeft::default();
+                self.ui_ctx.request_repaint();
+            }
+            return;
+        }
+        let front = self
+            .ui_ctx
+            .input_for(egui::ViewportId::ROOT, |i| i.viewport().focused)
+            == Some(true);
+        if self.limit_left.over(front, now) {
+            self.limit_left = LimitLeft::default();
+            self.ui_ctx.request_repaint();
+        }
     }
 
     /// Every 2 s (#2577): sharing's guard rails. The upload limit for all torrents (Torrent
@@ -5554,25 +5801,13 @@ impl App {
         .to_owned();
         let mut points = Vec::new();
         let limits = s.sharing_limits();
-        points.push(match (limits.ratio, limits.secs) {
-            (Some(r), _) if (r - 1.0).abs() < 0.005 => crate::i18n::t(
-                // i18n: "Keep sharing?" window, a point: sharing stops by itself at a share ratio of 1.00 (sent as much as downloaded)
-                "It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).",
-            )
-            .to_owned(),
-            (Some(r), _) => crate::i18n::fmt(
-                // i18n: "Keep sharing?" window, a point: sharing stops by itself at the share ratio set in Torrent settings; {ratio} = e.g. 2.00 (sent ÷ downloaded)
-                crate::i18n::t("It stops by itself at a share ratio of {ratio} (sent ÷ downloaded)."),
-                &[("ratio", &crate::i18n::decimal(r, 2))],
-            ),
-            (None, Some(secs)) => crate::i18n::fmt(
-                // i18n: "Keep sharing?" window, a point: sharing stops by itself after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
-                crate::i18n::t("It stops by itself after sharing for {time}."),
-                &[("time", &model::time(secs as f64))],
-            ),
-            // i18n: "Keep sharing?" window, a point: no limit is set, sharing goes on until the user stops it
-            (None, None) => crate::i18n::t("It goes on until you stop it.").to_owned(),
-        });
+        points.push(share_stops_text(limits));
+        if limits.count() > 0 && limits.then == crate::torrents::ShareEnd::Remove {
+            points.push(
+                // i18n: "Keep sharing?" window, a point, after the one that says when sharing stops: Torrent settings then take the torrent off the download list
+                crate::i18n::t("It is then removed from the list. Its files stay.").to_owned(),
+            );
+        }
         if s.torrent_upload_auto {
             points.push(
                 crate::i18n::t(
@@ -5738,6 +5973,7 @@ impl App {
             self.ask_share(ids);
         }
         let sharing_now = self.torrent_accounts();
+        self.limit_left_tick(Instant::now());
         self.share_tick(&sharing_now);
         self.rss_tick();
         if !self.settings.torrent_blocklist.trim().is_empty() {
@@ -6104,6 +6340,16 @@ impl App {
                 let watch = crate::firewall::Watch::showing(crate::firewall::State::Missing);
                 self.firewall_ask = Some(FirewallAsk { watch, seen: false });
             }
+            // The question before the limits just set take torrents off the list, about the
+            // list's finished downloads; and the line that says torrents went (shots).
+            "torrent-limit-removals" if crate::offscreen() => {
+                let ids = (self.items.iter())
+                    .filter(|i| i.status == Status::Complete)
+                    .map(|i| i.id)
+                    .collect();
+                self.limit_ask = Some(LimitAsk { ids, seen: false });
+            }
+            "torrent-limit-left" if crate::offscreen() => self.limit_left.add(2, false),
             "torrent-settings" => {
                 // A phone: the page Settings → Torrents' row opens, at once.
                 if phone::active(ctx) {
@@ -9376,6 +9622,8 @@ impl App {
             return;
         }
         spec.share = share;
+        // Chosen for this torrent now: its limits decide again, off the list too.
+        spec.stays = false;
         tracing::info!("torrents: share limits of {id}: {share:?}");
         item.note(match share {
             // i18n: event log entry: the torrent's share limits are Torrent settings' for all torrents again
@@ -9423,7 +9671,8 @@ impl App {
             self.settings.torrent_upload_kb,
         ) = upload;
         // Seeding limits: the tick stops those over them; raised, the finished
-        // torrents now under them are shared again (when sharing stays on).
+        // torrents now under them are shared again (when sharing stays on). Another choice of
+        // what happens at a limit alone shares nothing again: the person may have stopped it.
         let s = &mut self.settings;
         let before = s.sharing_limits();
         s.torrent_stop_ratio_on = seeding.ratio_on;
@@ -9432,10 +9681,14 @@ impl App {
         s.torrent_stop_minutes = seeding.minutes;
         s.torrent_stop_seeds_on = seeding.seeds_on;
         s.torrent_stop_seeds = seeding.seeds;
+        s.torrent_stop_inactive_on = seeding.inactive_on;
+        s.torrent_stop_inactive = seeding.inactive;
+        s.torrent_stop_all = seeding.all;
+        s.torrent_stop_then = seeding.then;
         if share
             && self.settings.shares_finished()
             && share == self.settings.torrent_keep_sharing
-            && before != self.settings.sharing_limits()
+            && !before.stops_as(&self.settings.sharing_limits())
         {
             self.torrent_host.set_sharing(
                 &self.rt,
@@ -9454,6 +9707,9 @@ impl App {
                 self.complete_torrents(),
                 share,
             );
+        }
+        if before != self.settings.sharing_limits() {
+            self.ask_limit_removals();
         }
         if assoc_too && Some(assoc) != self.settings.torrent_associations {
             self.settings.torrent_associations = Some(assoc);
@@ -12138,6 +12394,7 @@ impl App {
                 share: None,
                 idle_secs: 0,
                 other_seeds: 0,
+                stays: false,
                 priorities: add.priorities.clone(),
             });
         }
@@ -12189,6 +12446,7 @@ impl App {
         );
         let known = self.session_hashes();
         let limit = self.settings.speed_limit();
+        let sharing_limits = self.settings.sharing_limits();
         let (host, rt) = (self.torrent_host.clone(), self.rt.clone());
         let protected = self.claimed_paths(Some(id));
         let Some(item) = self.item(id) else { return };
@@ -12208,8 +12466,15 @@ impl App {
         };
         // Its own remembered limit first, as a file download's (#39).
         let limit = item.own_limit.or(limit);
-        if item.torrent.is_none() {
+        let Some(spec) = item.torrent.as_mut() else {
             return;
+        };
+        // Finished and started by hand: a limit stops it, and never takes it off the list. One
+        // that stopped for sending nothing gets that time again, or it would stop at once.
+        spec.stays = already_complete;
+        let idle = spec.share.map_or(sharing_limits, |s| s.limits()).idle_secs;
+        if idle.is_some_and(|s| spec.idle_secs >= s) {
+            spec.idle_secs = 0;
         }
         let run = crate::torrents::Run::start(&host, &rt, item, known, limit, share, protected);
         item.note(if item.downloaded > 0 {
@@ -22239,6 +22504,8 @@ impl App {
                 Outcome::Closed => self.share_answered(None),
             }
         }
+        // The limits just set would take torrents off the list now: asked first.
+        self.show_limit_ask(ctx);
         // MDM's Windows Firewall question (#1663): once Windows Firewall was read, and only
         // when MDM's rules aren't there.
         if let Some(ask) = &mut self.firewall_ask {
@@ -22902,7 +23169,8 @@ impl App {
                     it.torrent
                         .as_ref()
                         .and_then(|t| t.share)
-                        .map_or(self.settings.sharing_limits().ratio, |s| s.limits().ratio),
+                        .map_or(self.settings.sharing_limits(), |s| s.limits())
+                        .stops_at(),
                 );
             }
             if p.host.is_none() {
@@ -24096,6 +24364,137 @@ pub(crate) struct ShareAsk {
     pub seen: bool,
 }
 
+/// A finished torrent a limit takes off the list, once nothing needs it there any more.
+pub(crate) struct ShareLeaving {
+    pub id: u64,
+    /// What it had when it reached the limit (the ratio's measure).
+    pub done: u64,
+    /// Off the list, or off the list with its files.
+    pub end: crate::torrents::ShareEnd,
+    pub why: crate::torrents::Reached,
+}
+
+/// Torrent settings' question before their limits take torrents off the list at once: which, by
+/// item id, and whether it was clicked once (`dialogs::Choice::seen`).
+#[derive(Default)]
+pub(crate) struct LimitAsk {
+    pub ids: std::collections::BTreeSet<u64>,
+    pub seen: bool,
+}
+
+/// How many torrents a limit took off the list since the person last saw it said.
+#[derive(Debug, Default)]
+pub(crate) struct LimitLeft {
+    /// Their files stayed.
+    kept: u64,
+    /// Their files went too (a torrent's own Share limits, asked about when chosen).
+    deleted: u64,
+    /// When the main window was first in front with it.
+    since: Option<Instant>,
+}
+
+impl LimitLeft {
+    /// How long it is said once the main window is in front.
+    const SHOWN: Duration = Duration::from_secs(60);
+
+    fn add(&mut self, n: u64, with_files: bool) {
+        if with_files {
+            self.deleted += n;
+        } else {
+            self.kept += n;
+        }
+        self.since = None;
+    }
+
+    /// Whether it was said long enough (`front`: the main window is in front now).
+    fn over(&mut self, front: bool, now: Instant) -> bool {
+        if front && self.since.is_none() {
+            self.since = Some(now);
+        }
+        self.since
+            .is_some_and(|t| now.duration_since(t) >= Self::SHOWN)
+    }
+
+    /// What it says; None: nothing left.
+    fn text(&self) -> Option<String> {
+        let mut parts = Vec::new();
+        if self.kept > 0 {
+            // i18n: under the download list (a phone: a short message): {n} finished torrents reached a sharing limit, and MDM took them off the list; their files are still on the disk. Short
+            parts.push(crate::i18n::tn(
+                self.kept,
+                "Limit reached: {n} torrent off the list, files kept",
+                "Limit reached: {n} torrents off the list, files kept",
+            ));
+        }
+        if self.deleted > 0 {
+            // i18n: under the download list (a phone: a short message): {n} finished torrents reached their own sharing limit, and MDM removed them and deleted their files, as the person had chosen. Short
+            parts.push(crate::i18n::tn(
+                self.deleted,
+                "Limit reached: {n} torrent removed with its files",
+                "Limit reached: {n} torrents removed with their files",
+            ));
+        }
+        (!parts.is_empty()).then(|| parts.join("   "))
+    }
+}
+
+/// "Keep sharing?": when sharing stops, with Torrent settings' `limits`.
+fn share_stops_text(limits: crate::torrents::SharingLimits) -> String {
+    if limits.count() > 1 {
+        return if limits.all {
+            // i18n: "Keep sharing?" window, a point: several limits are on in Torrent settings, and sharing stops only once every one of them is reached
+            crate::i18n::t(
+                "It stops by itself once it has reached all the limits in Torrent settings.",
+            )
+        } else {
+            // i18n: "Keep sharing?" window, a point: several limits are on in Torrent settings, and sharing stops at the first one reached
+            crate::i18n::t("It stops by itself at the first limit it reaches in Torrent settings.")
+        }
+        .to_owned();
+    }
+    if let Some(r) = limits.ratio {
+        return if (r - 1.0).abs() < 0.005 {
+            crate::i18n::t(
+                // i18n: "Keep sharing?" window, a point: sharing stops by itself at a share ratio of 1.00 (sent as much as downloaded)
+                "It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).",
+            )
+            .to_owned()
+        } else {
+            crate::i18n::fmt(
+                // i18n: "Keep sharing?" window, a point: sharing stops by itself at the share ratio set in Torrent settings; {ratio} = e.g. 2.00 (sent ÷ downloaded)
+                crate::i18n::t(
+                    "It stops by itself at a share ratio of {ratio} (sent ÷ downloaded).",
+                ),
+                &[("ratio", &crate::i18n::decimal(r, 2))],
+            )
+        };
+    }
+    if let Some(secs) = limits.secs {
+        return crate::i18n::fmt(
+            // i18n: "Keep sharing?" window, a point: sharing stops by itself after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
+            crate::i18n::t("It stops by itself after sharing for {time}."),
+            &[("time", &model::time(secs as f64))],
+        );
+    }
+    if let Some(secs) = limits.idle_secs {
+        return crate::i18n::fmt(
+            // i18n: "Keep sharing?" window, a point: sharing stops by itself once nobody has taken anything for the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
+            crate::i18n::t("It stops by itself after sending nothing for {time}."),
+            &[("time", &model::time(secs as f64))],
+        );
+    }
+    if let Some(n) = limits.seeds {
+        // i18n: "Keep sharing?" window, a point: sharing stops by itself once {n} other people have the whole torrent and share it (seeds), the number set in Torrent settings
+        return crate::i18n::tn(
+            u64::from(n),
+            "It stops by itself once {n} other seed has the whole torrent.",
+            "It stops by itself once {n} other seeds have the whole torrent.",
+        );
+    }
+    // i18n: "Keep sharing?" window, a point: no limit is set, sharing goes on until the user stops it
+    crate::i18n::t("It goes on until you stop it.").to_owned()
+}
+
 /// The event log's line when a seeding limit stops a torrent's sharing.
 fn sharing_stopped_note(why: crate::torrents::Reached) -> String {
     match why {
@@ -24110,7 +24509,7 @@ fn sharing_stopped_note(why: crate::torrents::Reached) -> String {
             &[("time", &model::time(s as f64))],
         ),
         crate::torrents::Reached::Idle(s) => crate::i18n::fmt(
-            // i18n: event log entry, past tense: a finished torrent stopped being shared after sending nothing to anyone for the time set in its Share limits; {time} = e.g. 30 min
+            // i18n: event log entry, past tense: a finished torrent stopped being shared after sending nothing to anyone for the time set in Torrent settings or its Share limits; {time} = e.g. 30 min
             crate::i18n::t("Sharing stopped after sending nothing for {time}"),
             &[("time", &model::time(s as f64))],
         ),
@@ -27227,6 +27626,7 @@ mod deferred_rename_guard_tests {
             share: None,
             idle_secs: 0,
             other_seeds: 0,
+            stays: false,
             priorities: Vec::new(),
         });
         assert!(
@@ -27289,6 +27689,7 @@ mod deferred_rename_guard_tests {
             share: None,
             idle_secs: 0,
             other_seeds: 0,
+            stays: false,
             priorities: Vec::new(),
         });
 
@@ -27312,6 +27713,7 @@ mod deferred_rename_guard_tests {
             share: None,
             idle_secs: 0,
             other_seeds: 0,
+            stays: false,
             priorities: Vec::new(),
         });
 
@@ -32343,6 +32745,7 @@ mod move_unfinished_tests {
             share: None,
             idle_secs: 0,
             other_seeds: 0,
+            stays: false,
             priorities: Vec::new(),
         });
         assert!(torrent.move_refused().unwrap().starts_with("A torrent"));
@@ -33150,6 +33553,7 @@ mod duration_column_tests {
             share: None,
             idle_secs: 0,
             other_seeds: 0,
+            stays: false,
             priorities: Vec::new(),
         });
         let mut app = app_with(rt, vec![item]);
@@ -34052,6 +34456,7 @@ mod finished_torrent_files_tests {
             share: None,
             idle_secs: 0,
             other_seeds: 0,
+            stays: false,
             priorities: Vec::new(),
         });
         item
@@ -34825,6 +35230,460 @@ mod list_rows_tests {
     }
 }
 
+/// Torrent settings' limits on finished torrents that a real session shares (off the network),
+/// their files on the disk: what stops, what leaves the list and when, and that files stay.
+#[cfg(test)]
+mod share_limit_tests {
+    use super::*;
+    use crate::torrents::{ShareEnd, SharingLimits};
+    use mdm_torrent::{Config, Torrents, librqbit};
+
+    /// What each torrent holds: two files of this size.
+    const HALF: usize = 40_000;
+    const WHOLE: u64 = 2 * HALF as u64;
+
+    /// The tests' own data folder, never a real one's (the first test to ask names it).
+    fn own_data_dir() {
+        static DIR: std::sync::Once = std::sync::Once::new();
+        DIR.call_once(|| {
+            let dir = std::env::temp_dir().join(format!("mdm-limit-tests-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            mdm_ipc::set_data_dir(dir);
+        });
+    }
+
+    /// Finished torrents are shared, and leave the list at a share ratio of 1.00.
+    fn removing() -> Settings {
+        Settings {
+            torrent_keep_sharing: true,
+            torrent_share_asked: true,
+            torrent_stop_ratio_on: true,
+            torrent_stop_ratio: 100,
+            torrent_stop_then: ShareEnd::Remove,
+            ..Settings::default()
+        }
+    }
+
+    struct Shared {
+        app: TestApp,
+        session: Arc<Torrents>,
+        /// This test's number, in its torrents' names: the tests share one data folder, where
+        /// each torrent's own files go by what it is.
+        test: u64,
+        /// After the App and its session: their files.
+        dir: tempfile::TempDir,
+    }
+
+    impl Shared {
+        /// `n` finished torrents (ids 1 to `n`), every one shared now.
+        fn new(n: u64, settings: Settings) -> Self {
+            static TESTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let test = TESTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            own_data_dir();
+            let rt = TestRuntime::running(2);
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path().to_path_buf();
+            let (session, items) = rt.block_on(async move {
+                let session = Torrents::start(Config {
+                    offline: true,
+                    dht: false,
+                    require_authorization: false,
+                    ..Config::new(root.join("session"))
+                })
+                .await
+                .unwrap();
+                let mut items = Vec::new();
+                for id in 1..=n {
+                    let name = format!("Set {test}-{id}");
+                    let folder = root.join(&name);
+                    std::fs::create_dir_all(&folder).unwrap();
+                    for (file, byte) in [("a.bin", id as u8), ("b.bin", 100 + id as u8)] {
+                        std::fs::write(folder.join(file), vec![byte; HALF]).unwrap();
+                    }
+                    let spawner = librqbit::spawn_utils::BlockingSpawner::new(1);
+                    let made = librqbit::create_torrent(
+                        &folder,
+                        librqbit::CreateTorrentOptions {
+                            name: Some(&name),
+                            trackers: Vec::new(),
+                            piece_length: Some(16384),
+                        },
+                        &spawner,
+                    )
+                    .await
+                    .unwrap();
+                    let bytes = made.as_bytes().unwrap().to_vec();
+                    let hash = session
+                        .add(&bytes, &folder, None, Vec::new(), false)
+                        .await
+                        .unwrap();
+                    // What sharing it again reads.
+                    crate::torrents::save_torrent(&hash, &bytes).unwrap();
+                    let url = format!("magnet:?xt=urn:btih:{hash}").parse().unwrap();
+                    let mut item = Item::new(id, url, folder.clone(), Category::Torrents);
+                    item.status = Status::Complete;
+                    (item.size, item.downloaded) = (Some(WHOLE), WHOLE);
+                    item.torrent = Some(crate::torrents::TorrentSpec {
+                        hash,
+                        folder,
+                        create_subfolder: true,
+                        ..serde_json::from_str(r#"{"hash":"","files":null,"folder":"set"}"#)
+                            .unwrap()
+                    });
+                    items.push(item);
+                }
+                (Arc::new(session), items)
+            });
+            let loaded = store::Loaded {
+                next_id: n + 1,
+                items,
+                columns: None,
+                settings,
+                queues: Vec::new(),
+            };
+            let mut app = TestApp::new(rt, loaded, crate::Start::Shown);
+            app.torrent_host = crate::torrents::Host::running(session.clone());
+            let mut shared = Shared {
+                app,
+                session,
+                test,
+                dir,
+            };
+            shared.until("all shared", |s| {
+                s.app.items.iter().all(|i| i.sharing.stoppable())
+            });
+            shared
+        }
+
+        /// The app's look at its torrents, again and again until `done`.
+        fn until(&mut self, what: &str, done: impl Fn(&Self) -> bool) {
+            let end = Instant::now() + Duration::from_secs(30);
+            while !done(self) {
+                let now: Vec<_> = (self.app.items.iter())
+                    .map(|i| (i.id, i.status, i.sharing))
+                    .collect();
+                assert!(Instant::now() < end, "{what}: not in 30 s: {now:?}");
+                self.app.torrent_accounts();
+                // sleep-ok: a poll interval; the loop waits for the session's own state.
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+
+        /// Torrent `hash` is out of the session, and nothing of that is still under way: gone
+        /// from what the session last read too, which follows a moment after, and its row was
+        /// looked at since (it says shared until then).
+        fn unshared(&mut self, hash: &str) {
+            self.until("not shared", |s| {
+                !s.session.has(hash)
+                    && s.session.seen(hash).is_none()
+                    && !s.app.torrent_host.busy(hash)
+            });
+            self.app.torrent_accounts();
+        }
+
+        /// A few more looks: whatever would still come has the time to.
+        fn looks(&mut self) {
+            for _ in 0..20 {
+                self.app.torrent_accounts();
+                // sleep-ok: a poll interval between looks that must change nothing.
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+
+        fn spec(&mut self, id: u64) -> &mut crate::torrents::TorrentSpec {
+            self.app.item(id).unwrap().torrent.as_mut().unwrap()
+        }
+
+        /// Torrent `id` sent as much as it has: over a share ratio of 1.00.
+        fn sent_whole(&mut self, id: u64) {
+            self.spec(id).uploaded = WHOLE;
+        }
+
+        fn listed(&self) -> Vec<u64> {
+            self.app.items.iter().map(|i| i.id).collect()
+        }
+
+        /// The settings changed as a phone's page or an import does; its OK calls the same.
+        fn set(&mut self, change: impl FnOnce(&mut Settings)) {
+            let before = self.app.settings.clone();
+            change(&mut self.app.settings);
+            self.app.follow_running(&before);
+        }
+
+        /// The files of every torrent, 1 to `n`, are on the disk as they were.
+        fn assert_files(&self, n: u64) {
+            for id in 1..=n {
+                for (file, byte) in [("a.bin", id as u8), ("b.bin", 100 + id as u8)] {
+                    let path = self
+                        .dir
+                        .path()
+                        .join(format!("Set {}-{id}", self.test))
+                        .join(file);
+                    let there = std::fs::read(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+                    assert!(there == vec![byte; HALF], "{path:?} changed");
+                }
+            }
+        }
+
+        /// The removals under way are over.
+        fn removed(&mut self, hashes: Vec<String>) {
+            self.until("the removals", move |s| {
+                hashes
+                    .iter()
+                    .all(|h| !s.app.torrent_host.busy(h) && !s.session.has(h))
+            });
+        }
+    }
+
+    /// Several torrents over a limit leave the list in one look; their files stay as they were,
+    /// one under the limit goes on being shared, and it is said under the list, not in a window.
+    #[test]
+    fn a_limit_takes_several_off_the_list_and_their_files_stay() {
+        let mut s = Shared::new(4, removing());
+        let gone: Vec<String> = [1, 2, 3].map(|id| s.spec(id).hash.clone()).to_vec();
+        for id in [1, 2, 3] {
+            s.sent_whole(id);
+        }
+        s.app.torrent_accounts();
+        assert_eq!(s.listed(), [4]);
+        assert!(s.app.items[0].sharing.stoppable(), "the other is shared");
+        s.removed(gone);
+        s.assert_files(4);
+        assert!(s.app.notice.is_none() && s.app.limit_ask.is_none());
+        let said = s.app.limit_left.text().expect("said under the list");
+        assert!(
+            said.contains("3 torrents") && said.contains("files kept"),
+            "{said}"
+        );
+    }
+
+    /// Stop, the default, at the same limit: the torrent stops being shared and stays listed.
+    #[test]
+    fn a_limit_that_only_stops_keeps_the_torrent_listed() {
+        let settings = Settings {
+            torrent_stop_then: ShareEnd::Stop,
+            ..removing()
+        };
+        let mut s = Shared::new(1, settings);
+        let hash = s.spec(1).hash.clone();
+        s.sent_whole(1);
+        s.unshared(&hash);
+        s.looks();
+        assert_eq!(s.listed(), [1]);
+        assert_eq!(s.app.items[0].sharing, crate::torrents::ShareNow::Off);
+        assert!(s.app.limit_left.text().is_none());
+        s.assert_files(1);
+    }
+
+    /// A torrent over a limit as it finishes: its progress window closes first (its "when done"
+    /// and Download complete come with that), then it goes. It isn't shared meanwhile.
+    #[test]
+    fn a_finished_torrents_windows_come_before_it_leaves_the_list() {
+        let mut s = Shared::new(1, removing());
+        let hash = s.spec(1).hash.clone();
+        s.app.finishing.push((1, Instant::now()));
+        s.sent_whole(1);
+        s.unshared(&hash);
+        s.looks();
+        assert_eq!(s.listed(), [1], "its window is still to close");
+        s.app.finishing.clear();
+        s.app.torrent_accounts();
+        assert_eq!(s.listed(), [0u64; 0]);
+        s.removed(vec![hash]);
+        s.assert_files(1);
+    }
+
+    /// While "Keep sharing?" waits for the answer about a torrent, no limit touches it.
+    #[test]
+    fn a_torrent_asked_about_does_not_leave_the_list() {
+        let mut s = Shared::new(1, removing());
+        s.app.share_ask = Some(ShareAsk {
+            ids: vec![1],
+            seen: false,
+        });
+        s.sent_whole(1);
+        s.looks();
+        assert_eq!(s.listed(), [1]);
+        assert_eq!(s.app.items[0].sharing, crate::torrents::ShareNow::Asking);
+    }
+
+    /// Settings that would take torrents off the list at once ask first, saying how many; "Only
+    /// save the settings" keeps those listed for good, "Remove from the list" takes just them,
+    /// and their files stay either way.
+    #[test]
+    fn limits_just_set_ask_before_they_take_torrents_off_the_list() {
+        for remove in [false, true] {
+            let mut s = Shared::new(
+                3,
+                Settings {
+                    torrent_stop_ratio_on: false,
+                    torrent_stop_then: ShareEnd::Stop,
+                    ..removing()
+                },
+            );
+            let hashes: Vec<String> = [1, 2].map(|id| s.spec(id).hash.clone()).to_vec();
+            s.sent_whole(1);
+            s.sent_whole(2);
+            s.set(|to| {
+                to.torrent_stop_ratio_on = true;
+                to.torrent_stop_then = ShareEnd::Remove;
+            });
+            let ask = s.app.limit_ask.as_ref().expect("asked first");
+            assert!(ask.ids.iter().eq(&[1, 2]), "{:?}", ask.ids);
+            let choice = App::limit_choice(2, false);
+            assert!(
+                choice.heading.starts_with("2 torrents"),
+                "{}",
+                choice.heading
+            );
+            s.looks();
+            assert_eq!(s.listed(), [1, 2, 3], "nothing goes before the answer");
+            s.app.limit_answered(remove);
+            s.removed(hashes);
+            s.looks();
+            if remove {
+                assert_eq!(s.listed(), [3]);
+            } else {
+                assert_eq!(s.listed(), [1, 2, 3]);
+                assert!(s.spec(1).stays && s.spec(2).stays && !s.spec(3).stays);
+                assert!(s.app.limit_left.text().is_none());
+            }
+            s.assert_files(3);
+        }
+    }
+
+    /// Another choice of what happens at a limit, the limits as they were: a torrent stopped by
+    /// hand isn't shared again. (Shared again, it would be back within a few looks.)
+    #[test]
+    fn what_happens_at_a_limit_alone_shares_nothing_again() {
+        let mut s = Shared::new(
+            1,
+            Settings {
+                torrent_stop_then: ShareEnd::Stop,
+                ..removing()
+            },
+        );
+        let hash = s.spec(1).hash.clone();
+        s.app.stop_sharing(&[1]);
+        s.unshared(&hash);
+        // Another limit does share it again, so the look below would see it.
+        s.set(|to| to.torrent_stop_ratio = 200);
+        s.until("shared again", |s| {
+            s.session.has(&hash)
+                && s.app.items[0].sharing.stoppable()
+                && !s.app.torrent_host.busy(&hash)
+        });
+        s.app.stop_sharing(&[1]);
+        s.unshared(&hash);
+        s.set(|to| to.torrent_stop_then = ShareEnd::Remove);
+        assert!(s.app.limit_ask.is_none(), "it isn't shared: nothing to ask");
+        s.looks();
+        assert!(!s.session.has(&hash), "shared again");
+        assert_eq!(s.listed(), [1]);
+    }
+
+    /// Started by hand once finished: a limit only stops it, and the time without sending it
+    /// stopped for starts over.
+    #[test]
+    fn a_torrent_started_by_hand_is_not_taken_off_the_list() {
+        let mut s = Shared::new(
+            1,
+            Settings {
+                torrent_stop_ratio_on: false,
+                torrent_stop_inactive_on: true,
+                torrent_stop_inactive: 5,
+                ..removing()
+            },
+        );
+        let limits = s.app.settings.sharing_limits();
+        s.spec(1).idle_secs = 300;
+        assert_eq!(
+            crate::torrents::share_end(s.spec(1), limits),
+            ShareEnd::Remove
+        );
+        s.app.start_torrent(1, false);
+        assert_eq!(s.spec(1).idle_secs, 0);
+        assert_eq!(
+            crate::torrents::share_end(s.spec(1), limits),
+            ShareEnd::Stop
+        );
+    }
+
+    /// "Keep sharing?" says when sharing stops, whichever limits are on, and that the torrent
+    /// then leaves the list.
+    #[test]
+    fn keep_sharing_promises_what_the_limits_do() {
+        let ratio = SharingLimits {
+            ratio: Some(1.0),
+            ..Default::default()
+        };
+        let idle = SharingLimits {
+            idle_secs: Some(300),
+            ..Default::default()
+        };
+        let both = SharingLimits {
+            idle_secs: Some(300),
+            ..ratio
+        };
+        let all = SharingLimits { all: true, ..both };
+        let seeds = SharingLimits {
+            seeds: Some(2),
+            ..Default::default()
+        };
+        for (limits, says) in [
+            (ratio, "a share ratio of 1.00"),
+            (
+                SharingLimits { all: true, ..ratio },
+                "a share ratio of 1.00",
+            ),
+            (idle, "after sending nothing for 5 min"),
+            (both, "at the first limit"),
+            (all, "all the limits"),
+            (seeds, "2 other seeds"),
+            (SharingLimits::default(), "until you stop it"),
+        ] {
+            let text = share_stops_text(limits);
+            assert!(text.contains(says), "{limits:?}: {text}");
+        }
+        for (settings, leaves) in [(Settings::default(), false), (removing(), true)] {
+            let mut app = crate::app::start_disk_tests::app_with(Vec::new());
+            app.settings = settings;
+            let ask = ShareAsk {
+                ids: Vec::new(),
+                seen: false,
+            };
+            let points = app.share_choice(&ask, false).points;
+            assert_eq!(
+                points.iter().any(|p| p.contains("removed from the list")),
+                leaves,
+                "{points:?}"
+            );
+        }
+    }
+
+    /// What a limit took off the list is said until a minute after the main window was in front
+    /// with it, and again when more goes.
+    #[test]
+    fn what_left_the_list_is_said_until_seen() {
+        let mut left = LimitLeft::default();
+        assert!(left.text().is_none());
+        left.add(1, false);
+        let t = Instant::now();
+        assert!(!left.over(false, t + Duration::from_secs(3600)), "not seen");
+        assert!(!left.over(true, t));
+        assert!(!left.over(false, t + Duration::from_secs(59)));
+        assert!(left.over(false, t + Duration::from_secs(60)));
+        left.add(1, false);
+        assert!(!left.over(false, t + Duration::from_secs(61)), "more went");
+        left.add(1, true);
+        let said = left.text().unwrap();
+        assert!(
+            said.contains("2 torrents") && said.contains("with its files"),
+            "{said}"
+        );
+    }
+}
+
 /// #2738: Remove tracker asks first (nothing destructive on one click). No or Escape leaves the
 /// torrent's kept .torrent as it was; Yes or Enter takes the tracker out of it. Driven through
 /// the question as the app draws it, embedded in a test's context.
@@ -34885,6 +35744,7 @@ mod tracker_remove_tests {
             share: None,
             idle_secs: 0,
             other_seeds: 0,
+            stays: false,
             priorities: Vec::new(),
         });
         let loaded = store::Loaded {
@@ -35356,6 +36216,7 @@ mod missing_file_menu_tests {
             share: None,
             idle_secs: 0,
             other_seeds: 0,
+            stays: false,
             priorities: Default::default(),
         });
         let mut app = app(dir.path(), vec![item]);

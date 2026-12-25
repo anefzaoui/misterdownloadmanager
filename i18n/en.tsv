@@ -56,6 +56,18 @@
 #. Import download list: how many downloads Import adds to the list
 #. {n} = a number (keep the braces as they are)
 @plural	Import adds {n} download to the list.|Import adds {n} downloads to the list.	Import adds {n} download to the list.|Import adds {n} downloads to the list.
+#. count in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself once {n} other people have the whole torrent and share it (seeds), the number set in Torrent settings
+#. {n} = a number (keep the braces as they are)
+@plural	It stops by itself once {n} other seed has the whole torrent.|It stops by itself once {n} other seeds have the whole torrent.	It stops by itself once {n} other seed has the whole torrent.|It stops by itself once {n} other seeds have the whole torrent.
+#. count in the main window
+#. under the download list (a phone: a short message): {n} finished torrents reached a sharing limit, and MDM took them off the list; their files are still on the disk. Short
+#. {n} = a number (keep the braces as they are)
+@plural	Limit reached: {n} torrent off the list, files kept|Limit reached: {n} torrents off the list, files kept	Limit reached: {n} torrent off the list, files kept|Limit reached: {n} torrents off the list, files kept
+#. count in the main window
+#. under the download list (a phone: a short message): {n} finished torrents reached their own sharing limit, and MDM removed them and deleted their files, as the person had chosen. Short
+#. {n} = a number (keep the braces as they are)
+@plural	Limit reached: {n} torrent removed with its files|Limit reached: {n} torrents removed with their files	Limit reached: {n} torrent removed with its files|Limit reached: {n} torrents removed with their files
 #. count in rssdlg.rs
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
@@ -280,6 +292,10 @@
 #. count in the Options window
 #. {n} = a number (keep the braces as they are)
 @plural	{n} site saved to the file.|{n} sites saved to the file.	{n} site saved to the file.|{n} sites saved to the file.
+#. count in the main window
+#. a question after OK in Torrent settings, its headline: with the limits just set, {n} finished torrents would leave the download list at once
+#. {n} = a number (keep the braces as they are)
+@plural	{n} torrent has already reached a limit. Remove it from the list?|{n} torrents have already reached a limit. Remove them from the list?	{n} torrent has already reached a limit. Remove it from the list?|{n} torrents have already reached a limit. Remove them from the list?
 #. count in the main window
 #. event log entry: trackers were added to the torrent
 #. {n} = a number (keep the braces as they are)
@@ -923,6 +939,9 @@
 	All of this package	All of this package
 #. text in helpers.rs
 	All set: on a page with a video, use Tasks → Download video from a page.	All set: on a page with a video, use Tasks → Download video from a page.
+#. text in settingsnames.rs
+#. Import settings: Torrent settings' seeding limits stop a torrent only once it reaches every one that is on
+	All the limits	All the limits
 #. text in the Download video window
 #. in the Subtitles list of Download video: every language the video's uploader gave
 	All the uploader's	All the uploader's
@@ -1089,6 +1108,9 @@
 #. the phone's Settings → Torrents → Port: no fixed port; a free one is picked at each start
 	Any free port	Any free port
 #. text in settingsnames.rs
+#. Import settings: Torrent settings' seeding limits stop a torrent at the first one it reaches
+	Any limit	Any limit
+#. text in settingsnames.rs
 #. Import settings: no smallest size: files of any size are taken over
 	Any size	Any size
 #. text in the Options window; text in phonesettings.rs
@@ -1178,6 +1200,9 @@
 #. Options → DNS settings: the test is running
 #. the trailing ... means it is still going on: keep it
 	Asking...	Asking...
+#. text in phonesettings.rs; text in the Add torrent window
+#. Torrent settings, seeding limits: a choice: a finished torrent stops at the first of the limits above it reaches
+	At the first limit reached	At the first limit reached
 #. text in phonefiletree.rs
 #. the phone's torrent files: a filter chip that shows only sound files (songs)
 	Audio	Audio
@@ -3066,6 +3091,9 @@
 #. why Batch download's OK is greyed
 	From must come before To	From must come before To
 #. message or event log entry in the main window
+#. the question about torrents that already reached a limit, a point: what happens to other torrents later, with either answer
+	From now on, a torrent that reaches a limit is removed from the list by itself.	From now on, a torrent that reaches a limit is removed from the list by itself.
+#. message or event log entry in the main window
 	from the browser	from the browser
 #. message or event log entry in the main window
 	from the command line	from the command line
@@ -3552,6 +3580,9 @@
 #. message or event log entry in the main window
 #. Send to device: why it was not sent: the address isn't on the local network
 	it is not on the local network.	it is not on the local network.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point, after the one that says when sharing stops: Torrent settings then take the torrent off the download list
+	It is then removed from the list. Its files stay.	It is then removed from the list. Its files stay.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 	it needs a password	it needs a password
@@ -3570,12 +3601,22 @@
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); {folder} holds the files extracted so far
 	it stopped partway. The files extracted so far are in {folder}, the rest is still in the archive: Extract continues	it stopped partway. The files extracted so far are in {folder}, the rest is still in the archive: Extract continues
 #. message or event log entry in the main window
+#. "Keep sharing?" window, a point: sharing stops by itself once nobody has taken anything for the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
+#. {time} = a time of day (keep the braces as they are)
+	It stops by itself after sending nothing for {time}.	It stops by itself after sending nothing for {time}.
+#. message or event log entry in the main window
 #. "Keep sharing?" window, a point: sharing stops by itself after the time set in Torrent settings; {time} = e.g. 1 hour(s) 15 min
 #. {time} = a time of day (keep the braces as they are)
 	It stops by itself after sharing for {time}.	It stops by itself after sharing for {time}.
 #. message or event log entry in the main window
 #. "Keep sharing?" window, a point: sharing stops by itself at the share ratio set in Torrent settings; {ratio} = e.g. 2.00 (sent ÷ downloaded)
 	It stops by itself at a share ratio of {ratio} (sent ÷ downloaded).	It stops by itself at a share ratio of {ratio} (sent ÷ downloaded).
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: several limits are on in Torrent settings, and sharing stops at the first one reached
+	It stops by itself at the first limit it reaches in Torrent settings.	It stops by itself at the first limit it reaches in Torrent settings.
+#. message or event log entry in the main window
+#. "Keep sharing?" window, a point: several limits are on in Torrent settings, and sharing stops only once every one of them is reached
+	It stops by itself once it has reached all the limits in Torrent settings.	It stops by itself once it has reached all the limits in Torrent settings.
 #. message or event log entry in the main window
 #. "Keep sharing?" window, a point: sharing stops by itself at a share ratio of 1.00 (sent as much as downloaded)
 	It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).	It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).
@@ -5177,9 +5218,18 @@
 #. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why "Put them into the video" is greyed: the chosen file type can't hold subtitles
 	Only MP4 and MKV videos can hold subtitles	Only MP4 and MKV videos can hold subtitles
+#. text in phonesettings.rs; text in the Add torrent window
+#. Torrent settings, seeding limits: a choice: a finished torrent stops only once it has reached every limit above that is ticked
+	Only once all are reached	Only once all are reached
 #. text in the Options window
 #. Options → Remote, at the bottom of the page
 	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.	Only paired devices see or change anything. The first time, the phone's browser warns about MDM's own certificate: its fingerprint is the one above.
+#. message or event log entry in the main window
+#. the question about torrents that already reached a limit in Torrent settings: the button that keeps the settings and leaves those torrents in the list
+	Only save the settings	Only save the settings
+#. message or event log entry in the main window
+#. the question about torrents that already reached a limit, a point: what the button "Only save the settings" does with them
+	Only save the settings: they stay in the list and are no longer shared.	Only save the settings: they stay in the list and are no longer shared.
 #. text in the Add torrent window
 #. Torrent settings: the hover text of "Save .torrent links as a normal download"
 	Only the .torrent file is downloaded, like any file. Magnet links and .torrent files on this computer are not affected.	Only the .torrent file is downloaded, like any file. Magnet links and .torrent files on this computer are not affected.
@@ -5858,9 +5908,15 @@
 #. text in phonesystem.rs
 #. the phone's dialog's button: take the download out of the queue
 	Remove from queue	Remove from queue
+#. message or event log entry in the main window
+#. the question about torrents that already reached a limit in Torrent settings: the button that takes them off the list (their files stay)
+	Remove from the list	Remove from the list
 #. text in a dialog box; text in phonedl.rs
 #. the phone's delete sheet: a choice that keeps the downloaded file
 	Remove from the list only	Remove from the list only
+#. text in the Add torrent window
+#. Torrent settings, what happens once a limit is reached: the torrent leaves the download list, and its files stay on the disk. As short as it can be: a list's choice
+	Remove from the list, keep the files	Remove from the list, keep the files
 #. text in the Scheduler window
 	Remove from the queue	Remove from the queue
 #. text in sharelimits.rs
@@ -6369,7 +6425,7 @@
 #. event log entry, past tense: the user stopped sharing a finished torrent
 	Sharing stopped	Sharing stopped
 #. message or event log entry in the main window
-#. event log entry, past tense: a finished torrent stopped being shared after sending nothing to anyone for the time set in its Share limits; {time} = e.g. 30 min
+#. event log entry, past tense: a finished torrent stopped being shared after sending nothing to anyone for the time set in Torrent settings or its Share limits; {time} = e.g. 30 min
 #. {time} = a time of day (keep the braces as they are)
 	Sharing stopped after sending nothing for {time}	Sharing stopped after sending nothing for {time}
 #. message or event log entry in the main window
@@ -6872,7 +6928,7 @@
 #. text in phonesettings.rs; text in settingsnames.rs; text in sharelimits.rs
 #. the phone's Settings → Torrents: a switch; the sharing time is under it
 	Stop after a sharing time	Stop after a sharing time
-#. text in sharelimits.rs
+#. text in phonesettings.rs; text in settingsnames.rs; text in sharelimits.rs
 #. the phone's Share limits page: a switch; the time without uploading is under it
 	Stop after a time without uploading	Stop after a time without uploading
 #. checkbox in sharelimits.rs
@@ -6906,13 +6962,20 @@
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: a switch; the number of other seeds (peers with the whole torrent) is under it
 	Stop once enough other seeds share it	Stop once enough other seeds share it
-#. text in phonetorrent.rs; text in sharelimits.rs
+#. text in phonesettings.rs; text in phonetorrent.rs; text in settingsnames.rs; text in sharelimits.rs; text in the Add torrent window
 #. the phone's torrent page: a button: stop sharing a finished torrent with other people
 #. Share limits, what happens once a limit is reached: the torrent stops being shared and stays in the list
 	Stop sharing	Stop sharing
 #. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": or stop sharing a finished torrent once it has sent nothing to anyone for the number of minutes in the box after it
+	Stop sharing after sending nothing for	Stop sharing after sending nothing for
+#. text in the Add torrent window
 #. Torrent settings, under "Keep sharing": or stop sharing a finished torrent after sharing it for the number of minutes in the box after it
 	Stop sharing after sharing for	Stop sharing after sharing for
+#. text in phonesettings.rs; text in settingsnames.rs
+#. the phone's Settings → Torrents: a row: whether sharing stops at the first of the limits above reached, or only once all are; its value is one of the two choices below
+#. Import settings: Torrent settings' seeding limits stop a torrent at the first one reached, or only once all are
+	Stop sharing at	Stop sharing at
 #. text in the Add torrent window
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 	Stop sharing at a share ratio of	Stop sharing at a share ratio of
@@ -7331,6 +7394,9 @@
 #. text in errors.rs
 #. error installing ffmpeg: the file downloaded isn't the build named in the list of builds MDM accepts (its checksum differs), so it was thrown away
 	the downloaded ffmpeg isn't the build MDM's list of checked builds names, so it wasn't installed	the downloaded ffmpeg isn't the build MDM's list of checked builds names, so it wasn't installed
+#. message or event log entry in the main window
+#. the question about torrents that already reached a limit in Torrent settings: nothing is deleted from the disk with either answer
+	The downloaded files stay where they are, whatever you choose.	The downloaded files stay where they are, whatever you choose.
 #. text in errors.rs
 	the downloaded program doesn't match its signed checksum	the downloaded program doesn't match its signed checksum
 #. text in errors.rs
@@ -8122,7 +8188,7 @@
 #. Download complete, under the size: how long the download took (only the time it was receiving data: pauses, queues and waits to retry don't count) and its average speed over that time. {duration} like "6 min 12 sec", {rate} like "11.300 MB/sec"
 #. {rate} = a speed such as "1.2 MB/sec" (keep the braces as they are)
 	Time taken: {duration}, average speed: {rate}	Time taken: {duration}, average speed: {rate}
-#. text in sharelimits.rs
+#. text in phonesettings.rs; text in settingsnames.rs; text in sharelimits.rs
 #. the phone's Share limits page: how long a finished torrent may share without sending anything to anyone
 	Time without uploading	Time without uploading
 #. text in countries.rs
@@ -8875,7 +8941,7 @@
 #. text in the Options window
 #. tooltip of "Exit MDM when all downloads finish"
 	When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing	When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing
-#. text in sharelimits.rs
+#. text in phonesettings.rs; text in settingsnames.rs; text in sharelimits.rs; text in the Add torrent window
 #. Share limits: before the list of what happens once a limit is reached
 	When a limit is reached:	When a limit is reached:
 #. text in phonesettings.rs
@@ -8977,6 +9043,9 @@
 	Windows' power options don't allow wake timers	Windows' power options don't allow wake timers
 #. message or event log entry in the main window
 	with Add URL	with Add URL
+#. text in the Add torrent window
+#. Torrent settings, under "At the first limit reached" and "Only once all are reached": with the second one, a torrent that nobody downloads from may never reach every limit
+	With all of them, sharing may never stop by itself.	With all of them, sharing may never stop by itself.
 #. text in the Add torrent window
 #. Torrent settings, under "Use the proxy"
 	With it, incoming connections, the DHT and local peers are off.	With it, incoming connections, the DHT and local peers are off.

@@ -1509,6 +1509,7 @@ mod tests {
             share: None,
             idle_secs: 0,
             other_seeds: 0,
+            stays: false,
             priorities: Vec::new(),
         }
     }

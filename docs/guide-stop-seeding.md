@@ -24,6 +24,9 @@ Keep **Keep sharing torrents after they finish** ticked and choose when sharing 
 - **Stop sharing at a share ratio of**: stops once a torrent has sent that many times what it has. 1.00 means as much as you downloaded. On at 1.00 by default.
 - **Stop sharing after sharing for** a number of minutes. Off by default.
 - **Stop sharing once other seeds reach** a number: stops once enough other people have the whole torrent, so your copy isn't needed. Off by default.
+- **Stop sharing after sending nothing for** a number of minutes: stops once nobody has taken anything from it for that long. Off by default.
+- **At the first limit reached** or **Only once all are reached**: whether one of these limits is enough, or all of those you ticked are needed.
+- **When a limit is reached**: **Stop sharing**, or **Remove from the list, keep the files**.
 - **Pause sharing on metered connections (mobile data, hotspots)**: on by default.
 
 One torrent can have limits of its own: right-click it → **Torrent** → **Share limits...**.

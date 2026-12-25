@@ -721,6 +721,17 @@ pub struct Settings {
     /// the swarm can live without this computer then; off by default, 2 when turned on).
     pub torrent_stop_seeds_on: bool,
     pub torrent_stop_seeds: u32,
+    /// Torrent settings → stop sharing after so many minutes of sharing without sending anything
+    /// (off by default, 1440 when turned on), as a torrent's own Share limits can (#2738).
+    pub torrent_stop_inactive_on: bool,
+    pub torrent_stop_inactive: u32,
+    /// Torrent settings → the limits that are on stop a torrent when any one is reached (false,
+    /// the default) or only once all of them are.
+    pub torrent_stop_all: bool,
+    /// Torrent settings → what happens to a finished torrent at a limit: sharing stops (the
+    /// default) or it is taken off the list, its files kept. A torrent's own Share limits
+    /// choose for themselves.
+    pub torrent_stop_then: crate::torrents::ShareEnd,
     /// Torrent settings → Encryption (#2654): peer connections encrypted when the peer can
     /// (Prefer, the default), always (Require: plain peers refused) or never (Off).
     pub torrent_encryption: mdm_torrent::Encryption,
@@ -1093,6 +1104,10 @@ impl Default for Settings {
             torrent_stop_minutes: 1440,
             torrent_stop_seeds_on: false,
             torrent_stop_seeds: 2,
+            torrent_stop_inactive_on: false,
+            torrent_stop_inactive: 1440,
+            torrent_stop_all: false,
+            torrent_stop_then: crate::torrents::ShareEnd::Stop,
             torrent_encryption: mdm_torrent::Encryption::Prefer,
             update_check: true,
             update_checked: 0,
@@ -1844,8 +1859,9 @@ impl Settings {
             .then_some(self.speed_limit_kb.max(1) * 1024)
     }
 
-    /// Torrent settings' seeding limits: the share ratio and the seconds of sharing at which a
-    /// finished torrent stops being shared (None: that limit is off).
+    /// Torrent settings' seeding limits: the share ratio, the seconds of sharing, the seconds
+    /// without sending anything and the other seeds at which a finished torrent stops being
+    /// shared (None: that limit is off), whether any or all of them, and what happens then.
     pub fn sharing_limits(&self) -> crate::torrents::SharingLimits {
         crate::torrents::SharingLimits {
             ratio: self
@@ -1854,10 +1870,18 @@ impl Settings {
             secs: self
                 .torrent_stop_minutes_on
                 .then(|| u64::from(self.torrent_stop_minutes.max(1)) * 60),
-            idle_secs: None,
+            idle_secs: self
+                .torrent_stop_inactive_on
+                .then(|| u64::from(self.torrent_stop_inactive.max(1)) * 60),
             seeds: self
                 .torrent_stop_seeds_on
                 .then(|| self.torrent_stop_seeds.max(1)),
+            all: self.torrent_stop_all,
+            // Taking off the list with its files isn't offered here: a torrent's own limits only.
+            then: match self.torrent_stop_then {
+                crate::torrents::ShareEnd::RemoveWithFiles => crate::torrents::ShareEnd::Stop,
+                end => end,
+            },
         }
     }
 

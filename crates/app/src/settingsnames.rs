@@ -55,6 +55,20 @@ const VIDEO_COOKIES: &[(&str, &str)] = &[
     ("file", crate::i18n::mark("From a file")),
 ];
 
+/// Torrent settings' seeding limits: the first one reached, or all of them.
+const STOP_AT: &[(&str, &str)] = &[
+    // i18n: Import settings: Torrent settings' seeding limits stop a torrent at the first one it reaches
+    ("false", crate::i18n::mark("Any limit")),
+    // i18n: Import settings: Torrent settings' seeding limits stop a torrent only once it reaches every one that is on
+    ("true", crate::i18n::mark("All the limits")),
+];
+
+/// Torrent settings: what happens to a finished torrent at a seeding limit.
+const STOP_THEN: &[(&str, &str)] = &[
+    ("Stop", crate::i18n::mark("Stop sharing")),
+    ("Remove", crate::torrentdlg::REMOVE_KEEP_FILES),
+];
+
 const ON_OFF_ALLOWED: &[(&str, &str)] = &[
     // i18n: Import settings: a site Click'n'Load may send links from
     ("true", crate::i18n::mark("Allowed")),
@@ -1014,6 +1028,27 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "torrent_stop_seeds",
         crate::i18n::mark("Other seeds"),
         How::Unit(Unit::Count, None),
+    ),
+    (
+        "torrent_stop_inactive_on",
+        crate::i18n::mark("Stop after a time without uploading"),
+        How::Plain,
+    ),
+    (
+        "torrent_stop_inactive",
+        crate::i18n::mark("Time without uploading"),
+        How::Unit(Unit::Minutes, None),
+    ),
+    (
+        "torrent_stop_all",
+        // i18n: Import settings: Torrent settings' seeding limits stop a torrent at the first one reached, or only once all are
+        crate::i18n::mark("Stop sharing at"),
+        How::Words(STOP_AT, false),
+    ),
+    (
+        "torrent_stop_then",
+        crate::i18n::mark("When a limit is reached:"),
+        How::Words(STOP_THEN, false),
     ),
     (
         "torrent_encryption",

@@ -117,6 +117,7 @@ impl App {
             || !self.checksums.is_empty()
             || !self.properties.is_empty()
             || self.torrent_settings.is_some()
+            || self.limit_ask.is_some()
             || self.torrent_files.is_some()
             || self.tests.damaged.is_some()
             || self.extracts.ask.is_some()

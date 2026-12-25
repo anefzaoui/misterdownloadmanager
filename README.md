@@ -373,8 +373,9 @@ right-to-left window.
   with Space; set priorities; rename files inside the torrent; encrypted connections, web seeds,
   your own trackers, a watched folder, RSS ([how](docs/torrents.md)). Leave magnet links to another
   torrent program if you like. Other peers are let in through Windows Firewall, with one question
-  on first use. They share only once you say yes, with limits for each torrent, and stop once
-  enough other seeds have them ([safety](docs/torrent-security.md)).
+  on first use. They share only once you say yes, and stop at the limits you set, for all torrents
+  or for one: a share ratio, a time, a time without sending, or enough other seeds. They then stay
+  in the list or leave it, their files kept ([safety](docs/torrent-security.md)).
 - **Debrid accounts** (Real-Debrid, AllDebrid, Premiumize, TorBox, Mega-Debrid; experimental)
   download file-host links through your own account ([how](docs/debrid.md)).
 

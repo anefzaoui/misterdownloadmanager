@@ -1398,6 +1398,12 @@ pub struct TorrentSettings {
     /// Discussion #2746: stop once this many other seeds have the whole torrent; on, and the box.
     stop_seeds_on: bool,
     stop_seeds: String,
+    /// Stop after sending nothing for so many minutes: on, and the box; any or all of the
+    /// limits; and what happens then.
+    stop_inactive_on: bool,
+    stop_inactive: String,
+    stop_all: bool,
+    stop_then: crate::torrents::ShareEnd,
     /// The open Own trackers sub-window (#1959), when the user clicks Own trackers...
     own_trackers: Option<TrackerBox>,
     /// Banned peers… (#2738): the addresses torrents never connect to, one a line.
@@ -1439,7 +1445,27 @@ pub struct Seeding {
     /// Discussion #2746: other seeds that have the whole torrent, at least 1.
     pub seeds_on: bool,
     pub seeds: u32,
+    /// Minutes of sharing without sending anything, at least 1.
+    pub inactive_on: bool,
+    pub inactive: u32,
+    /// Stop only once every limit that is on is reached (else the first one).
+    pub all: bool,
+    /// What happens then: sharing stops, or it goes from the list (its files kept).
+    pub then: crate::torrents::ShareEnd,
 }
+
+// i18n: Torrent settings, what happens once a limit is reached: the torrent leaves the download list, and its files stay on the disk. As short as it can be: a list's choice
+pub const REMOVE_KEEP_FILES: &str = crate::i18n::mark("Remove from the list, keep the files");
+pub const ALL_LIMITS_HINT: &str =
+    // i18n: Torrent settings, under "At the first limit reached" and "Only once all are reached": with the second one, a torrent that nobody downloads from may never reach every limit
+    crate::i18n::mark("With all of them, sharing may never stop by itself.");
+
+/// Torrent settings' choices of what happens at a seeding limit, in the list's order (taking
+/// the files off the disk too is a torrent's own Share limits' only).
+const STOP_THEN: [crate::torrents::ShareEnd; 2] = [
+    crate::torrents::ShareEnd::Stop,
+    crate::torrents::ShareEnd::Remove,
+];
 
 /// Torrent settings → Encryption (#2654), in the list's order.
 pub const ENCRYPTION: [&str; 3] = [
@@ -1602,7 +1628,7 @@ fn tab_title(i: usize) -> &'static str {
 /// OK and Cancel row under it. A page's controls are placed from `PAGE` (English, from the
 /// window's origin), within x 14..456 and y 16..(`PANE_H` − 36) of it.
 const WIDTH: f32 = 490.0;
-const PANE_H: f32 = 252.0;
+const PANE_H: f32 = 342.0;
 const PAGE: egui::Vec2 = egui::vec2(8.0, 24.0);
 /// Where a page's captions stop (English, from `PAGE`): 13 px inside the pane's right edge.
 const PAGE_RIGHT: f32 = 458.0;
@@ -1723,6 +1749,10 @@ impl TorrentSettings {
             stop_min: s.torrent_stop_minutes.max(1).to_string(),
             stop_seeds_on: s.torrent_stop_seeds_on,
             stop_seeds: s.torrent_stop_seeds.max(1).to_string(),
+            stop_inactive_on: s.torrent_stop_inactive_on,
+            stop_inactive: s.torrent_stop_inactive.max(1).to_string(),
+            stop_all: s.torrent_stop_all,
+            stop_then: s.sharing_limits().then,
         }
     }
 
@@ -1807,6 +1837,10 @@ impl TorrentSettings {
                 minutes: self.stop_min.parse().unwrap_or(0).max(1),
                 seeds_on: self.stop_seeds_on,
                 seeds: self.stop_seeds.parse().unwrap_or(0).max(1),
+                inactive_on: self.stop_inactive_on,
+                inactive: self.stop_inactive.parse().unwrap_or(0).max(1),
+                all: self.stop_all,
+                then: self.stop_then,
             },
             guards: Guards {
                 upload_auto: self.upload_auto,
@@ -2174,21 +2208,129 @@ impl TorrentSettings {
         );
         self.stop_seeds.retain(|c| c.is_ascii_digit());
         self.stop_seeds.truncate(5);
-        // #2577: no sharing over mobile data or a hotspot; on by default.
+        // A time without sending anything, as a torrent's own Share limits have (#2738).
         winui::checkbox_until(
             ui,
             pos2(o.x + 32.0, o.y + 132.0),
+            &mut self.stop_inactive_on,
+            // i18n: Torrent settings, under "Keep sharing": or stop sharing a finished torrent once it has sent nothing to anyone for the number of minutes in the box after it
+            "Stop sharing after sending nothing for",
+            share,
+            Some(o.x + 326.0),
+        );
+        winui::edit_right(
+            ui,
+            r(o, 330.0, 129.0, 60.0, 22.0),
+            &mut self.stop_inactive,
+            share && self.stop_inactive_on,
+        );
+        self.stop_inactive.retain(|c| c.is_ascii_digit());
+        self.stop_inactive.truncate(6);
+        winui::fit(
+            ui,
+            &p,
+            o.x + 396.0,
+            o.y + 144.0,
+            crate::i18n::t("minutes"),
+            if share && self.stop_inactive_on {
+                winui::TEXT()
+            } else {
+                winui::MUTED()
+            },
+            o.x + PAGE_RIGHT + 4.0,
+            ("torrent-settings", 30),
+        );
+        // Any limit that is on stops it, or only all of them together; then sharing
+        // stops or it goes from the list.
+        let limited = share
+            && (self.stop_ratio_on
+                || self.stop_min_on
+                || self.stop_seeds_on
+                || self.stop_inactive_on);
+        if winui::radio_light_until(
+            ui,
+            pos2(o.x + 32.0, o.y + 156.0),
+            !self.stop_all,
+            // i18n: Torrent settings, seeding limits: a choice: a finished torrent stops at the first of the limits above it reaches
+            "At the first limit reached",
+            limited,
+            Some(o.x + 210.0),
+        )
+        .clicked()
+        {
+            self.stop_all = false;
+        }
+        if winui::radio_light_until(
+            ui,
+            pos2(o.x + 214.0, o.y + 156.0),
+            self.stop_all,
+            // i18n: Torrent settings, seeding limits: a choice: a finished torrent stops only once it has reached every limit above that is ticked
+            "Only once all are reached",
+            limited,
+            until,
+        )
+        .clicked()
+        {
+            self.stop_all = true;
+        }
+        winui::fit(
+            ui,
+            &p,
+            o.x + 32.0,
+            o.y + 187.0,
+            crate::i18n::t(ALL_LIMITS_HINT),
+            winui::MUTED(),
+            o.x + PAGE_RIGHT,
+            ("torrent-settings", 32),
+        );
+        winui::fit(
+            ui,
+            &p,
+            o.x + 32.0,
+            o.y + 210.0,
+            crate::i18n::t("When a limit is reached:"),
+            if limited {
+                winui::TEXT()
+            } else {
+                winui::MUTED()
+            },
+            o.x + 206.0,
+            ("torrent-settings", 31),
+        );
+        let ends = [
+            crate::i18n::t("Stop sharing"),
+            crate::i18n::t(REMOVE_KEEP_FILES),
+        ];
+        let at = STOP_THEN
+            .iter()
+            .position(|e| *e == self.stop_then)
+            .unwrap_or(0);
+        if let Some(k) = winui::combo_light_named(
+            ui,
+            r(o, 210.0, 196.0, 246.0, 22.0),
+            &ends,
+            at,
+            limited,
+            "torrent-settings-stop-then",
+            "When a limit is reached:",
+        ) {
+            self.stop_then = STOP_THEN[k];
+        }
+        // #2577: no sharing over mobile data or a hotspot; on by default.
+        winui::checkbox_until(
+            ui,
+            pos2(o.x + 32.0, o.y + 222.0),
             &mut self.metered,
             // i18n: Torrent settings, under "Keep sharing": sharing pauses while the internet connection is metered (mobile data, a phone's hotspot, a Wi-Fi marked as metered)
             "Pause sharing on metered connections (mobile data, hotspots)",
             share,
             until,
         );
-        winui::etched_h(&p, o.x + 14.0, o.y + 158.0, 442.0);
+        winui::etched_h(&p, o.x + 14.0, o.y + 248.0, 442.0);
         // The upload speed: what torrents send while they download and while they share.
         winui::checkbox_until(
             ui,
-            pos2(o.x + 14.0, o.y + 170.0),
+            pos2(o.x + 14.0, o.y + 260.0),
             &mut self.upload_on,
             // i18n: Torrent settings: an upload speed limit for all torrents together, followed by a box with the speed and "KBytes/sec"
             "Limit uploading for all torrents to",
@@ -2197,7 +2339,7 @@ impl TorrentSettings {
         );
         winui::edit_right(
             ui,
-            r(o, 330.0, 167.0, 60.0, 22.0),
+            r(o, 330.0, 257.0, 60.0, 22.0),
             &mut self.upload_kb,
             self.upload_on,
         );
@@ -2207,7 +2349,7 @@ impl TorrentSettings {
             ui,
             &p,
             o.x + 396.0,
-            o.y + 182.0,
+            o.y + 272.0,
             crate::i18n::t("KBytes/sec"),
             if self.upload_on {
                 winui::TEXT()
@@ -2220,7 +2362,7 @@ impl TorrentSettings {
         // #2577: at most half the measured upload speed; on by default.
         winui::checkbox_until(
             ui,
-            pos2(o.x + 14.0, o.y + 192.0),
+            pos2(o.x + 14.0, o.y + 282.0),
             &mut self.upload_auto,
             // i18n: Torrent settings: all torrents together upload at most half of the connection's upload speed, which MDM measures
             "Use at most half of my upload speed (measured automatically)",
@@ -2231,7 +2373,7 @@ impl TorrentSettings {
             ui,
             &p,
             o.x + 32.0,
-            o.y + 220.0,
+            o.y + 310.0,
             measured,
             winui::MUTED(),
             o.x + PAGE_RIGHT,
@@ -4058,7 +4200,11 @@ mod tests {
             .filter(|(_, n)| {
                 matches!(
                     n.role(),
-                    Role::CheckBox | Role::TextInput | Role::ComboBox | Role::Button
+                    Role::CheckBox
+                        | Role::TextInput
+                        | Role::ComboBox
+                        | Role::RadioButton
+                        | Role::Button
                 )
             })
             .map(|(_, n)| {
@@ -4077,7 +4223,7 @@ mod tests {
     /// opens each tab (and the windows over their tabs).
     #[test]
     fn every_setting_is_on_exactly_one_tab() {
-        use egui::accesskit::Role::{Button, CheckBox, ComboBox, TextInput};
+        use egui::accesskit::Role::{Button, CheckBox, ComboBox, RadioButton, TextInput};
         let mut dlg = TorrentSettings::new(&crate::settings::Settings::default());
         // Every field, named: a new one fails to compile here until it is given its control.
         let TorrentChoice {
@@ -4113,6 +4259,10 @@ mod tests {
                     minutes: _,
                     seeds_on: _,
                     seeds: _,
+                    inactive_on: _,
+                    inactive: _,
+                    all: _,
+                    then: _,
                 },
             guards:
                 Guards {
@@ -4193,6 +4343,36 @@ mod tests {
                 "seeding.seeds",
                 TextInput,
                 "Stop sharing once other seeds reach",
+                TAB_SHARING,
+            ),
+            (
+                "seeding.inactive_on",
+                CheckBox,
+                "Stop sharing after sending nothing for",
+                TAB_SHARING,
+            ),
+            (
+                "seeding.inactive",
+                TextInput,
+                "Stop sharing after sending nothing for",
+                TAB_SHARING,
+            ),
+            (
+                "seeding.all",
+                RadioButton,
+                "At the first limit reached",
+                TAB_SHARING,
+            ),
+            (
+                "seeding.all",
+                RadioButton,
+                "Only once all are reached",
+                TAB_SHARING,
+            ),
+            (
+                "seeding.then",
+                ComboBox,
+                "When a limit is reached:",
                 TAB_SHARING,
             ),
             (
