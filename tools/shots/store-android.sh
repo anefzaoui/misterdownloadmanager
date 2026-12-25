@@ -156,8 +156,10 @@ if want list; then
     # The languages before it leave parts of their unfinished files: only the three stay.
     stop_app
     for f in debian-13.8.0-amd64-netinst.iso ubuntu-24.04.4-desktop-amd64.iso ubuntu-24.04.5-live-server-amd64.iso blender-4.2.3-linux-x64.tar.xz; do
-      adb shell "find /sdcard/Download/MisterDownloadManager -type f -name '$f*' -delete" 2> /dev/null
+      # Its folder of pieces too, or the next one is named "... (1)".
+      adb shell "find /sdcard/Download/MisterDownloadManager -depth -name '$f*' -exec rm -rf {} +" 2> /dev/null
     done
+    adb shell find /sdcard/Download/MisterDownloadManager
     night no
     seed 5800 "$ROOT/state.json"
     send https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.8.0-amd64-netinst.iso
