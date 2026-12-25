@@ -426,6 +426,7 @@ class EveryReadIsMapped(unittest.TestCase):
                      ("mdm-ipc", "docs/automation-api.schema.json"),
                      ("mdm-tools", "tools/release/ffmpeg-builds.txt"),
                      ("mdm-tools", "tools/installer/mdm.iss"),
+                     ("mdm-tools", "tools/installer/build-appimage.sh"),
                      ("mdm-engine", "fuzz/seeds/zip_directory/classic")]:
             self.assertIn(want, found)
 

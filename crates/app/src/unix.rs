@@ -907,8 +907,26 @@ fn host_program() -> Result<PathBuf, String> {
             Err(format!("{}: not found", host.display()))
         };
     };
+    let appdir = std::env::var_os("APPDIR")
+        .map(PathBuf::from)
+        .filter(|d| d.is_absolute());
+    let from = mounted_host(appdir.as_deref(), &host);
     let data = mdm_ipc::data_dir().ok_or("no data folder to copy the helper to")?;
-    install_host_copy(&host, &data.join("browser-host"), Path::new(&image))
+    install_host_copy(&from, &data.join("browser-host"), Path::new(&image))
+}
+
+/// The helper to copy out of an AppImage's mount: an Anylinux AppImage (`quick-sharun`) keeps
+/// the real programs in `shared/bin` and puts launchers in `bin`, so the program beside this one
+/// is a launcher that fails once copied out; the release's own AppImage keeps it beside this
+/// program. `sibling` is the file beside this one.
+fn mounted_host(appdir: Option<&Path>, sibling: &Path) -> PathBuf {
+    if let Some(dir) = appdir {
+        let real = dir.join("shared/bin").join(HOST);
+        if real.is_file() {
+            return real;
+        }
+    }
+    sibling.to_path_buf()
 }
 
 /// The AppImage's helper `from` copied into `dir`, with the AppImage's path (`image`) beside it
@@ -8630,6 +8648,26 @@ mod host_copy_tests {
         )
         .unwrap_err();
         assert!(err.contains("no-such-host"), "{err}");
+    }
+
+    /// Anylinux AppImages (`quick-sharun`) put launchers in `bin` and the real programs in
+    /// `shared/bin`: the helper is copied from `shared/bin`, not the launcher beside this
+    /// program; the release's AppImage keeps it beside this program.
+    #[test]
+    fn an_anylinux_appimage_copies_the_real_helper() {
+        let t = tempfile::tempdir().unwrap();
+        let mount = t.path().join("mount");
+        let sibling = mount.join("bin").join(HOST);
+        let real = mount.join("shared/bin").join(HOST);
+        std::fs::create_dir_all(sibling.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(real.parent().unwrap()).unwrap();
+        std::fs::write(&sibling, b"launcher").unwrap();
+        std::fs::write(&real, b"helper").unwrap();
+        assert_eq!(super::mounted_host(Some(&mount), &sibling), real);
+        // The release's AppImage has none in shared/bin: the program beside this one.
+        let other = t.path().join("other");
+        assert_eq!(super::mounted_host(Some(&other), &sibling), sibling);
+        assert_eq!(super::mounted_host(None, &sibling), sibling);
     }
 
     /// Test browser integration: every user folder must have the manifest, naming a helper that

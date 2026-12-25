@@ -131,11 +131,14 @@ RULES = [
     # reads them; the app's lib.rs reads Linux's); the rest is Windows' and macOS'.
     Rule("tools/installer/build-linux.sh", crates=("mdm-app", "mdm-tools"),
          why="include_str! in the app's lib.rs and mdm-tools' update.rs"),
+    Rule("tools/installer/build-appimage.sh", crates=("mdm-tools",),
+         why="include_str! in update.rs"),
     Rule("tools/installer/build.ps1", crates=("mdm-tools",), why="include_str! in update.rs and ffmpeg.rs"),
     Rule("tools/installer/mdm.iss", crates=("mdm-tools",), why="include_str! in update.rs and ffmpeg.rs"),
     Rule("tools/installer/build-macos.sh", crates=("mdm-app",), flags=("macos",), why="the macOS build"),
     Rule("tools/installer/**", crates=("mdm-app",), flags=("windows",), why="the Windows installer",
-         unless=("tools/installer/build-linux.sh", "tools/installer/build-macos.sh")),
+         unless=("tools/installer/build-linux.sh", "tools/installer/build-appimage.sh",
+                 "tools/installer/build-macos.sh")),
     Rule("tools/safari/**", crates=("mdm-nmhost",), flags=("macos",), why="Safari's relay, tested on macOS"),
     # Android: the Gradle project and its tools.
     # phonebrowser.rs' tests check every text the browser's Kotlin side shows is translated.
