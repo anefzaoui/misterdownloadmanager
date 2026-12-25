@@ -307,7 +307,7 @@ fn drop_page_keys(v: &mut Value) {
     match v {
         Value::String(s) => {
             let page = url::Url::parse(s).ok();
-            if let Some(clean) = page.and_then(|u| mdm_engine::sites::without_key(&u)) {
+            if let Some(clean) = page.and_then(|u| mdm_engine::sites::page_without_key(&u)) {
                 *s = clean.into();
             }
         }

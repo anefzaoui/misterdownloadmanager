@@ -187,7 +187,7 @@ pub(crate) fn expiring(url: &Url) -> bool {
 
 /// `url`, a page a download was started from, without the key in it that is its owner's alone (a
 /// purchase's on itch.io): for what is made to be handed on. None when it holds none.
-pub fn without_key(url: &Url) -> Option<Url> {
+pub fn page_without_key(url: &Url) -> Option<Url> {
     itch::without_key(url)
 }
 
