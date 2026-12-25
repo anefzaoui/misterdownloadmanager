@@ -155,6 +155,12 @@ const SITE_RULE: &[(&str, &str, How)] = &[
         How::Pair(&How::Plain, &How::Plain),
     ),
     (
+        "http_too",
+        // i18n: Import settings: a site rule's box: its Cookie and Authorization headers go on to http addresses that a secure (https) page or link leads to
+        crate::i18n::mark("Cookie and Authorization on to unprotected (http) addresses"),
+        How::Plain,
+    ),
+    (
         "proxy",
         crate::i18n::mark("Proxy"),
         How::Words(RULE_PROXY, true),
