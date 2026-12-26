@@ -2514,7 +2514,11 @@ button:focus-visible { outline: none; }
   // on to the next spot, never back to one it left: a hover-to-play preview (YouTube's thumbnails, #560) shows
   // its sound and captions buttons while the pointer is over the video and hides them as the
   // pointer reaches the button, so going back when they hide, then away again when they show,
-  // kept the button jumping from under the pointer. Mirrored for right to left.
+  // kept the button jumping from under the pointer. Once every corner it could go on to is taken
+  // too, it goes to its own corner (INSIDE) and stays there: left at the last corner it had, it
+  // sat over the player's play and sound buttons at the bottom (#2731). A player with the
+  // browser's own controls (<video controls>) has them along its bottom, where the page can't be
+  // asked about them: its bottom corners count as taken. Mirrored for right to left.
   const CORNERS = rtl ? [{ x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] : [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }];
   const ORDER = [HOME, UNDER, INSIDE, ...CORNERS];
   function spot(r, w, h) {
@@ -2524,19 +2528,21 @@ button:focus-visible { outline: none; }
     if (menuOpen && auto.v === video && auto.at) return auto.at;
     const now = Date.now();
     const same = auto.v === video;
-    if (same && now - auto.t < AUTO_MS) return auto.at;
+    if (same && (auto.settled || now - auto.t < AUTO_MS)) return auto.at;
     const from = same ? Math.max(0, ORDER.indexOf(auto.at)) : 0;
-    let at = same ? auto.at : INSIDE;
+    let at = null;
     for (const c of ORDER.slice(from)) {
       const p = spotAt(r, w, h, c, INSET, GAP, view());
       if (c.out && !p.out) continue;
+      if (!c.out && c.y === 1 && video.controls) continue;
       const b = { left: p.left, top: p.top, right: p.left + w, bottom: p.top + h };
       if (onControl(b, video, r) || (c.out && takenOutside(b))) continue;
       at = c;
       break;
     }
-    auto = { v: video, at, t: now };
-    return at;
+    // Nothing free: its own corner, for good when it had already gone past it.
+    auto = { v: video, at: at || INSIDE, t: now, settled: !at && from > ORDER.indexOf(INSIDE) };
+    return auto.at;
   }
 
   // The window's size: where a spot outside the player must fit.
