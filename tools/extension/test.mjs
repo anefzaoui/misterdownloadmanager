@@ -4884,7 +4884,40 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   const tiny = menuFit(150, 575, 300, 300, 300);
   assert.equal(tiny.list, 84);
   assert.ok(150 + tiny.top >= 8, "tiny: never past the window's top");
-  assert.ok(fn("placeMenu").includes("menuFit("), "placeMenu places the menu with menuFit");
+  // #2731: a short window, the video's subtitles in the menu (three lines of chips, 80 px). The
+  // qualities kept two or three lines and the menu ended past the window's bottom. The chips go to
+  // one line where the qualities would lose lines to them, and the menu is always in the window.
+  const menuRoom = make(["menuFit", "menuRoom"], "menuRoom");
+  // 640 px high, the button at 60: 536 px of room below for a menu of 580 (chips 80, list 260).
+  assert.deepEqual(menuRoom(60, 580, 260, 260, 640, 36, 80, 80, 24), { top: 36, list: null, subs: 24 }, "one line of chips: every quality shows");
+  assert.deepEqual(menuFit(60, 580, 260, 260, 640), { top: 36, list: 216 }, "with all the chips, 44 px of the qualities went");
+  // Asked again with the chips on their line: the same answer (it is asked every frame).
+  assert.deepEqual(menuRoom(60, 524, 260, 260, 640, 36, 24, 80, 24), { top: 36, list: null, subs: 24 }, "settled");
+  assert.deepEqual(menuRoom(60, 524, 260, 260, 900, 36, 24, 80, 24), { top: 36, list: null, subs: null }, "the window grown: all the chips again");
+  assert.deepEqual(menuRoom(60, 524, 260, 260, 640, 36, 24, 24, 24), { top: 36, list: null, subs: null }, "one line of chips already");
+  assert.deepEqual(menuRoom(60, 500, 260, 260, 480, 36, 0, 0, 24), { ...menuFit(60, 500, 260, 260, 480), subs: null }, "no subtitles");
+  for (const viewH of [200, 320, 400, 480, 560, 640, 720, 900]) {
+    for (let top = 0; top <= viewH - 30; top += 10) {
+      for (const [h, listH] of [[580, 260], [400, 84], [620, 300]]) {
+        const f = menuRoom(top, h, listH, listH, viewH, 36, 80, 80, 24);
+        const high = Math.min(h - (f.subs === null ? 0 : 80 - f.subs) - listH + (f.list ?? listH), f.menu ?? Infinity);
+        assert.ok(top + f.top >= 8 && top + f.top + high <= viewH - 8, `inside a ${viewH} px window, the button at ${top}: ${top + f.top} to ${top + f.top + high}`);
+      }
+    }
+  }
+  assert.ok(fn("placeMenu").includes("menuRoom("), "placeMenu gives the qualities the chips' room");
+  assert.ok(fn("menuRoom").includes("menuFit("), "the menu is placed with menuFit");
+  // Opened over its own button there: the second click of a double-click on the arrow takes no line.
+  {
+    const stray = vm.runInNewContext(/const strayClick = ([^;]+);/.exec(source)[1]);
+    assert.equal(stray(2, 120), true, "a double-click's second click");
+    assert.equal(stray(1, 399), true, "counted anew on the menu's line");
+    assert.equal(stray(1, 400), false, "a click on a line");
+    assert.equal(stray(0, 5), false, "Enter on the line, at once");
+    assert.ok(/menu\.addEventListener\("click", \(e\) => \{\s*if \(!e\.isTrusted\) return;\s*if \(strayClick\(e\.detail, Date\.now\(\) - openedAt\)\) return;/.test(source), "every click in the menu goes through it");
+    assert.ok(fn("openMenu").includes("if (!menuOpen) openedAt = Date.now();"), "counted from the menu's opening");
+    assert.ok(/\.menu \{[^}]*overscroll-behavior: contain/.test(source), "the wheel past the menu's end doesn't scroll the page");
+  }
   // #1582: where the page is asked what lies under a spot the button would take (onControl).
   // Bilibili's player keeps a feedback button (54 x 24) at its top right, 12 px from its edge, in
   // view while the pointer moves over the player: on a 1550 px wide player the button's default
