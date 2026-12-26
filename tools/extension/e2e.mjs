@@ -612,14 +612,15 @@ function lookupsLogged() {
 
 // A click on the button's arrow, as a person makes it: the pointer onto it first, a moment (the tab
 // shows its grip as the pointer comes, and keeps its end where it was), then the click where the
-// arrow is now.
+// arrow is now. Null, with nothing clicked, when the button went first (it goes 4.5 s after the
+// pointer rests): a click where the arrow was would land on the page.
 async function clickArrow(session) {
   const first = await session.pill(MORE_AT);
   if (!first) return null;
   await session.mouse(first.x, first.y);
   await sleep(300);
-  const at = (await session.pill(MORE_AT)) || first;
-  await session.mouse(at.x, at.y, "click");
+  const at = await session.pill(MORE_AT);
+  if (at) await session.mouse(at.x, at.y, "click");
   return at;
 }
 // A line of the menu (`row`, as PICKS gave it) clicked as a person would: scrolled into the
@@ -1929,6 +1930,10 @@ export async function videoFocus(session) {
   return "mouse focus fades in normal view and fullscreen; so does the player's keyboard focus once the last key is old (F in fullscreen, Tab), the next key brings it back, Tab reaches it even gone and it stays while focused, switching to the mouse fades again";
 }
 
+// A place over the video (rectangle `v`) where hover() never leaves the pointer; another for each
+// turn.
+const elsewhere = (v, turn) => [(v.l + v.r) / 2 + 8 + (turn % 2), (v.t + v.b) / 2 + 8];
+
 // Point at the video (rectangle `v`) until the button shows; its rectangle, or null.
 async function hover(session, v) {
   for (let i = 0; i < 40; i++) {
@@ -1948,15 +1953,18 @@ async function openInMdm(session, pid, b = null, v = null) {
   // The button again first, when it faded meanwhile (1.5 s after the pointer rests): the pointer
   // moves over its video `v`, else just under the button, or just above it when it sits under
   // the player (#2170: in turns, the side that is the video's; under a player in a feed is the
-  // next post's video, so a caller that knows the video names it).
+  // next post's video, so a caller that knows the video names it). Over `v` the pointer moves
+  // first, always: a button still there may be about to go (the app's windows were asked for
+  // meanwhile, seconds on a busy computer), and went before its arrow was clicked. Never to where
+  // hover() left it: the button takes no notice of a move to the same place (onMove).
   let turn = 0;
   const more = await until("the button's arrow", 8000, async () => {
+    if (v) await session.mouse(...elsewhere(v, turn++));
     const at = await session.pill(MORE_AT);
-    if (!at && v) await session.mouse((v.l + v.r) / 2 + (turn++ % 2), (v.t + v.b) / 2);
-    else if (!at && b) await session.mouse((b.l + b.r) / 2 + (turn % 2), turn++ % 4 < 2 ? b.b + 24 : b.t - 24);
+    if (!at && !v && b) await session.mouse((b.l + b.r) / 2 + (turn % 2), turn++ % 4 < 2 ? b.b + 24 : b.t - 24);
     return at;
   });
-  await clickArrow(session);
+  if (!(await clickArrow(session))) throw new Error("the button went before its arrow was clicked");
   for (let i = 0; i < 5; i += 1) {
     // Its look-up ended (the lines below "Download best" came), or, while it still runs (a site
     // yt-dlp takes long over), as it is: "All qualities…" stays where it is until it ends.
@@ -2093,7 +2101,10 @@ async function videoButton(session, never) {
   };
   // Its menu by keyboard: open (its arrow), to "Never on 127.0.0.1" (the last but one), Enter.
   const neverHere = async () => {
-    await clickArrow(session);
+    // The button shown again first: it goes while the app's windows are asked for (seconds on a
+    // busy computer), and the keys then went to the page.
+    await session.mouse(...elsewhere(v, 0));
+    if (!(await hover(session, v)) || !(await clickArrow(session))) throw new Error("no button to open the menu of");
     await sleep(200);
     await session.key("End");
     await session.key("ArrowUp");
