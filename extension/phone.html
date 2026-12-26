@@ -1,0 +1,89 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mister Download Manager</title>
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+  <main class="phone">
+    <header class="top">
+      <img class="logo" src="icons/icon-48.png" width="32" height="32" alt="">
+      <div class="ident">
+        <h1 class="name" data-i18n="phone_title"></h1>
+        <span id="status" class="conn" role="status"><span class="dot" aria-hidden="true"></span><span id="status-text"></span></span>
+      </div>
+    </header>
+
+    <!-- No access to web sites yet (Firefox before 127 asks for it after the install). -->
+    <p id="access" class="note-bar" hidden><span data-i18n="popup_access"></span> <button id="access-allow" type="button" class="btn" data-i18n="popup_access_allow"></button></p>
+
+    <p id="said" class="note bad" role="alert" hidden></p>
+
+    <section id="going" class="card" aria-labelledby="going-title" hidden>
+      <h2 id="going-title" data-i18n="phone_going"></h2>
+      <ul id="going-list" class="rows"></ul>
+      <p class="note" data-i18n="phone_note"></p>
+      <button id="open" type="button" class="btn accent wide" data-i18n="phone_open"></button>
+    </section>
+    <p id="none" class="note" data-i18n="phone_none" hidden></p>
+
+    <!-- MDM was given the code; only the person sees whether it took it. -->
+    <section id="asked" class="card" aria-labelledby="asked-title" hidden>
+      <h2 id="asked-title" data-i18n="phone_asked"></h2>
+      <p class="note" data-i18n="phone_asked_note"></p>
+      <button id="asked-yes" type="button" class="btn accent wide" data-i18n="phone_asked_yes"></button>
+    </section>
+
+    <section id="connect" class="card" aria-labelledby="connect-title" hidden>
+      <h2 id="connect-title" data-i18n="phone_connect"></h2>
+      <ol class="steps">
+        <li data-i18n="phone_step_1"></li>
+        <li data-i18n="phone_step_2"></li>
+        <li data-i18n="phone_step_3"></li>
+      </ol>
+      <form id="code-form">
+        <textarea id="code" class="field" rows="2" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" data-i18n-placeholder="phone_code" data-i18n-label="phone_code"></textarea>
+        <p id="code-said" class="note bad" role="alert" hidden></p>
+        <button type="submit" class="btn accent wide" data-i18n="phone_connect_do"></button>
+      </form>
+    </section>
+
+    <section id="page" class="card" aria-labelledby="page-title" hidden>
+      <h2 id="page-title" data-i18n="popup_tab_page"></h2>
+      <ul id="media" class="rows"></ul>
+      <button id="links" type="button" class="btn wide" data-i18n="phone_page_links"></button>
+    </section>
+
+    <section id="sent" class="card" aria-labelledby="sent-title" hidden>
+      <h2 id="sent-title" data-i18n="phone_sent"></h2>
+      <p class="note" data-i18n="phone_sent_note"></p>
+      <ul id="sent-list" class="rows"></ul>
+    </section>
+
+    <section id="settings" class="card" aria-labelledby="settings-title" hidden>
+      <h2 id="settings-title" data-i18n="popup_tab_settings"></h2>
+      <label class="toggle-row">
+        <span class="toggle-text" data-i18n="popup_take"></span>
+        <input id="take" type="checkbox" class="toggle" role="switch">
+      </label>
+      <button id="disconnect" type="button" class="btn wide" data-i18n="phone_disconnect"></button>
+    </section>
+
+    <p class="foot-link"><a id="help" class="link" data-i18n="popup_help" target="_blank" rel="noopener"></a></p>
+  </main>
+
+  <dialog id="ask" class="ask" aria-labelledby="ask-title" aria-describedby="ask-text">
+    <h2 id="ask-title" data-i18n="phone_disconnect_ask"></h2>
+    <p id="ask-text" data-i18n="phone_disconnect_text"></p>
+    <div class="actions">
+      <button id="ask-cancel" type="button" class="btn" data-i18n="popup_cancel"></button>
+      <button id="ask-ok" type="button" class="btn danger" data-i18n="phone_disconnect"></button>
+    </div>
+  </dialog>
+
+  <script src="phone-page.js"></script>
+</body>
+</html>

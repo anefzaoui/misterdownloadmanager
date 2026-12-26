@@ -1,0 +1,31 @@
+/* The add-on's page in a phone's browser (phone.html), over popup.css's colours and controls:
+   the phone's whole width, text of a size to read there, everything tapped 48 px tall. */
+body { width: auto; margin: 0; font-size: 16px; }
+.phone { max-width: 600px; margin: 0 auto; padding: 8px 16px 24px; display: flex; flex-direction: column; gap: 16px; }
+.phone .top { padding: 8px 0 0; }
+.phone .ident .name { margin: 0; font-size: 18px; white-space: normal; }
+.phone .conn { font-size: 14px; }
+.phone .card { padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; }
+.phone .card h2 { margin: 0; font-size: 14px; }
+.phone .note { font-size: 14px; }
+.phone .note-bar { margin: 0; flex-wrap: wrap; font-size: 14px; }
+.phone .btn { min-height: 48px; padding: 8px 16px; white-space: normal; }
+.phone .btn.wide { width: 100%; }
+.phone .field { width: 100%; min-height: 48px; font: 18px/1.5 ui-monospace, "Roboto Mono", monospace; resize: none; }
+.phone form { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.phone .toggle-row { min-height: 48px; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows:empty { display: none; }
+.rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; }
+.rows li + li { border-top: 1px solid var(--line); }
+.rows .what { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; }
+/* A long name in three lines at most, cut where it must. */
+.rows .file { overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.rows .about { margin: 0; padding: 0; color: var(--text-2); font-size: 14px; overflow-wrap: anywhere; }
+.rows .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.steps { margin: 0; padding-inline-start: 24px; display: flex; flex-direction: column; gap: 6px; }
+.foot-link { margin: 0; text-align: center; }
+.foot-link .link { display: inline-block; padding: 12px; }
+/* A Latin name lines up with the rest of an Arabic page. */
+[dir="rtl"] .rows .file { text-align: right; }
+.ask .btn { min-height: 48px; }
