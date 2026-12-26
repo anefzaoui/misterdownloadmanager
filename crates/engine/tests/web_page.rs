@@ -693,3 +693,47 @@ async fn valid_small_ascii_pdf_chunked_compressed_and_mislabeled_files_still_dow
         "size <= sent should become None: {out:?}"
     );
 }
+
+/// #3829: a small UTF-8 SVG served under `.png`/`.jpg`/`.gif` (with optional UTF-8 BOM and
+/// leading whitespace, starting with `<svg` or `<?xml`) must still download.
+#[tokio::test]
+async fn a_small_svg_named_as_raster_image_still_downloads() {
+    use tokio::net::TcpListener;
+
+    async fn serve_once(raw_response: Vec<u8>) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut buf = [0u8; 1024];
+                let _ = stream.read(&mut buf).await;
+                let _ = stream.write_all(&raw_response).await;
+                let _ = stream.shutdown().await;
+            }
+        });
+        format!("http://{addr}/image")
+    }
+
+    let svg = b"<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>"
+        .to_vec();
+    let mut resp = format!(
+        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Type: image/svg+xml\r\nConnection: close\r\n\r\n",
+        svg.len()
+    )
+    .into_bytes();
+    resp.extend_from_slice(&svg);
+    let url = serve_once(resp).await;
+    let (out, _) = get(&url, Some("icon.png"), Some("image/png")).await;
+    assert_eq!(out.unwrap(), svg, "small <svg> named .png");
+
+    let xml_svg = b"\xEF\xBB\xBF  \n<?xml version=\"1.0\"?><svg></svg>".to_vec();
+    let mut resp = format!(
+        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Type: image/jpeg\r\nConnection: close\r\n\r\n",
+        xml_svg.len()
+    )
+    .into_bytes();
+    resp.extend_from_slice(&xml_svg);
+    let url = serve_once(resp).await;
+    let (out, _) = get(&url, Some("logo.jpg"), Some("image/jpeg")).await;
+    assert_eq!(out.unwrap(), xml_svg, "BOM + <?xml SVG named .jpg");
+}

@@ -7434,11 +7434,32 @@ fn expected_magic(expected_type: Option<&str>, name: &str) -> Option<&'static [&
     }
 }
 
+fn is_svg_body(first: &[u8]) -> bool {
+    let body = first.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(first);
+    let start = body
+        .iter()
+        .position(|b| !b.is_ascii_whitespace())
+        .unwrap_or(body.len());
+    let head = &body[start..];
+    head.get(..4)
+        .is_some_and(|p| p.eq_ignore_ascii_case(b"<svg"))
+        || head
+            .get(..5)
+            .is_some_and(|p| p.eq_ignore_ascii_case(b"<?xml"))
+}
+
 fn matches_expected_magic(first: &[u8], sigs: &[&[u8]]) -> bool {
     if sigs == [b"%PDF-" as &[u8]] {
         // PDF readers allow UTF-8 BOM or leading whitespace before `%PDF-` within first 1024 bytes.
         let window = &first[..first.len().min(1024)];
         return window.windows(5).any(|w| w == b"%PDF-");
+    }
+    if matches!(
+        sigs,
+        [b"\x89PNG\r\n\x1a\n"] | [b"\xff\xd8\xff"] | [b"GIF87a", b"GIF89a"]
+    ) && is_svg_body(first)
+    {
+        return true;
     }
     sigs.iter().any(|sig| first.starts_with(sig))
 }
