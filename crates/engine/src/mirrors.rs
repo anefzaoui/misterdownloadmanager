@@ -71,7 +71,7 @@ impl std::fmt::Display for MirrorState {
 /// A mirror as a progress display shows it.
 #[derive(Clone, Debug)]
 pub struct MirrorView {
-    /// Its address, as given (its host is what the windows show).
+    /// Its address as given, or only the scheme and host if the server announced it.
     pub url: Url,
     pub state: MirrorState,
     /// The bytes it sent that went into the file.
@@ -95,6 +95,26 @@ pub(crate) fn place(url: &Url) -> String {
     }
 }
 
+/// The rest of an announced address may be private.
+fn public_origin(url: &Url) -> Url {
+    let mut out = url.clone();
+    // Can only fail without a host.
+    let _ = out.set_username("");
+    let _ = out.set_password(None);
+    out.set_path("/");
+    out.set_query(None);
+    out.set_fragment(None);
+    out
+}
+
+/// Leaves out the raw header, which the server controls.
+pub(crate) fn failure_said(e: &Error) -> String {
+    match e {
+        Error::BadRange(_) => "it sent another range than the one asked for".to_owned(),
+        e => e.to_string().chars().take(300).collect(),
+    }
+}
+
 /// A mirror's failures in a row (no part completed from it in between) after which it is
 /// dropped. A refusal, a dead link or another file drop it at the first.
 pub(crate) const TRIES: u32 = 3;
@@ -108,12 +128,17 @@ pub(crate) struct Slot {
     pub(crate) bytes: u64,
     /// Failures since its last complete part.
     pub(crate) failures: u32,
+    pub(crate) announced: bool,
 }
 
 impl Slot {
     pub(crate) fn view(&self) -> MirrorView {
         MirrorView {
-            url: self.url.clone(),
+            url: if self.announced {
+                public_origin(&self.url)
+            } else {
+                self.url.clone()
+            },
             state: self.state.clone(),
             bytes: self.bytes,
         }
@@ -141,6 +166,7 @@ pub(crate) fn slots(mirrors: &[Url], own: &Url, own_headers: &HeaderMap) -> Vec<
             state: MirrorState::Waiting,
             bytes: 0,
             failures: 0,
+            announced: false,
         });
     }
     out
@@ -281,6 +307,31 @@ mod tests {
     }
 
     #[test]
+    fn a_snapshot_shows_only_the_origin_of_an_announced_mirror() {
+        let own: Url = "https://a.test/f.bin".parse().unwrap();
+        for (given, origin) in [
+            (
+                "https://user:pass@b.test:8443/private/f.bin?token=hush#part",
+                "https://b.test:8443/",
+            ),
+            ("http://c.test/private/f.bin?token=hush", "http://c.test/"),
+        ] {
+            let url: Url = given.parse().unwrap();
+            let mut slot = slots(std::slice::from_ref(&url), &own, &HeaderMap::new()).remove(0);
+
+            assert!(!slot.announced);
+            assert_eq!(slot.view().url, url);
+            assert_eq!(slot.url, url);
+
+            slot.announced = true;
+            let view = slot.view();
+            assert_eq!(view.url.as_str(), origin);
+            assert_eq!(view.place(), place(&url), "named as before");
+            assert_eq!(slot.url.as_str(), given);
+        }
+    }
+
+    #[test]
     fn samples_are_the_start_the_middle_and_the_end() {
         assert!(sample_ranges(0).is_empty());
         assert_eq!(sample_ranges(1000), [(0, 1000)]);
@@ -316,6 +367,17 @@ mod tests {
         assert!(drops_at_once(&Error::Status(StatusCode::TOO_MANY_REQUESTS)).is_none());
         assert!(drops_at_once(&Error::Status(StatusCode::BAD_GATEWAY)).is_none());
         assert!(drops_at_once(&Error::ShortBody).is_none());
+    }
+
+    #[test]
+    fn a_failure_is_logged_without_the_mirrors_own_header() {
+        let e = Error::BadRange("https://m.test/f?token=hush".repeat(100));
+        assert_eq!(
+            failure_said(&e),
+            "it sent another range than the one asked for"
+        );
+        let long = Error::BadState("x".repeat(5000));
+        assert_eq!(failure_said(&long).len(), 300);
     }
 
     #[test]

@@ -12,8 +12,27 @@ use url::Url;
 
 use crate::planner::SavedSegment;
 
-/// The resume state's format (`ResumeState::version`); another is refused.
+/// The resume state's format for ordinary downloads.
 pub const VERSION: u32 = 1;
+const PROTECTED_VERSION: u32 = 2;
+
+/// How to recover a download that used announced mirrors.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub(crate) enum RetryState {
+    /// One retry left.
+    Mixed { digest: crate::verify::Hash },
+    /// Retry used.
+    OriginalOnly { digest: crate::verify::Hash },
+}
+
+impl RetryState {
+    pub(crate) fn digest(&self) -> &crate::verify::Hash {
+        match self {
+            Self::Mixed { digest } | Self::OriginalOnly { digest } => digest,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResumeState {
@@ -46,6 +65,8 @@ pub struct ResumeState {
     /// the server's (`verify::state_hash`).
     #[serde(default, deserialize_with = "crate::verify::state_hash::deserialize")]
     pub checksum: Option<crate::verify::Hash>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) retry: Option<RetryState>,
     /// The first run got past a refusal by asking with `Options::agent_fallback` instead of the
     /// browser's User-Agent (#372): a resume asks the same way.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -104,6 +125,7 @@ impl ResumeState {
             content_type: None,
             content_encoding: None,
             checksum: None,
+            retry: None,
             asked_as_mdm: false,
             asked_as_own: false,
             final_get: false,
@@ -112,6 +134,31 @@ impl ResumeState {
             ipv4: None,
             request_cap: None,
             came_over_https: false,
+        }
+    }
+
+    // Older versions must refuse this file instead of skipping the checksum.
+    pub(crate) fn set_retry(&mut self, retry: Option<RetryState>) {
+        self.version = if retry.is_some() {
+            PROTECTED_VERSION
+        } else {
+            VERSION
+        };
+        self.retry = retry;
+    }
+
+    pub fn supported_format(&self) -> bool {
+        use crate::verify::Algo;
+        match (self.version, &self.retry) {
+            (VERSION, None) => true,
+            (PROTECTED_VERSION, Some(retry)) => {
+                let hash = retry.digest();
+                matches!(
+                    (hash.algo, hash.value.len()),
+                    (Algo::Sha256, 32) | (Algo::Sha512, 64)
+                )
+            }
+            _ => false,
         }
     }
 
@@ -124,7 +171,7 @@ impl ResumeState {
         {
             s.validators = Validators::migrate(&v, s.final_url.host_str());
         }
-        if s.version != VERSION {
+        if !s.supported_format() {
             return Err(format!(
                 "{}: unsupported version {}",
                 path.display(),
@@ -786,6 +833,43 @@ mod tests {
         let loaded = ResumeState::load(&state_path(&dest)).unwrap();
         assert_eq!(loaded, s);
         assert_eq!(loaded.downloaded(), 20);
+    }
+
+    #[test]
+    fn mixed_retry_state_round_trips_as_version_two() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("a.bin");
+        let url = Url::parse("https://example.test/a.bin").unwrap();
+        let digest = crate::verify::Hash::parse(&format!("sha256:{}", "ab".repeat(32))).unwrap();
+        let mut state =
+            ResumeState::new(url.clone(), url, dest.clone(), 100, Validators::default());
+        state.set_retry(Some(RetryState::Mixed {
+            digest: digest.clone(),
+        }));
+        state.write(&state_path(&dest)).unwrap();
+
+        let loaded = ResumeState::load(&state_path(&dest)).unwrap();
+        assert_eq!(loaded.retry, Some(RetryState::Mixed { digest }));
+        assert_eq!(loaded.version, 2);
+        state.version = VERSION;
+        assert!(!state.supported_format());
+        state.version = PROTECTED_VERSION;
+        state.retry = None;
+        assert!(!state.supported_format());
+    }
+
+    #[test]
+    fn version_one_states_without_retry_metadata_still_load() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.json");
+        std::fs::write(
+            &path,
+            br#"{"version":1,"url":"https://example.test/a","final_url":"https://example.test/a","dest":"a","size":10,"segments":[]}"#,
+        )
+        .unwrap();
+        let loaded = ResumeState::load(&path).unwrap();
+        assert_eq!(loaded.version, 1);
+        assert_eq!(loaded.retry, None);
     }
 
     const LM: &str = "Wed, 21 Oct 2015 07:28:00 GMT";
