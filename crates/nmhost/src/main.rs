@@ -1996,6 +1996,8 @@ fn package_manifests(_: Option<&str>) -> Result<(), String> {
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    mdm_ipc::restore_env();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let all_users = args.iter().any(|a| a == "--all-users");
     let result = match args.first().map(String::as_str).unwrap_or_default() {
