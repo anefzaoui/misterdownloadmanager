@@ -10669,6 +10669,11 @@ impl App {
 
     /// Moves that are done beside the window (`mover.rs`): each applied ([`Self::apply_move`]).
     fn poll_moves(&mut self) {
+        #[cfg(target_os = "android")]
+        for closed in crate::android::closed_folders() {
+            (self.settings.folder_history).retain(|d| *d != closed);
+            self.dirty = true;
+        }
         for out in self.mover.take() {
             self.apply_move(out);
         }
