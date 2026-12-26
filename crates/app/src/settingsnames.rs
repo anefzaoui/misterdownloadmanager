@@ -1220,6 +1220,31 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Text(crate::i18n::mark("The one MDM finds")),
     ),
     (
+        "virus_check",
+        // i18n: Import settings: Options → Downloads → Virus checking settings
+        crate::i18n::mark("Automatically perform virus check when download is finished"),
+        How::Plain,
+    ),
+    (
+        "virus_check_path",
+        // i18n: Import settings: Options → Downloads → Virus checking settings → Path
+        crate::i18n::mark("Virus scanner program"),
+        // i18n: Import settings: no virus scanner program chosen
+        How::Text(crate::i18n::mark("None")),
+    ),
+    (
+        "virus_check_args",
+        // i18n: Import settings: Options → Downloads → Virus checking settings → Arguments
+        crate::i18n::mark("Virus scanner arguments"),
+        How::Text(crate::i18n::mark("%path%")),
+    ),
+    (
+        "virus_check_timeout_secs",
+        // i18n: Import settings: Options → Downloads → Virus checking settings → Timeout
+        crate::i18n::mark("Virus scan timeout"),
+        How::With(|v| v.as_u64().map(|n| format!("{n} s"))),
+    ),
+    (
         "extract_subfolder",
         crate::i18n::mark("What an archive holds goes:"),
         How::Words(EXTRACT_INTO, false),

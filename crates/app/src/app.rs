@@ -871,6 +871,8 @@ enum Cmd {
     Extract,
     /// Right-click → Test archive (#1661): read a finished ZIP, 7z or RAR back and check it.
     TestArchive,
+    /// Right-click → Check for viruses (#2739): scan finished file(s) with the configured antivirus.
+    CheckVirus,
     /// Tasks → Link grabber… (#37): the window, empty (links pasted in) or as it is.
     LinkGrabber,
     /// Downloads → Find (Ctrl-F) / Find Next (F3).
@@ -2323,6 +2325,7 @@ pub struct App {
     assistive_checked: Option<Instant>,
     /// Archives extracted when their download completes (#37).
     extracts: crate::extractq::Extracts,
+    virus_checks: crate::viruscheck::VirusChecks,
     /// Archives tested when their download completes, before it counts as done (#1661).
     tests: crate::archtest::Tests,
     /// The tests MDM's closing stopped were queued again (at the first frame).
@@ -3600,6 +3603,7 @@ impl App {
         let settings = loaded.settings;
         let share_cap = crate::sharecap::UploadCap::new(settings.torrent_upload_measured.clone());
         let extracts = crate::extractq::Extracts::new(settings.hide_auto_7zip_notice);
+        let virus_checks = crate::viruscheck::VirusChecks::default();
         // Torrent settings from the start: a command at the first frame (a magnet link Windows
         // started MDM for) may start the session before the clock's first `torrent_tick`.
         let torrent_host = crate::torrents::Host::new(
@@ -3770,6 +3774,7 @@ impl App {
             link_parts: Default::default(),
             assistive_checked: None,
             extracts,
+            virus_checks,
             tests: Default::default(),
             tests_resumed: false,
             refetching: Vec::new(),
@@ -4899,6 +4904,7 @@ impl App {
             return;
         }
         self.extracts.finished(id, &self.items, &self.settings);
+        self.virus_checks.finished(id, &self.items, &self.settings);
         self.exit_look = true;
         self.ui_ctx.request_repaint();
         if start {
@@ -11008,6 +11014,7 @@ impl App {
         }
         if notify_ui {
             self.extracts.finished(id, &self.items, &self.settings);
+            self.virus_checks.finished(id, &self.items, &self.settings);
         }
     }
 
@@ -11130,6 +11137,7 @@ impl App {
                     let renaming = self.apply_deferred_rename(id);
                     if !renaming {
                         self.extracts.finished(id, &self.items, &self.settings);
+                        self.virus_checks.finished(id, &self.items, &self.settings);
                     }
                 }
             }
@@ -11154,6 +11162,7 @@ impl App {
             let renaming = check.is_some_and(|c| self.rename_checked(id, desired, c));
             if !renaming {
                 self.extracts.finished(id, &self.items, &self.settings);
+                self.virus_checks.finished(id, &self.items, &self.settings);
             }
         }
 
@@ -15297,6 +15306,12 @@ impl App {
                     }
                 }
             }
+            Cmd::CheckVirus => {
+                for id in self.targets(target) {
+                    self.virus_checks.finished(id, &self.items, &self.settings);
+                }
+                self.ui_ctx.request_repaint();
+            }
             Cmd::TestArchive => {
                 // Every chosen archive (a split one once), whatever its size (#1661).
                 for id in self.targets(target) {
@@ -16018,6 +16033,7 @@ impl App {
             if !renaming && !early.contains(id) {
                 // Its archive, when it is to be extracted and its last volume is in (#37).
                 self.extracts.finished(*id, &self.items, &self.settings);
+                self.virus_checks.finished(*id, &self.items, &self.settings);
             }
             // Finished files leave download queues (synchronization queues keep them).
             for q in self.queues.iter_mut().filter(|q| !q.sync) {
@@ -16027,6 +16043,14 @@ impl App {
         self.tell_not_replaced(&finished);
         if self.extracts.poll(&mut self.items, ctx) {
             self.dirty = true;
+        }
+        if self.virus_checks.poll(&mut self.items, ctx) {
+            self.dirty = true;
+        }
+        if self.notice.is_none()
+            && let Some(note) = self.virus_checks.take_notice()
+        {
+            self.notice = Some(note);
         }
         // A password opened an archive (the package's, a saved one, or one typed with "Remember
         // it"): first in Options → Archives' list.
@@ -17758,6 +17782,13 @@ impl App {
                 && !self.has_no_file(i)
                 && crate::extractq::archive_name(&i.file_name)
         });
+        let scannable = self.settings.virus_check
+            && !self.settings.virus_check_path.trim().is_empty()
+            && chosen.iter().any(|i| {
+                i.status == Status::Complete
+                    && !self.has_no_file(i)
+                    && !self.virus_checks.scanning(i.id)
+            });
         let testable = chosen.iter().any(|i| {
             crate::archtest::testable(i)
                 && !i.testing
@@ -17812,6 +17843,12 @@ impl App {
             I("Extract", Cmd::Extract, extractable, false),
             // i18n: verb: read the downloaded archive (zip, 7z, rar) back and check that none of its files is damaged
             I("Test archive", Cmd::TestArchive, testable, false),
+        ];
+        if self.settings.virus_check {
+            // i18n: verb: scan the downloaded file with the configured external antivirus scanner
+            entries.push(I("Check for viruses", Cmd::CheckVirus, scannable, false));
+        }
+        entries.extend([
             Sep,
             // i18n: verb: removes the download from the list
             I("Remove", Cmd::Remove, any_idle, false),
@@ -17859,7 +17896,7 @@ impl App {
             Sep,
             // i18n: noun: opens the download's Properties window
             I("Properties", Cmd::Properties, sel, false),
-        ];
+        ]);
         // Android: Share..., after Open folder (its share sheet: another app, a message).
         if cfg!(target_os = "android")
             && let Some(k) = entries

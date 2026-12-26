@@ -2960,6 +2960,58 @@ impl Item {
         }
     }
 
+    /// Display text for the external antivirus scan recorded in `self.log` (#2739).
+    fn virus_check_text(&self) -> Option<String> {
+        let complete = crate::i18n::t("Complete");
+        for (_, line) in self.log.iter().rev() {
+            if line == crate::i18n::t("Checking for viruses...") {
+                // i18n: status in the list while the external antivirus scanner checks a finished file
+                return Some(crate::i18n::t("Checking for viruses...").into());
+            }
+            if line == crate::i18n::t("Virus check: finished") {
+                return Some(crate::i18n::fmt(
+                    // i18n: status in the list after the external antivirus scanner exited; {code} is the exit code
+                    crate::i18n::t("Complete (Antivirus exit {code})"),
+                    &[("code", "0")],
+                ));
+            }
+            if let Some(code) = line
+                .strip_prefix("Virus check: finished (exit code ")
+                .and_then(|s| s.strip_suffix(')'))
+                .filter(|c| c.parse::<i32>().is_ok())
+            {
+                return Some(crate::i18n::fmt(
+                    // i18n: status in the list after the external antivirus scanner exited; {code} is the exit code
+                    crate::i18n::t("Complete (Antivirus exit {code})"),
+                    &[("code", code)],
+                ));
+            }
+            if line == crate::i18n::t("Virus check: interrupted") {
+                // i18n: status in the list when MDM closed before the external antivirus scanner finished
+                return Some(crate::i18n::t("Complete (Antivirus interrupted)").into());
+            }
+            if line.starts_with("Virus check failed for ") {
+                // i18n: status in the list when the external antivirus scanner failed to launch or timed out
+                return Some(crate::i18n::t("Complete (Antivirus failed)").into());
+            }
+            if line == crate::i18n::t("Started")
+                || line == complete
+                || line
+                    .strip_prefix(complete)
+                    .is_some_and(|rest| rest.starts_with(':'))
+            {
+                return None;
+            }
+        }
+        None
+    }
+
+    /// Whether `self.log` shows a virus scan started with no result recorded yet (#2739).
+    pub(crate) fn virus_check_pending(&self) -> bool {
+        self.virus_check_text()
+            .is_some_and(|t| t == crate::i18n::t("Checking for viruses..."))
+    }
+
     pub fn status_text(&self) -> String {
         if self.move_from.is_some() {
             // i18n: a download's status: its unfinished file is being moved to another folder
@@ -2998,7 +3050,9 @@ impl Item {
         }
         match self.status {
             // i18n: a download's status (state it is in, not a command): finished
-            Status::Complete => crate::i18n::t("Complete").into(),
+            Status::Complete => self
+                .virus_check_text()
+                .unwrap_or_else(|| crate::i18n::t("Complete").into()),
             // i18n: a download's status (state it is in, not a command): it failed
             Status::Error => crate::i18n::t("Error").into(),
             // Where IDM leaves the cell blank (nothing yet, or no size to take a share of), it
