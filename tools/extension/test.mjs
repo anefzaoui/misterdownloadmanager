@@ -2154,6 +2154,28 @@ ok("a pre-release add-on nudges only an app older than the latest release");
     assert.equal(calls.filter((c) => c[0] === "dnr").length, rules, "the rule for PDFs and music untouched");
     assert.equal(store.status.videoLookup, true, "still able");
   }
+  // #3412: MDM is on this computer and wasn't reached: the button is told so (`fix`) and "How to
+  // fix it" opens the help page's section for the reason; "Get MDM" sent people who have it to its
+  // download page, again and again. Only where no MDM ever answered and none is found is it "Get
+  // MDM" still; a refusal that isn't about the connection offers nothing to fix.
+  for (const [what, o, status, fix, section] of [
+    ["none ever answered, none found", { host: false }, null, undefined, "not-installed"],
+    ["it answered before, now none is found", { host: false }, { why: null, app: "0.6.0" }, true, "not-installed"],
+    ["it didn't start in time", { reply: { ok: false, why: "not-running" } }, null, true, "not-running"],
+    ["Options said no", { reply: { ok: false, why: "options" } }, { why: null, app: "0.6.0" }, undefined, "not-installed"],
+  ]) {
+    const { api, listeners, store } = fakeApi({ firefox: false, ...o });
+    if (status) store.status = status;
+    const opened = [];
+    api.tabs.create = async (x) => opened.push(JSON.parse(JSON.stringify(x)));
+    load(api, false);
+    await settle();
+    const from = { id: "ours", url: "https://news.test/story", frameId: 0, tab: { id: 5, index: 2, url: "https://news.test/story", incognito: false } };
+    const r = await ask(listeners, { type: "video", src: "https://cdn.test/v/clip.mp4", url: "https://news.test/story", direct: true, title: "" }, from);
+    assert.deepEqual([r.ok, r.fix], [false, fix], what);
+    await ask(listeners, { type: "fix-mdm" }, from);
+    assert.deepEqual(opened, [{ url: `https://misterdownloadmanager.com/help/browser-help.html#${section}`, openerTabId: 5, index: 3 }], what);
+  }
   // #703: the button's own actions. "Show" (MDM's window, the download selected), "Turn on" (the
   // site off the list, at once here too), "Get MDM" and "Open post" (a tab next to this one; a post
   // only on this page's site), a plain file sent as a file. None of them has a top-level `url`.
@@ -4851,6 +4873,19 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   assert.deepEqual([firstWindow(click), firstWindow(click), firstWindow(click)], [true, false, false]);
   assert.equal(firstWindow({}), true, "the next click");
   assert.equal(firstWindow(null), false);
+  // MDM not reached (#3412): "Get MDM" only when none is found and the background doesn't know one
+  // to be here; "How to fix it" when it does; a refusal, which MDM itself answered, only "Retry".
+  for (const [answer, ...help] of [
+    [{ ok: false, why: "not-installed" }, ["get", "video_get_mdm"]],
+    [{ ok: false, why: "not-running", fix: true }, ["fix", "popup_fix"]],
+    [{ ok: false, why: "refused" }],
+  ]) {
+    const shown = [];
+    const c = vm.createContext({ firstWindow: () => true, send: async () => answer, playedFacts: () => ({}), middle: () => null, t: (k) => k, setStatus: (x) => shown.push(x), lastShow: "" });
+    vm.runInContext(fn("useWindow"), c);
+    await c.useWindow({ asked: {} });
+    assert.deepEqual(JSON.parse(JSON.stringify(shown.map((x) => [x.state, x.text, x.acts]))), [["err", "video_no_answer", [...help, ["retry", "video_retry"]]]], answer.why);
+  }
   // …and every way there goes through it: the window's message is sent from useWindow alone,
   // after firstWindow, and each answer is read by lookupAction.
   assert.equal(source.split('send({ type: "video",').length, 2, "one place sends the window's message");
@@ -5164,7 +5199,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   const english = JSON.parse(readText("../../extension/_locales/en/messages.json"));
   for (const key of ["video_looking", "video_all_qualities", "video_part", "video_no_choices", "video_playlist", "video_no_ytdlp", "video_too_long", "video_busy", "video_queued", "video_failed_lookup",
     "video_off", "video_drm", "video_cant_save", "video_open_post", "video_open_post_button", "video_drag_dots", "video_tip_best", "video_sending", "video_added", "video_sent", "video_show",
-    "video_no_answer", "video_get_mdm", "video_retry", "video_turn_on", "video_download_best", "video_best", "video_original", "video_compatible", "video_choice_expired"]) {
+    "video_no_answer", "video_get_mdm", "popup_fix", "video_retry", "video_turn_on", "video_download_best", "video_best", "video_original", "video_compatible", "video_choice_expired"]) {
     assert.ok(english[key], key);
     assert.ok(source.includes(`${key}: ${JSON.stringify(english[key].message)}`), `video.js FALLBACK: ${key}`);
     assert.ok(source.includes(`t("${key}")`), `video.js uses ${key}`);
@@ -5319,7 +5354,24 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   // Where it sits (#1735): a spot on the video's edge, or outside the player next to it; snapped to
   // the edge's corners and middle; remembered per site; mirrored for right to left.
   {
-    const w = make(["edgeOf", "snap", "spotAt", "dragAt"], "{ edgeOf, snap, spotAt, dragAt }");
+    const w = make(["edgeOf", "snap", "spotAt", "resizedAt", "dragAt"], "{ edgeOf, snap, spotAt, resizedAt, dragAt }");
+    // Its words grew under the pointer: its start or its end stays, so its grip stays under the
+    // pointer (#2635), also at the window's edge.
+    const put = (left, w) => ({ left, w, from: left, to: left + w });
+    assert.equal(w.resizedAt(put(100, 150), 320, false, 1100, false), 100, "its start stays");
+    assert.equal(w.resizedAt(put(700, 150), 320, true, 1100, false), 530, "its end stays");
+    assert.equal(w.resizedAt(put(860, 150), 320, false, 1100, false), 860, "its start stays at the window's edge");
+    assert.equal(w.resizedAt(put(100, 150), 320, true, 1100, false), -70, "its end stays at the window's edge");
+    // With buttons to press it stays inside the window (#3412).
+    assert.equal(w.resizedAt(put(100, 150), 320, false, 1100, true), 100, "buttons, room at its end: its start stays");
+    assert.equal(w.resizedAt(put(860, 150), 320, false, 1100, true), 780, "buttons past the right edge: moved in");
+    assert.equal(w.resizedAt(put(100, 150), 320, true, 1100, true), 0, "buttons past the left edge: moved in");
+    // Grown past the edge before its buttons came ("Sending to MDM..."): moved in with them.
+    assert.equal(w.resizedAt({ ...put(860, 150), w: 300 }, 320, false, 1100, true), 780, "grown in two steps: moved in whole");
+    assert.equal(w.resizedAt(put(1000, 150), 170, false, 1100, true), 980, "partly outside before: not further in");
+    assert.equal(w.resizedAt(put(-40, 150), 170, true, 1100, true), -40, "partly outside at the left: not further in");
+    assert.equal(w.resizedAt({ ...put(780, 150), w: 320 }, 150, false, 1100, true), 780, "shrunk: where it was");
+    assert.equal(w.resizedAt(put(10, 150), 320, false, 300, true), 0, "wider than the window: its start shows");
     const r = { left: 100, top: 200, right: 740, bottom: 560, width: 640, height: 360 };
     const view = { width: 1280, height: 800 };
     const plain = (x) => JSON.parse(JSON.stringify(x));
@@ -7446,6 +7498,7 @@ for (const here of [true, false]) {
     ["show-site", () => send({ type: "show-site" }, page), []],
     ["options", () => send({ type: "options" }, page), []],
     ["get-mdm", () => send({ type: "get-mdm" }, page), []],
+    ["fix-mdm", () => send({ type: "fix-mdm" }, page), []],
     ["open-post", () => send({ type: "open-post", url: "https://tube.test/p/1" }, page), []],
     ["rules", () => send({ type: "rules" }, page), []],
     ["bypass", () => send({ type: "bypass", url: "https://x.test/a.zip" }, page), []],
