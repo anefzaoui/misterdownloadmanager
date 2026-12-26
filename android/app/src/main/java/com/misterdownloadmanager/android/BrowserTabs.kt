@@ -29,6 +29,7 @@ import androidx.webkit.ProfileStore
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
@@ -183,7 +184,11 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      * The page's streams (HLS, DASH playlists), in the order it asked for them: a player asks
      * for the stream's master playlist first, then for one quality's (#2479).
      */
-    val streams = java.util.concurrent.CopyOnWriteArrayList<String>()
+    val streams get() = streamsAsked.all()
+    private val streamsAsked = AskedFor<String>()
+
+    /** The caption files its player asked for ([PageCaptions]). */
+    private val captions = PageCaptions()
 
     @Volatile
     var player = false
@@ -283,13 +288,41 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         null
     }
 
+    /**
+     * The captions of the page's video for Download video, to `then`: the page's own tracks first
+     * (they name their language), then the files its player asked for. A page that doesn't answer
+     * within a second keeps nobody waiting: `then` gets the files alone.
+     */
+    fun captions(then: (JSONArray) -> Unit) {
+        val files = captions.all()
+        var told = false
+        fun tell(tracks: String?) {
+            if (told) return
+            told = true
+            val all = try {
+                JSONArray(tracks ?: "[]")
+            } catch (e: org.json.JSONException) {
+                JSONArray()
+            }
+            for (c in files) {
+                all.put(JSONObject().put("url", c.url).put("referer", c.referer).put("origin", c.origin))
+            }
+            then(all)
+        }
+        val w = web ?: return tell(null)
+        // The main thread's own queue: a view taken off the screen keeps what it is posted.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tell(null) }, 1000)
+        w.evaluateJavascript(PageCaptions.TRACKS_JS) { tell(it) }
+    }
+
     fun userAgent(): String = web?.settings?.userAgentString ?: ""
 
     private fun newPage(address: String) {
         page = address
         shield.pageStarted(address)
+        captions.clear()
         media.clear()
-        streams.clear()
+        streamsAsked.clear()
         player = false
         error = null
         certError = false
@@ -309,6 +342,14 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      */
     fun addressChanged(address: String) {
         if (address.substringBefore('#') == page.substringBefore('#')) return
+        // Another video in the same document: its stream and its captions are its own, both.
+        // What was asked for just now is the new video's: a player asks as soon as the page moves,
+        // before this call reaches the main thread.
+        if (!PageCaptions.sameVideo(page, address)) {
+            val now = SystemClock.elapsedRealtime()
+            streamsAsked.moved(now)
+            captions.moved(now)
+        }
         page = address
         url = address
         shield.addressChanged()
@@ -592,9 +633,12 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
                 return null
             }
             tab.shield.count { it.requests.incrementAndGet() }
+            val now = SystemClock.elapsedRealtime()
+            tab.captions.requested(address, request.requestHeaders, now)
             val accept = request.requestHeaders["Accept"] ?: request.requestHeaders["accept"] ?: ""
+            // Apart from `media`, which keeps what the document played before: a video gone back to.
+            if (isStream(address)) tab.streamsAsked.add(address, address, now)
             if (isMedia(address, accept) && tab.media.add(address)) {
-                if (isStream(address)) tab.streams.add(address)
                 view.post { tab.screen?.tabChanged(tab) }
             }
             val page = tab.page

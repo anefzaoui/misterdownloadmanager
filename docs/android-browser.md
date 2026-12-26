@@ -49,7 +49,9 @@ MDM's downloads with the page's cookies, so files behind a sign-in download too,
 name, and keep going in the background. **Show** in the message that follows opens MDM's list.
 
 When a page plays a video, a **Video found** button appears over it: tap it for MDM's
-**Download video** window, to choose its quality.
+**Download video** window, to choose its quality. Captions that only the page's own player shows are
+listed there with the video's other subtitles; start the video first, as many players load them
+then.
 
 ## Click'n'Load
 

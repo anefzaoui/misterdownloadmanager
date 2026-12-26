@@ -876,6 +876,24 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 echo "Click'n'Load: a form, a script's submit, fetch and XMLHttpRequest taken; the site asked about once; nothing added, no port open"
 
+# Captions only a page's player has (#2736, PageCaptions.kt): a `<track>` and a file its script
+# asks for. Video found brings both to Download video; the stream itself lists none.
+echo "== a video's captions that only its page's player has"
+adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+  --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "http://10.0.2.2:8090/captions")" > /dev/null
+wait_for 60 view_there "captions asked for" || { shot failed-captions; fail "the browser didn't show the page with captions"; }
+wait_for 20 view_there "Video found" || { shot failed-captions; fail "no Video found on the page with captions"; }
+tap_view "Video found"
+captions_brought() { app_log | grep -qF "Video found: 2 captions of the page's player"; }
+wait_for 20 captions_brought || { shot failed-captions; fail "the player's captions didn't reach Download video"; }
+wait_for 20 app_on || fail "Download video didn't come in front"
+sleep 25
+shot 10-video-captions
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
+sleep 2
+
 app_log > "$OUT/full-app.log"
 adb logcat -d > "$OUT/full-logcat.txt" || true
 no_crash full

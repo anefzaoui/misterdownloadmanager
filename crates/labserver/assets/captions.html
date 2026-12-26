@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>labserver captions</title>
+<h1>Captions only the player has</h1>
+<video controls width="320" height="180">
+  <track kind="captions" srclang="de" label="Deutsch" src="/hls/subs/de.vtt">
+  <track kind="metadata" label="previews" src="/hls/subs/de.vtt?previews">
+</video>
+<p id="state">loading</p>
+<script>
+  // As a player's own code does: the stream, which lists no subtitles, then a caption file the
+  // page names nowhere.
+  Promise.all([fetch("/hls/master.m3u8"), fetch("/hls/subs/de.vtt?lang=fr")])
+    .then(() => { document.getElementById("state").textContent = "captions asked for"; });
+</script>
