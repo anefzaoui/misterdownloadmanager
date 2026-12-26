@@ -3021,8 +3021,8 @@ fn read_shortcut(s: &str) -> Shortcut {
 /// What was dropped, looked at on a thread beside the window (`App::dropped`): a shortcut
 /// dragged off the desktop or out of Favorites names its address inside (#2684), and goes on as
 /// if that address itself had been dropped; one pointing elsewhere (a file on this computer, a
-/// script) is refused, and the notice says why. A list of addresses (.txt, .ef2, .htm, .csv) is
-/// a file there, to import.
+/// script) is refused, and the notice says why. A list of addresses (.txt, .ef2, .htm, .csv) or a
+/// link container (.rsdf, .dlc, .ccf: linkfile.rs) is a file there, to import.
 fn look_at_drop(dropped: Vec<String>) -> crate::dropread::Found {
     let mut found = crate::dropread::Found::default();
     for s in dropped {
@@ -3035,10 +3035,12 @@ fn look_at_drop(dropped: Vec<String>) -> crate::dropread::Found {
             }
         };
         let p = std::path::Path::new(&s);
-        let list = p.extension().is_some_and(|e| {
-            ["txt", "ef2", "htm", "html", "csv"]
-                .contains(&e.to_string_lossy().to_ascii_lowercase().as_str())
-        }) && p.is_file();
+        let list = (crate::linkfile::kind(p).is_some()
+            || p.extension().is_some_and(|e| {
+                ["txt", "ef2", "htm", "html", "csv"]
+                    .contains(&e.to_string_lossy().to_ascii_lowercase().as_str())
+            }))
+            && p.is_file();
         if list {
             found.lists.push(s);
         } else {
@@ -20629,7 +20631,7 @@ impl App {
             let dialog = if ef2 {
                 dialog.add_filter("EF2", &["ef2"])
             } else {
-                dialog.add_filter(lists, &["txt", "htm", "html", "csv"])
+                dialog.add_filter(lists, &["txt", "htm", "html", "csv", "rsdf"])
             };
             dialog.add_filter(all, &["*"]).pick_file()
         });
@@ -21050,8 +21052,36 @@ impl App {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let mut source = file.clone();
         let found = match read {
             ListRead::Found(found) => found,
+            ListRead::Container(found, unread) => {
+                if unread > 0 {
+                    source = crate::i18n::fmt(
+                        &crate::i18n::tn(
+                            unread as u64,
+                            // i18n: Link grabber's Source line for a link container file (.rsdf, a list of links in one file): {file} its name, {n} how many of its links are damaged and left out
+                            "{file}: {n} link left out, it couldn't be read",
+                            "{file}: {n} links left out, they couldn't be read",
+                        ),
+                        &[("file", &crate::i18n::isolate(&file))],
+                    );
+                }
+                found
+            }
+            ListRead::Closed => {
+                self.notice = Some((
+                    crate::i18n::mark("Import"),
+                    crate::i18n::fmt(
+                        // i18n: Import refused a link container file (a list of links packed in one encrypted file, as file hosts' forums share them); {file} its name; .dlc, .ccf and .rsdf are the kinds
+                        crate::i18n::t(
+                            "MDM can't open {file}. A .dlc file opens only with a key given to registered programs, and how a .ccf file is made isn't published. Ask for the links as text or as an .rsdf file.",
+                        ),
+                        &[("file", &crate::i18n::isolate(&file))],
+                    ),
+                ));
+                return;
+            }
             ListRead::TooBig(size) => {
                 self.notice = Some((
                     crate::i18n::mark("Import"),
@@ -21090,7 +21120,7 @@ impl App {
             ));
             return;
         }
-        self.show_import(found, file);
+        self.show_import(found, source);
     }
 
     /// What Click'n'Load pages posted: an allowed site's links into Link grabber; the others
@@ -34331,6 +34361,36 @@ mod internet_shortcut_tests {
             "{:?}",
             found.refused
         );
+    }
+
+    /// #2740: a link container dropped is a file to import: an .rsdf's links go into Link
+    /// grabber; a .dlc or .ccf says why it can't be opened, and adds nothing.
+    #[test]
+    fn a_dropped_link_container_opens_or_says_why_not() {
+        use crate::linkfile::tests::{LINKS, STREAM};
+        let dir = tempfile::tempdir().unwrap();
+        let at = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        // Its last line is damaged.
+        std::fs::write(at("links.rsdf"), format!("{STREAM}41414141")).unwrap();
+        std::fs::write(at("links.dlc"), b"sealed").unwrap();
+        let dropped = vec![at("links.rsdf"), at("links.dlc")];
+        let found = look_at_drop(dropped.clone());
+        assert_eq!(found.lists, dropped);
+
+        let mut app = super::start_disk_tests::app_with(Vec::new());
+        let path = std::path::PathBuf::from(at("links.dlc"));
+        app.imported(&path, crate::transfer::read_list(&path));
+        assert!(app.grabber.is_none());
+        let (_, why) = app.notice.take().expect("it says why");
+        assert!(why.contains("links.dlc"), "{why}");
+
+        let path = std::path::PathBuf::from(at("links.rsdf"));
+        app.imported(&path, crate::transfer::read_list(&path));
+        assert!(app.notice.is_none());
+        let g = app.grabber.as_ref().expect("Link grabber opened");
+        let urls: Vec<&str> = g.links.iter().map(|l| l.found.url.as_str()).collect();
+        assert_eq!(urls, LINKS);
+        assert!(g.source.contains("1 link left out"), "{}", g.source);
     }
 
     fn read(path: &std::path::Path) -> Shortcut {

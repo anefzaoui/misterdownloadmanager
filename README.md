@@ -391,6 +391,7 @@ right-to-left window.
 - **Link grabber**: sorts links into packages, lists magnet links next to web links, takes an FTP
   folder or an "Index of" page, a Hugging Face model or a GitHub release, and adds them **to the
   queue you choose**. **Batch download** is a tab of the same window ([how](docs/link-grabber.md)).
+  **Import** also opens the `.rsdf` link files that forums share.
 - **Only some files from inside a `.zip`**: **Preview** lists them, you tick the ones you want.
   Archives are tested when their download completes.
 - **Categories** by file type, each with its own folder (or **one folder for every download**), and

@@ -20,6 +20,11 @@ pub const IMPORT_LIMIT: u64 = 64 * 1024 * 1024;
 pub enum ListRead {
     /// The downloads in it (none: no web address in it).
     Found(Vec<Imported>),
+    /// A link container (linkfile.rs, #2740): the downloads in it, and how many of its links
+    /// couldn't be read.
+    Container(Vec<Imported>, usize),
+    /// A link container MDM can't open (.dlc, .ccf), unread.
+    Closed,
     /// Past [`IMPORT_LIMIT`]: its size, unread.
     TooBig(u64),
     /// It couldn't be read: why, in English (the system's words).
@@ -35,6 +40,10 @@ pub fn read_list(path: &Path) -> ListRead {
 
 fn read_list_within(path: &Path, limit: u64) -> ListRead {
     use std::io::Read;
+    let container = crate::linkfile::kind(path);
+    if container == Some(crate::linkfile::Kind::Closed) {
+        return ListRead::Closed;
+    }
     let file = match std::fs::File::open(path) {
         Ok(f) => f,
         Err(e) => return ListRead::Failed(e.to_string()),
@@ -52,6 +61,10 @@ fn read_list_within(path: &Path, limit: u64) -> ListRead {
     }
     if bytes.len() as u64 > limit {
         return ListRead::TooBig(bytes.len() as u64);
+    }
+    if container.is_some() {
+        let (links, unread) = crate::linkfile::open_rsdf(&bytes);
+        return ListRead::Container(import(&links.join("\n")), unread);
     }
     ListRead::Found(import(&list_text(&bytes)))
 }
