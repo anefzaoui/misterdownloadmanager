@@ -2128,7 +2128,7 @@ fn entry_span<C>(entries: &[MenuEntry<C>], i: usize) -> Option<(f32, f32)> {
 
 /// Where a drop-down list is kept: the monitor's work area around its box `anchor` (screen
 /// points), or the window when it is drawn in it ([`menus_in_window`]). None where the system
-/// doesn't say (macOS, an off-screen test copy).
+/// doesn't say (an off-screen test copy).
 fn list_area(ctx: &egui::Context, anchor: Rect, in_window: bool) -> Option<Rect> {
     #[cfg(test)]
     if let Some(area) = ctx.data(|d| d.get_temp::<Rect>(egui::Id::unique("test-list-area"))) {
