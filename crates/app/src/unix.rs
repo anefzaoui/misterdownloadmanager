@@ -6185,6 +6185,160 @@ mod mach_usage_tests {
     }
 }
 
+/// Vulkan started with `drivers` alone (their libraries, `crate::vkdriver`), instead of every
+/// driver installed (#3361): the loader takes them straight from MDM (its extension
+/// `VK_LUNARG_direct_driver_loading`, in "only these" mode). An older loader, or a driver that
+/// can't be given this way, is an error; the caller then starts Vulkan as usual.
+///
+/// The instance is made here, not by wgpu, which first asks the loader for the extensions there
+/// are: the loader opens every driver to answer. The given drivers are asked themselves.
+#[cfg(all(target_os = "linux", gpu))]
+#[allow(unsafe_code)]
+pub fn vulkan_with_drivers(drivers: &[PathBuf]) -> Result<eframe::wgpu::Instance, String> {
+    use ash::{ext, khr, lunarg::direct_driver_loading, vk};
+    use eframe::wgpu::{self, hal};
+
+    let starts: Vec<VulkanDriver> = drivers.iter().filter_map(|d| vulkan_driver(d)).collect();
+    if starts.is_empty() {
+        return Err("its library can't be loaded".into());
+    }
+    let have: Vec<vk::ExtensionProperties> = starts
+        .iter()
+        .flat_map(|start| vulkan_driver_extensions(*start))
+        .collect();
+    // Those wgpu enables where there are any (its `desired_extensions`), without its debugging.
+    let mut extensions: Vec<&'static std::ffi::CStr> = vec![
+        khr::surface::NAME,
+        khr::xlib_surface::NAME,
+        khr::xcb_surface::NAME,
+        khr::wayland_surface::NAME,
+        ext::swapchain_colorspace::NAME,
+        khr::get_physical_device_properties2::NAME,
+    ];
+    extensions.retain(|e| have.iter().any(|h| h.extension_name_as_c_str() == Ok(*e)));
+    extensions.push(direct_driver_loading::NAME);
+    let names: Vec<_> = extensions.iter().map(|e| e.as_ptr()).collect();
+    let given: Vec<_> = starts
+        .iter()
+        .map(|start| {
+            vk::DirectDriverLoadingInfoLUNARG::default().pfn_get_instance_proc_addr(Some(*start))
+        })
+        .collect();
+    let mut only = vk::DirectDriverLoadingListLUNARG::default()
+        .mode(vk::DirectDriverLoadingModeLUNARG::EXCLUSIVE)
+        .drivers(&given);
+
+    // SAFETY: the system's own Vulkan loader, which wgpu opens the same way.
+    let entry = unsafe { ash::Entry::load() }.map_err(|e| e.to_string())?;
+    // SAFETY: a plain question, answered by the loader without a driver.
+    let version = unsafe { entry.try_enumerate_instance_version() }
+        .map_err(|e| e.to_string())?
+        .unwrap_or(vk::API_VERSION_1_0);
+    // As wgpu asks: a 1.0 loader takes nothing else, and wgpu knows no newer than 1.3.
+    let api = if version < vk::API_VERSION_1_1 {
+        vk::API_VERSION_1_0
+    } else {
+        vk::API_VERSION_1_3
+    };
+    let app = vk::ApplicationInfo::default()
+        .application_name(c"wgpu")
+        .application_version(1)
+        .engine_name(c"wgpu-hal")
+        .engine_version(2)
+        .api_version(api);
+    let info = vk::InstanceCreateInfo::default()
+        .application_info(&app)
+        .enabled_extension_names(&names)
+        .push_next(&mut only);
+    // SAFETY: everything `info` points to outlives the call. A loader without the extension
+    // refuses the instance.
+    let raw = unsafe { entry.create_instance(&info, None) }.map_err(|e| e.to_string())?;
+    // SAFETY: made from `entry` just above with this version and these extensions, all of those
+    // wgpu wants that the drivers have; no debugging was asked for, so no flags. wgpu owns it from
+    // here and ends it.
+    let instance = unsafe {
+        hal::vulkan::Instance::from_raw(
+            entry,
+            raw,
+            version,
+            0,
+            None,
+            extensions,
+            wgpu::InstanceFlags::empty(),
+            wgpu::MemoryBudgetThresholds::default(),
+            // NVIDIA's laptop layer matters only with Intel's card there too: never here.
+            false,
+            None,
+        )
+    }
+    .map_err(|e| e.to_string())?;
+    // SAFETY: a whole wgpu-hal instance, given away here.
+    Ok(unsafe { wgpu::Instance::from_hal::<hal::api::Vulkan>(instance) })
+}
+
+/// The instance extensions of the driver at `start`, from itself. Empty when it doesn't say.
+#[cfg(all(target_os = "linux", gpu))]
+#[allow(unsafe_code)]
+fn vulkan_driver_extensions(start: VulkanDriver) -> Vec<ash::vk::ExtensionProperties> {
+    use ash::vk;
+    let name = c"vkEnumerateInstanceExtensionProperties";
+    // SAFETY: a driver gives this function without an instance.
+    let Some(ask) = (unsafe { start(vk::Instance::null(), name.as_ptr()) }) else {
+        return Vec::new();
+    };
+    // SAFETY: Vulkan gives this name this signature.
+    let ask = unsafe {
+        std::mem::transmute::<
+            unsafe extern "system" fn(),
+            vk::PFN_vkEnumerateInstanceExtensionProperties,
+        >(ask)
+    };
+    let mut count = 0;
+    // SAFETY: no array: only their number is written.
+    let said = unsafe { ask(std::ptr::null(), &mut count, std::ptr::null_mut()) };
+    if said != vk::Result::SUCCESS {
+        return Vec::new();
+    }
+    let mut out = vec![vk::ExtensionProperties::default(); count as usize];
+    // SAFETY: room for `count` of them; it is set to how many were written, never more.
+    let said = unsafe { ask(std::ptr::null(), &mut count, out.as_mut_ptr()) };
+    if said != vk::Result::SUCCESS {
+        return Vec::new();
+    }
+    out.truncate(count as usize);
+    out
+}
+
+/// A Vulkan driver's entry point: given a function's name, the function.
+#[cfg(all(target_os = "linux", gpu))]
+type VulkanDriver = unsafe extern "system" fn(
+    ash::vk::Instance,
+    *const std::ffi::c_char,
+) -> ash::vk::PFN_vkVoidFunction;
+
+/// The entry point of the Vulkan driver in `library`, opened as the loader opens it and kept open
+/// for the rest of MDM's run (it draws MDM). None: it can't be opened, or isn't a driver.
+#[cfg(all(target_os = "linux", gpu))]
+#[allow(unsafe_code)]
+fn vulkan_driver(library: &Path) -> Option<VulkanDriver> {
+    use std::os::unix::ffi::OsStrExt;
+    let name = std::ffi::CString::new(library.as_os_str().as_bytes()).ok()?;
+    // SAFETY: NUL-ended names; the library is one the system lists as a Vulkan driver, which the
+    // loader would open the same way.
+    let start = unsafe {
+        let open = libc::dlopen(name.as_ptr(), libc::RTLD_LAZY | libc::RTLD_LOCAL);
+        if open.is_null() {
+            return None;
+        }
+        libc::dlsym(open, c"vk_icdGetInstanceProcAddr".as_ptr())
+    };
+    if start.is_null() {
+        return None;
+    }
+    // SAFETY: the loader's driver interface gives this name this signature.
+    Some(unsafe { std::mem::transmute::<*mut libc::c_void, VulkanDriver>(start) })
+}
+
 /// While the window is hidden (#72): glibc hands the heap's free pages back to the system
 /// (`malloc_trim`); it keeps them otherwise. Other systems: nothing to do here, since macOS and
 /// non-glibc allocators return free pages by themselves, and neither has a working set to trim

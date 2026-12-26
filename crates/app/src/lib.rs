@@ -162,6 +162,8 @@ mod update;
 mod videodlg;
 mod videolookup;
 mod videoplace;
+#[cfg(any(target_os = "linux", test))]
+mod vkdriver;
 mod wake;
 mod watchdlg;
 mod webmark;
