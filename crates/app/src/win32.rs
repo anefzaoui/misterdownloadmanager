@@ -431,6 +431,21 @@ pub fn being_sized(title: &str) -> bool {
 /// The main window of this run, once it exists ([`set_main_window`]). 0: not known yet.
 static MAIN_WINDOW: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 
+/// Whether `hwnd` is the main window.
+fn is_main_window(hwnd: HWND) -> bool {
+    #[cfg(test)]
+    if MAIN_HERE.with(|m| m.get()) == hwnd as isize {
+        return true;
+    }
+    MAIN_WINDOW.load(std::sync::atomic::Ordering::Relaxed) == hwnd as isize
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: the window that stands for the main one on this thread.
+    static MAIN_HERE: std::cell::Cell<isize> = const { std::cell::Cell::new(0) };
+}
+
 /// Whether the main window is in front: no visible window of another program covers any part
 /// of it from above. A tray click asks (#520): the click itself takes the focus first, and with
 /// the icon under the taskbar's ^ the focus went to the flyout well before, so focus alone
@@ -1533,11 +1548,7 @@ unsafe fn size_to_client_with_excess(
     client: [i32; 2],
     excess: [i32; 2],
 ) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetClientRect, GetWindowRect, IsIconic, IsZoomed,
-    };
-    // SAFETY: (the caller's) our own window, on its thread; the rectangles are locals written
-    // during the calls.
+    // SAFETY: (the caller's) our own window, on its thread; the rectangle is a local.
     unsafe {
         let mut rc = RECT {
             left: 0,
@@ -1555,6 +1566,23 @@ unsafe fn size_to_client_with_excess(
             (rc.bottom - rc.top - excess[1]).max(1),
             SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
         );
+        correct_client(hwnd, client);
+    }
+}
+
+/// Our window `hwnd` made larger or smaller by what its client, as it is now, is short of or over
+/// `client` pixels: measured, whatever frame it has. Not while minimized or maximized, whose
+/// client isn't the window's own size.
+///
+/// # Safety
+/// `hwnd` is a window of this thread.
+unsafe fn correct_client(hwnd: HWND, client: [i32; 2]) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, GetWindowRect, IsIconic, IsZoomed,
+    };
+    // SAFETY: (the caller's) our own window, on its thread; the rectangles are locals written
+    // during the calls.
+    unsafe {
         if IsIconic(hwnd) != 0 || IsZoomed(hwnd) != 0 {
             return;
         }
@@ -1652,6 +1680,11 @@ pub fn forget_caption(hwnd: isize) {
         }
     });
     FRAME_ACTIVE.with(|m| {
+        if let Ok(mut m) = m.try_borrow_mut() {
+            m.remove(&hwnd);
+        }
+    });
+    MEASURED.with(|m| {
         if let Ok(mut m) = m.try_borrow_mut() {
             m.remove(&hwnd);
         }
@@ -2575,13 +2608,49 @@ thread_local! {
         Default::default();
 }
 
+thread_local! {
+    /// Each resizable window whose title bar is ours: whether the desktop was composed when its
+    /// frame was last measured, and the client it had before a measuring that found this changed,
+    /// until [`measure_frame_again`] has put that right.
+    static MEASURED: std::cell::RefCell<std::collections::HashMap<isize, Measured>> =
+        Default::default();
+}
+
+/// See [`MEASURED`]: composed, and the client kept.
+type Measured = (bool, Option<[i32; 2]>);
+
+/// The frame of our resizable window `hwnd` is about to be measured (WM_NCCALCSIZE), its client
+/// still the old one. Composition turned on or off since the last time: that client is kept for
+/// [`measure_frame_again`], since the system measures the frame before the window is told.
+///
+/// # Safety
+/// `hwnd` is a window of this thread.
+unsafe fn note_measuring(hwnd: HWND) {
+    let now = composed();
+    MEASURED.with_borrow_mut(|m| {
+        let (was, client) = m.entry(hwnd as isize).or_insert((now, None));
+        if *was != now {
+            *was = now;
+            if client.is_none() {
+                let mut c: RECT = unsafe { zeroed() };
+                // SAFETY: (the caller's) our own window; the rectangle is a local.
+                if unsafe {
+                    windows_sys::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut c)
+                } != 0
+                {
+                    *client = Some([c.right, c.bottom]);
+                }
+            }
+        }
+    });
+}
+
 /// [`frame_apply`] on our window `hwnd`: kept for its frame's measuring and painting, and
 /// carried out where it changed: Windows 11's corner preference; without composition the frame
 /// measured again (its widths, [`sizable_client`]), painted again (its rings,
 /// [`paint_frame_rings`]) and its corners cut again ([`cut_region`]).
 fn apply_frame(hwnd: HWND, f: &crate::chromeapply::FrameApply) {
     use windows_sys::Win32::Graphics::Gdi::{RDW_FRAME, RDW_INVALIDATE, RedrawWindow};
-    use windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOSIZE;
     let Some(before) = FRAMES.with(|m| {
         m.try_borrow_mut()
             .ok()
@@ -2603,15 +2672,7 @@ fn apply_frame(hwnd: HWND, f: &crate::chromeapply::FrameApply) {
     // SAFETY: our own window, on its thread: the system measures and paints its frame again.
     unsafe {
         if before.as_ref().is_none_or(|b| b.widths != f.widths) {
-            SetWindowPos(
-                hwnd,
-                std::ptr::null_mut(),
-                0,
-                0,
-                0,
-                0,
-                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
-            );
+            measure_frame_again(hwnd);
         } else {
             RedrawWindow(
                 hwnd,
@@ -2621,6 +2682,60 @@ fn apply_frame(hwnd: HWND, f: &crate::chromeapply::FrameApply) {
             );
         }
         cut_region(hwnd);
+    }
+}
+
+/// The frame of our window `hwnd` measured again, its widths changed (another theme's, or
+/// composition turned on or off). A resizable window's is taken out of its client
+/// ([`sizable_client`]): the window is made larger or smaller by what changed, so its client
+/// stays as it was. The theme's frame is asked for once the window has its first one
+/// ([`PLAIN_BORDER`]), and a dialog opened a few pixels short of its layout, more with a theme of
+/// wider rings (#2733). Maximized or minimized, the size
+/// isn't the window's own and stays the system's; the main window keeps the place and size the
+/// person gave it (it has no layout to fit); the other windows' frame is their styles'.
+///
+/// # Safety
+/// `hwnd` is a window of this thread.
+unsafe fn measure_frame_again(hwnd: HWND) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, IsIconic, IsZoomed, SWP_NOSIZE,
+    };
+    // SAFETY: (the caller's) our own window, on its thread; the rectangle is a local.
+    unsafe {
+        let sizable = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32 & WS_THICKFRAME != 0;
+        // The client before composition changed, where the system has measured the frame since.
+        let before = MEASURED.with_borrow_mut(|m| {
+            let m = m.get_mut(&(hwnd as isize))?;
+            m.0 = composed();
+            m.1.take()
+        });
+        let mut c: RECT = zeroed();
+        let own_size = sizable
+            && !is_main_window(hwnd)
+            && IsIconic(hwnd) == 0
+            && IsZoomed(hwnd) == 0
+            && GetClientRect(hwnd, &mut c) != 0;
+        let client = before.unwrap_or([c.right, c.bottom]);
+        let edges = drawn_frame_edges(hwnd, Drawn::Sizable);
+        let [l, t, r, b] = sizable_kept_frame(edges, composed(), drawn_border(hwnd));
+        let (size, keep) = if own_size {
+            ([client[0] + l + r, client[1] + t + b], 0)
+        } else {
+            ([0, 0], SWP_NOSIZE)
+        };
+        SetWindowPos(
+            hwnd,
+            std::ptr::null_mut(),
+            0,
+            0,
+            size[0],
+            size[1],
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | keep,
+        );
+        // Measured, where the frame isn't the one worked out above.
+        if own_size {
+            correct_client(hwnd, client);
+        }
     }
 }
 
@@ -3107,6 +3222,9 @@ unsafe extern "system" fn caption_less_proc(
                     lparam as *mut RECT
                 };
                 let window = *r;
+                if sizable {
+                    note_measuring(hwnd);
+                }
                 if animating(hwnd) {
                     let [l, t, rt, b] = drawn_frame_edges(hwnd, kind);
                     (*r).left += l;
@@ -3230,21 +3348,7 @@ unsafe extern "system" fn caption_less_proc(
         // measured again, as the new state has it.
         WM_DWMCOMPOSITIONCHANGED if sizable => {
             // SAFETY: our own window, on its thread.
-            unsafe {
-                SetWindowPos(
-                    hwnd,
-                    std::ptr::null_mut(),
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_FRAMECHANGED
-                        | SWP_NOMOVE
-                        | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOSIZE
-                        | SWP_NOZORDER
-                        | SWP_NOACTIVATE,
-                );
-            }
+            unsafe { measure_frame_again(hwnd) };
         }
         WM_SYSCOMMAND if (wparam & 0xFFF0) == SC_HIDE_TO_TRAY => {
             HIDE_ASKED.with(|s| {
@@ -4268,6 +4372,99 @@ mod caption_less_tests {
                 );
                 DestroyWindow(hwnd);
             }
+        }
+    }
+
+    /// Windows 7 without composition: a dialog the user sizes is framed before its theme's frame
+    /// is asked for, and keeps its client when that frame comes and at each other theme's, so it
+    /// isn't a few pixels short of its layout (#2733).
+    #[test]
+    fn a_themes_frame_leaves_the_dialogs_client_its_size() {
+        use crate::chromeapply::{Capabilities, DoubleClick, FrameApply, Shadow, Shape};
+        use windows_sys::Win32::UI::WindowsAndMessaging::WM_DWMCOMPOSITIONCHANGED;
+        struct Composed;
+        impl Drop for Composed {
+            fn drop(&mut self) {
+                NO_COMPOSITION.with(|c| c.set(false));
+            }
+        }
+        let _composed = Composed;
+        NO_COMPOSITION.with(|c| c.set(true));
+        let caps = Capabilities {
+            csd: true,
+            draws_frame: false,
+            border_over_client: [false; 4],
+            shape: Shape::Region,
+            shadow: Shadow::None,
+            system_resizes: true,
+            double_click: DoubleClick::Maximize,
+        };
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        let title = format!("mdm theme frame test {}", std::process::id());
+        let wide: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
+        // SAFETY: a hidden off-screen window of this thread, destroyed before returning; the
+        // rectangles are locals.
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WINIT_EX,
+                class.as_ptr(),
+                wide.as_ptr(),
+                WINIT_MAIN,
+                -20000,
+                -20000,
+                548,
+                580,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            );
+            assert!(!hwnd.is_null());
+            assert!(sizable_thin_frame(&title, [500.0, 524.0], 1.0).is_some());
+            let client = || {
+                let mut c: RECT = zeroed();
+                GetClientRect(hwnd, &mut c);
+                [c.right, c.bottom]
+            };
+            assert_eq!(client(), [500, 524]);
+            let pal = &crate::palette::CLASSIC.light;
+            let mut widest = 0;
+            for (name, look) in crate::chromespec::PRESETS {
+                let chrome = crate::chromespec::Chrome::preset(look);
+                let f = FrameApply::new(chrome, pal, &caps, 1.0, true, true);
+                apply_frame(hwnd, &f);
+                let [l, t, r, b] = drawn_border(hwnd);
+                let mut w: RECT = zeroed();
+                GetWindowRect(hwnd, &mut w);
+                assert_eq!(client(), [500, 524], "{name}: frame {:?}", f.widths);
+                assert_eq!(
+                    [w.right - w.left, w.bottom - w.top],
+                    [500 + l + r, 524 + t + b],
+                    "{name}: the window is its client and the theme's frame"
+                );
+                widest = widest.max(l + r);
+            }
+            assert!(widest > 2 * PLAIN_BORDER, "no preset with a wider frame");
+            // Composition turned on (Aero chosen in Windows 7) and off again: the same.
+            for plain in [false, true] {
+                NO_COMPOSITION.with(|c| c.set(plain));
+                SendMessageW(hwnd, WM_DWMCOMPOSITIONCHANGED, 0, 0);
+                assert_eq!(client(), [500, 524], "composition off: {plain}");
+            }
+            // The main window has no layout to fit: it keeps the size the person gave it.
+            let outer = || {
+                let mut w: RECT = zeroed();
+                GetWindowRect(hwnd, &mut w);
+                [w.right - w.left, w.bottom - w.top]
+            };
+            let size = outer();
+            MAIN_HERE.with(|m| m.set(hwnd as isize));
+            NO_COMPOSITION.with(|c| c.set(false));
+            SendMessageW(hwnd, WM_DWMCOMPOSITIONCHANGED, 0, 0);
+            MAIN_HERE.with(|m| m.set(0));
+            assert_eq!(outer(), size, "the main window");
+            assert_ne!(client(), [500, 524], "the main window's client");
+            DestroyWindow(hwnd);
         }
     }
 }
