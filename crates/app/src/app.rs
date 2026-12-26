@@ -1969,7 +1969,11 @@ fn at_login(since: Duration, icon: Option<Duration>, host: bool) -> AtLogin {
     }
 }
 
-/// A window left in the taskbar, minimized, only because Windows had no icon of MDM's: closed, or
+/// Linux: how long after it was asked to minimize the window's own word on it is waited for
+/// ([`App::settle_tray_owed`]).
+const MINIMIZE_SETTLES: Duration = Duration::from_secs(2);
+
+/// A window left in the taskbar, minimized, only because the system had no icon of MDM's: closed, or
 /// started with the session, it belongs in the notification area, and goes there once the icon is
 /// there (#3409), unless the user opened it meanwhile.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1983,7 +1987,6 @@ enum TrayOwed {
 
 impl TrayOwed {
     /// At each frame: `minimized` the window, `there` MDM's icon. True once it is time to hide.
-    #[cfg_attr(not(windows), allow(dead_code))]
     fn step(&mut self, minimized: bool, there: bool) -> bool {
         *self = match (*self, minimized) {
             (TrayOwed::No, _) | (TrayOwed::Minimized, false) => TrayOwed::No,
@@ -2626,9 +2629,10 @@ pub struct App {
     tray_wait_browser: bool,
     tray_wait_icon: Option<Instant>,
     tray_wait_checked: Option<Instant>,
-    /// Windows: the window waits in the taskbar for want of the icon ([`TrayOwed`]).
-    #[cfg_attr(not(windows), allow(dead_code))]
+    /// The window waits in the taskbar for want of the icon ([`TrayOwed`]).
     tray_owed: TrayOwed,
+    /// When it was last asked to minimize for that ([`App::owe_tray`]).
+    tray_owed_at: Option<Instant>,
     exiting: bool,
     /// Run without a window (`--headless`, #157): nothing is shown or asked; what arrives is
     /// added as the remote control adds it.
@@ -3945,6 +3949,7 @@ impl App {
             tray_wait_icon: None,
             tray_wait_checked: None,
             tray_owed: TrayOwed::No,
+            tray_owed_at: None,
             exiting: false,
             headless: false,
             confirm_delete: None,
@@ -8860,7 +8865,7 @@ impl App {
                     ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 }
                 crate::dialogs::minimize(ctx, self.main_hwnd);
-                self.tray_owed = TrayOwed::Asked;
+                self.owe_tray();
             }
             OnClose::Quit => {
                 tracing::info!("close: quitting");
@@ -9102,7 +9107,7 @@ impl App {
                 #[cfg(target_os = "macos")]
                 crate::unix::macos_show_in_dock(true);
                 self.hidden = false;
-                self.tray_owed = TrayOwed::Asked;
+                self.owe_tray();
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
                 // X11 and XWayland: left maximized, maximized again once the window manager has
@@ -9113,6 +9118,41 @@ impl App {
                     crate::unix::remaximize_main_window("shown minimized, no notification area");
                 }
             }
+        }
+    }
+
+    /// The window was asked to minimize only for want of the tray icon ([`TrayOwed`]).
+    fn owe_tray(&mut self) {
+        self.tray_owed = TrayOwed::Asked;
+        self.tray_owed_at = Some(Instant::now());
+    }
+
+    /// The window that waits in the taskbar for want of the icon ([`TrayOwed`]) goes to the
+    /// notification area once the icon is `there`: Windows (#3409), and Linux after a start with
+    /// the session, whose tray can come after [`TRAY_GRACE`] (#3329).
+    fn settle_tray_owed(&mut self, there: bool, ctx: &egui::Context) {
+        let linux = cfg!(target_os = "linux");
+        if !(cfg!(windows) || linux) || self.tray_owed == TrayOwed::No {
+            return;
+        }
+        // X11: the window manager minimizes the window when it gets to it. How the window reads
+        // just after it was asked says nothing.
+        if linux
+            && self
+                .tray_owed_at
+                .is_some_and(|t| t.elapsed() < MINIMIZE_SETTLES)
+        {
+            return;
+        }
+        let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
+        // Not minimized by then: the user opened it, or nothing minimizes here. It stays.
+        if linux && !minimized {
+            self.tray_owed = TrayOwed::No;
+            return;
+        }
+        if self.tray_owed.step(minimized, there) {
+            tracing::info!("the tray icon is there now: from the taskbar to it");
+            self.hide_to_tray(ctx);
         }
     }
 
@@ -9292,24 +9332,14 @@ impl App {
                 "hidden, and the shell has no tray icon of MDM's: back in the taskbar, minimized"
             );
             self.hidden = false;
-            self.tray_owed = TrayOwed::Asked;
+            self.owe_tray();
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
         // And once the shell takes the icon, a window that waits there for want of it goes where
         // it belongs (#3409).
-        #[cfg(windows)]
-        if self.tray_owed != TrayOwed::No {
-            let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
-            let there = self
-                .tray
-                .as_ref()
-                .is_some_and(|t| t.icon() == crate::tray::Icon::There);
-            if self.tray_owed.step(minimized, there) {
-                tracing::info!("the tray icon is there now: from the taskbar to it");
-                self.hide_to_tray(ctx);
-            }
-        }
+        let there = self.tray.is_some() && self.tray_icon() == crate::tray::Icon::There;
+        self.settle_tray_owed(there, ctx);
         // When the window was last focused, for Toggle below. Kept every frame:
         // by the time a tray click arrives the taskbar already took the focus.
         if ctx.input(|i| i.viewport().focused) == Some(true) {
@@ -36098,6 +36128,67 @@ mod remaximize_wiring_tests {
         app.settle_at_login(&ctx);
         assert!(!app.hidden && app.tray_wait.is_none());
         assert_eq!(asked(), ["shown minimized, no notification area"]);
+    }
+
+    /// #3329: a desktop's tray that comes after the wait at sign-in (GNOME's extension turned on
+    /// or started late) takes the window out of the dock, unless the user opened it meanwhile.
+    #[test]
+    fn a_tray_that_comes_after_the_wait_takes_the_window_out_of_the_dock() {
+        asked();
+        // Whether the window is hidden after frames with it minimized or not, and the tray there
+        // or not.
+        let hidden_after = |frames: &[(bool, bool)]| {
+            let ctx = egui::Context::default();
+            let mut app = app(false, crate::Start::Session);
+            app.tray_wait = Instant::now().checked_sub(TRAY_GRACE + Duration::from_secs(5));
+            app.settle_at_login(&ctx);
+            assert!(!app.hidden && app.tray_owed == TrayOwed::Asked);
+            // Just asked to minimize: how the window reads says nothing yet.
+            app.settle_tray_owed(false, &ctx);
+            assert_eq!(app.tray_owed, TrayOwed::Asked);
+            app.tray_owed_at = Instant::now().checked_sub(Duration::from_secs(5));
+            for &(minimized, there) in frames {
+                let mut raw = egui::RawInput::default();
+                raw.viewports.entry(raw.viewport_id).or_default().minimized = Some(minimized);
+                let mut out = ctx.run_ui(raw, |_| {});
+                out.textures_delta.clear();
+                app.settle_tray_owed(there, &ctx);
+            }
+            app.hidden
+        };
+        assert!(hidden_after(&[(true, false), (true, true)]));
+        assert!(!hidden_after(&[(true, false), (true, false)]));
+        assert!(!hidden_after(&[
+            (true, false),
+            (false, false),
+            (true, true)
+        ]));
+        // Opened before it was looked at again.
+        assert!(!hidden_after(&[(false, false), (true, true)]));
+    }
+
+    /// Whatever asked the window to minimize for want of the icon, its own word on it is waited
+    /// for from then, not from the look at sign-in.
+    #[test]
+    fn a_window_that_owes_the_tray_is_given_time_to_minimize() {
+        let ctx = egui::Context::default();
+        let mut app = app(false, crate::Start::Shown);
+        app.tray_wait_checked = Instant::now().checked_sub(Duration::from_secs(60));
+        app.owe_tray();
+        app.settle_tray_owed(true, &ctx);
+        assert_eq!(app.tray_owed, TrayOwed::Asked);
+        assert!(!app.hidden);
+    }
+
+    /// Closing the window with no tray to show the icon quits on Linux (#59): it never waits in
+    /// the dock for a tray.
+    #[test]
+    fn closing_with_no_tray_owes_it_nothing() {
+        let ctx = egui::Context::default();
+        let mut app = app(false, crate::Start::Shown);
+        assert!(app.settings.close_to_tray && app.tray.is_none());
+        app.close_main_window(&ctx, true);
+        assert!(app.exiting && app.tray_owed == TrayOwed::No);
     }
 
     /// The layout isn't saved while hidden, while the wait runs, nor in the frame after it.
