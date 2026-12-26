@@ -76,6 +76,13 @@ winget, AUR or any other package.
    `gh workflow run docker.yml -f tag=vX.Y.Z` builds it from the tag (`-f latest=false` for a
    release that isn't the newest).
 
+## Linux package sources
+
+An APT source, an RPM source and an Arch package made from the release's own files. Prepared, not
+live: they need a signing key that doesn't exist yet.
+[tools/release/linux/README.md](tools/release/linux/README.md) has how they work and the steps that
+start them.
+
 ## Opening the next cycle
 
 Right after the release: a pull request "Main is X.Y.(Z+1)-pre.1" (or the next minor version's)
