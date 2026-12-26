@@ -957,6 +957,28 @@ impl StayedAtStart {
     }
 }
 
+/// The disk work of a torrent's delete, on a thread of its own. MDM's end drops the runtime,
+/// which waits for all that its own threads have begun, and one torrent's files can take minutes
+/// (#2728); this one ends with the process, and what it hadn't done is on record for the next
+/// start. An error when it couldn't start or broke. So many at once at most: thousands of
+/// torrents deleted together wait their turn (#3368).
+async fn on_own_thread<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, String> {
+    static TURNS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(64);
+    let turn = TURNS.acquire().await.map_err(|e| e.to_string())?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    std::thread::Builder::new()
+        .name("delete torrent".into())
+        .spawn(move || {
+            let _turn = turn;
+            let _ = tx.send(work());
+        })
+        .map_err(|e| e.to_string())?;
+    rx.await
+        .map_err(|_| "the delete stopped on an internal error".to_owned())
+}
+
 /// A delete not written down yet.
 #[derive(Clone)]
 struct Unrecorded {
@@ -2058,7 +2080,7 @@ impl Host {
             let (turn, record) = {
                 let (host, records, file) = (host.clone(), records.clone(), file.clone());
                 let hash = spec.hash.clone();
-                tokio::task::spawn_blocking(move || {
+                on_own_thread(move || {
                     let on = Turn::On(Vec::new());
                     match (records, left) {
                         (Some(dir), Some(mut r)) => {
@@ -2071,10 +2093,10 @@ impl Host {
                 })
                 .await
                 .unwrap_or_else(|e| {
-                    // It broke (MDM's own fault): nothing goes, and that is said. Ended with MDM:
-                    // the next start's, by its record.
-                    if e.is_panic() && stayed.is_none() {
-                        broke = Some(e.to_string());
+                    // It broke (MDM's own fault): nothing goes, and that is said; an earlier
+                    // run's is the next start's, by its record.
+                    if stayed.is_none() {
+                        broke = Some(e);
                         (Turn::On(Vec::new()), None)
                     } else {
                         (Turn::Away, None)
@@ -2244,7 +2266,7 @@ async fn forget_torrent(
     }
     // Nothing of this torrent may be opened by the engine on an old grant from now on.
     revoke_grant(&spec.hash);
-    tokio::task::spawn_blocking(move || {
+    on_own_thread(move || {
         let mut kept = Vec::new();
         if files {
             let protected = protected();
@@ -2329,8 +2351,7 @@ async fn forget_torrent(
         }
         Ok(kept)
     })
-    .await
-    .map_err(|e| e.to_string())?
+    .await?
 }
 
 /// A torrent added before ownership records whose files MDM's own engine wrote: it has its
@@ -4577,6 +4598,53 @@ mod tests {
         assert!(!host.recording_deletes() && !host.unwritten_deletes());
         let ours = crate::dialogs::told_with("The one that broke");
         assert_eq!(ours.len(), 1);
+    }
+
+    /// #2728: MDM's end drops its runtime, which waits for the work its own threads have begun:
+    /// not for a torrent's delete, however far it is. What is left is on record, and the next
+    /// start's.
+    #[test]
+    fn mdms_end_doesnt_wait_for_a_torrents_delete() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let t = rt.block_on(OnDisk::new(true));
+        let host = Host::new(None);
+        let (go_on, held) = mpsc::channel::<()>();
+        let (begin, begun) = mpsc::channel();
+        host.start_delete(
+            rt.handle(),
+            DeleteRequest {
+                spec: t.spec.clone(),
+                dest: t.folder.clone(),
+                files: true,
+                // Asked for as its files are about to go: a disk that takes long over them.
+                protected: Box::new(move || {
+                    let _ = begin.send(());
+                    let _ = held.recv();
+                    Vec::new()
+                }),
+                name: "Set".into(),
+                file: Some(t.torrent()),
+                data: Some(t.data.clone()),
+                records: Some(t.records.clone()),
+                left: None,
+            },
+        );
+        let long = std::time::Duration::from_secs(60);
+        begun.recv_timeout(long).expect("the delete never began");
+        let (end, ended) = mpsc::channel();
+        std::thread::spawn(move || {
+            drop(rt);
+            let _ = end.send(());
+        });
+        let waited = ended.recv_timeout(long / 3).is_err();
+        assert!(!waited, "MDM's end waited for the delete");
+        assert_eq!(t.left(), ["a.bin", "b.bin", "sub/c.bin"]);
+        assert!(t.recorded());
+        let next = tokio::runtime::Runtime::new().unwrap();
+        next.block_on(t.next_start(&[], Vec::new()));
+        assert_eq!(t.left(), [""; 0]);
+        assert!(!t.recorded());
+        drop(go_on);
     }
 
     /// A delete is written down before a file goes and its record goes at its end; one that
