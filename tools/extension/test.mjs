@@ -3497,6 +3497,56 @@ function samplePage(html) {
   ok(`#689: a video in a feed names its post, never the feed (${pages.length} sample pages, ${checked} videos)`);
 }
 
+// #2731: Instagram's feed (our own synthetic posts): a video whose post is named further up than the
+// walk goes, or that shares its post with another video, still names its post, and only its own.
+{
+  const deep = (inner, n) => (n ? `<div>${deep(inner, n - 1)}</div>` : inner);
+  const link = (code, time = false, more = "") => `<a href="/p/${code}/${more}">${time ? "<time>2w</time>" : "a link"}</a>`;
+  const article = ({ depth = 8, videos = 1, head = "", foot = "" }) =>
+    `<article><div><div><header><a href="/sample.account/">sample.account</a> ${head}</header>${deep("<ul>" + "<li><div><video></video></div></li>".repeat(videos) + "</ul>", depth)}${foot}</div></div></article>`;
+  const send = (html, n = 0, at = "https://www.instagram.com/") => {
+    const { document, videos } = samplePage(`<html><head><meta name="mdm-page" content="${at}"></head><body><main role="main"><div>${html}</div></main></body></html>`);
+    return videoPageOn(new URL(at), document)(videos[n]);
+  };
+  const A = "DSampleCodeA";
+  const B = "DSampleCodeB";
+  const post = (code) => `https://www.instagram.com/p/${code}/`;
+  assert.equal(send(article({ head: link(A, true) })), post(A), "an ordinary post, as before");
+  assert.equal(send(article({ depth: 24, head: link(A, true) })), post(A), "its links 28 levels up, in its post");
+  for (const n of [0, 1]) assert.equal(send(article({ videos: 2, head: link(A, true) }), n), post(A), `a post of two videos: video ${n + 1}`);
+  assert.equal(send(article({ videos: 2, foot: link(A, false, "liked_by/") + link(A, false, "comments/") })), post(A), "no timestamp: the one post its links name");
+  assert.equal(send(article({ videos: 2, head: link(A, true), foot: link(B) })), post(A), "its timestamp, not a post its words link to");
+  assert.equal(send(article({ videos: 2, foot: link(A) + link(B) })), null, "two posts named and no timestamp: neither");
+  assert.equal(send(article({ depth: 24 }) + article({ head: link(B, true) })), null, "a post naming nothing never takes the next one's name");
+  assert.equal(send(article({ videos: 2 }) + article({ head: link(B, true) })), null, "nor one of two videos");
+  assert.equal(send(article({ videos: 2, foot: '<a href="/reels/audio/1234567890123456/">Original audio</a>' })), null, "its sound's page is no post");
+  assert.equal(send(deep(`<video></video>`, 20) + link(B, true)), null, "outside any post: the walk's own reach only");
+  // Of several videos, one that plays a plain file is that file: the post would name them all. What
+  // plays no file (a stream the page feeds), or is alone in its post, is the post.
+  {
+    const source = readText("../../extension/video.js");
+    const own = source.slice(source.indexOf("function videoPage(v) {"), source.indexOf("// ---- the video's own address: end."));
+    const start = source.indexOf("  function describe(v, r) {");
+    const describe = source.slice(start, source.indexOf("\n  }\n", start) + 4);
+    const at = "https://www.instagram.com/";
+    const asked = (html, n, currentSrc) => {
+      const { document, videos } = samplePage(`<html><head><meta name="mdm-page" content="${at}"></head><body><main>${html}</main></body></html>`);
+      videos[n].currentSrc = currentSrc;
+      const run = new Function("location", "document", "host", "mediaOf", "playedFacts", `${own}; ${describe}; return describe;`);
+      const d = run(new URL(at), document, "www.instagram.com", (v) => v, () => ({ alone: false }))(videos[n], { left: 0, top: 0, width: 640, height: 360 });
+      return [d.src, d.url];
+    };
+    const two = article({ videos: 2, head: link(A, true) });
+    const one = article({ head: link(A, true) });
+    const file = (n) => `https://cdn.test/v/${n}.mp4`;
+    for (const n of [0, 1]) assert.deepEqual(asked(two, n, file(n)), [file(n), post(A)], `video ${n + 1} of two: its own file`);
+    assert.deepEqual(asked(two, 1, "blob:https://www.instagram.com/1"), ["", post(A)], "a stream: the post");
+    assert.deepEqual(asked(one, 0, file(0)), ["", post(A)], "alone in its post: the post, as before");
+    assert.deepEqual(asked(one + two, 0, file(0)), ["", post(A)], "the next post's videos aren't its own");
+  }
+  ok("#2731: an Instagram post further up than the walk goes, or of several videos, names its video's post and only that one");
+}
+
 // #643: Facebook's feed as it is built in 2026 (our own synthetic posts, no real one). The <video>
 // sits `depth` levels below its post (aria-posinset: 21 to 24), the id its player's wrapper carries
 // (data-video-id) about 10 above it, before it plays. The timestamp link is a placeholder

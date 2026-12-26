@@ -532,11 +532,11 @@
   // How far up a site's post container is looked for (Facebook's: 21 to 24 levels above its
   // <video> in 2026's feed), and so how far a walk bounded by it may go.
   const POST_DEPTH = 40;
-  // The nearest container above the video carrying `attr` (a post's), within POST_DEPTH; null.
-  function postAround(v, attr) {
+  // The nearest container above the video that `is` a post's, within POST_DEPTH; null.
+  function postAround(v, is) {
     for (let node = upFrom(v), i = 1; node && i < POST_DEPTH; i += 1, node = upFrom(node)) {
       if (node.localName === "body" || node.localName === "html") break;
-      if (node.getAttribute?.(attr) != null) return node;
+      if (is(node)) return node;
     }
     return null;
   }
@@ -643,7 +643,7 @@
       hosts: /^(?:[\w-]+\.)?facebook\.com$/,
       embed: (u) => /^\/plugins\/video\.php$/.test(u.pathname),
       find(v) {
-        const top = postAround(v, "aria-posinset");
+        const top = postAround(v, (node) => node.getAttribute?.("aria-posinset") != null);
         const none = new Map();
         const own = nearest(
           v,
@@ -719,18 +719,33 @@
       own: (u) => /^\/(?:\w{1,15}|i\/web)\/status\/\d+|^\/i\/(?:broadcasts|spaces)\//.test(u.pathname),
     },
     {
-      // A post's links (/p/<code>/, a reel's /reel/<code>/): its timestamp, its comments.
+      // A post's links (/p/<code>/, a reel's /reel/<code>/): its timestamp, its comments. The
+      // nearest container naming one decides; where the walk up names nothing (a post of several
+      // videos ends it, or its links are further up than it goes), the whole post, its <article>:
+      // its timestamp's link, else the one post all its links name. Never past the post.
       hosts: /^instagram\.com$/,
       embed: (u) => /\/embed\/?$/.test(u.pathname),
+      find(v) {
+        const near = nearest(v, (node) => this.read(node));
+        const post = near ? null : postAround(v, (node) => node.localName === "article");
+        if (!post) return near;
+        const { sure, timed } = this.read(post);
+        const named = timed.size ? timed : sure;
+        return named.size === 1 ? [...named.values()][0] : null;
+      },
+      several: (v) => (postAround(v, (node) => node.localName === "article")?.querySelectorAll("video").length || 0) > 1,
       read(node) {
         const sure = new Map();
-        for (const { u } of linksIn(node)) {
+        const timed = new Map();
+        for (const { u, time } of linksIn(node)) {
           // Not a reel's sound (/reels/audio/<id>/, the other reels using it).
           const m = /^(?:\/[\w.]+)?\/(p|tv|reels?)\/(?!audio\/)([\w-]{5,})/.exec(u.pathname);
           if (!m || !/instagram\.com$/.test(u.hostname)) continue;
-          sure.set(m[2], `https://www.instagram.com/${m[1] === "tv" ? "p" : m[1].replace(/s$/, "")}/${m[2]}/`);
+          const address = `https://www.instagram.com/${m[1] === "tv" ? "p" : m[1].replace(/s$/, "")}/${m[2]}/`;
+          sure.set(m[2], address);
+          if (time) timed.set(m[2], address);
         }
-        return { sure, maybe: new Map() };
+        return { sure, maybe: new Map(), timed };
       },
       own: (u) => /^(?:\/[\w.]+)?\/(?:p|tv|reels?)\/[\w-]{5,}|^\/stories\/[^/]+\/\d/.test(u.pathname),
     },
@@ -2893,9 +2908,11 @@ button:focus-visible { outline: none; }
     // What plays: a page's own sound player's <audio> for its box (soundIn).
     const m = mediaOf(v);
     // Its own plain file (not a stream the page assembles, blob:). Not beside a post a big site's
-    // reader knows (#689): the app would take the file over the post, its title and qualities.
+    // reader knows (#689): the app would take the file over the post, its title and qualities. A
+    // post of several videos names them all, never which: there the file is the one asked for.
     const file = /^https?:/i.test(m.currentSrc || "") ? m.currentSrc : "";
-    const post = Boolean(url) && url !== location.href && SITES.some((s) => s.hosts.test(siteName(host)));
+    const site = SITES.find((s) => s.hosts.test(siteName(host)));
+    const post = Boolean(url) && url !== location.href && Boolean(site) && !(file && site.several?.(v));
     // A YouTube player embedded under the page's layer (#1965): its video is another site's, and
     // nothing the page itself plays or wrote is it.
     const embed = Boolean(embeddedYouTube(v));
