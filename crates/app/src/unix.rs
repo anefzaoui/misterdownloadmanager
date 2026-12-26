@@ -2809,7 +2809,7 @@ pub fn on_wayland() -> bool {
 /// the screen (#3615).
 #[cfg(target_os = "linux")]
 pub fn can_hide_main_window() -> bool {
-    !on_wayland() || !desktop_has_taskbar()
+    true
 }
 
 /// Linux: whether the desktop has a dock or a taskbar of its own ([`has_taskbar`]). A window
