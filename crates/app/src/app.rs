@@ -2427,10 +2427,12 @@ pub struct App {
     share_limits: Option<crate::sharelimits::ShareLimits>,
     torrent_files: Option<crate::torrentfiles::TorrentFiles>,
     /// RSS feeds and their download rules (#39, rss.rs), kept in rss.json; the window; the
-    /// feeds being fetched; what the fetches and look-ups sent back (`rss_tick`).
+    /// feeds being fetched; the articles being looked up (the rule that took each, its title);
+    /// what the fetches and look-ups sent back (`rss_tick`).
     rss: crate::rss::Store,
     rss_dlg: Option<crate::rssdlg::RssWindow>,
     rss_busy: std::collections::HashSet<u64>,
+    rss_looking: Vec<(u64, String)>,
     rss_events: std::sync::Arc<std::sync::Mutex<Vec<RssEvent>>>,
     /// Torrent settings' watched folder (#2738): the .torrent files handled.
     torrent_watch: crate::torrentwatch::Watch,
@@ -3850,6 +3852,7 @@ impl App {
             rss: Default::default(),
             rss_dlg: None,
             rss_busy: Default::default(),
+            rss_looking: Vec::new(),
             rss_events: Default::default(),
             torrent_watch: Default::default(),
             watch_events: Default::default(),
@@ -12602,7 +12605,10 @@ impl App {
                     title,
                     from_magnet,
                     res,
-                } => self.rss_add(rule, feed, &title, from_magnet, res),
+                } => {
+                    self.rss_looking.retain(|(r, t)| (*r, t) != (rule, &title));
+                    self.rss_add(rule, feed, &title, from_magnet, res);
+                }
             }
         }
         for id in self.rss.due(now) {
@@ -12616,12 +12622,17 @@ impl App {
         }
     }
 
-    /// On the RSS saver's thread; how it went is logged at the next tick (`rss_tick`).
+    /// On the RSS saver's thread; how it went is logged at the next tick (`rss_tick`). An
+    /// episode still being looked up isn't saved as added: MDM may close before it is.
     fn save_rss(&self) {
         let Some(path) = crate::rss::Store::path() else {
             return;
         };
-        match self.rss.encode() {
+        let mut rss = self.rss.clone();
+        for (rule, title) in &self.rss_looking {
+            rss.not_added(*rule, title);
+        }
+        match rss.encode() {
             Ok(json) => self.rss_saver.queue(path, json),
             Err(e) => tracing::warn!("rss: {} not saved: {e}", path.display()),
         }
@@ -12663,6 +12674,7 @@ impl App {
     /// A rule took an article: what its torrent holds is looked up (a magnet asks the swarm, a
     /// .torrent's address is fetched), then `rss_add` adds it.
     fn rss_look_up(&mut self, rule: u64, feed: u64, article: crate::rss::Article) {
+        self.rss_looking.push((rule, article.title.clone()));
         let (host, known, out) = (
             self.torrent_host.clone(),
             self.session_hashes(),
@@ -12725,6 +12737,7 @@ impl App {
             Ok(m) => m,
             Err(e) => {
                 tracing::warn!("rss: rule {:?}: {title}: {e}", r.name);
+                self.rss.not_added(rule, title);
                 self.rss.note(
                     now,
                     crate::i18n::fmt(
@@ -37457,5 +37470,132 @@ mod excluded_names_tests {
         app.tell_watch_problems();
         let (_, said) = app.notice.take().expect("said");
         assert!(said.contains("show.torrent"), "{said}");
+    }
+}
+
+/// An RSS rule takes an episode once it is added, not once its look-up starts: the torrents a
+/// rule took are looked up by hand here (the runtime runs nothing, so nothing is fetched).
+#[cfg(test)]
+mod rss_episode_tests {
+    use super::*;
+
+    /// The tests' own data folder, never a real one's (rss.json is saved there).
+    fn data_dir() -> PathBuf {
+        static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        DIR.get_or_init(|| {
+            let dir = std::env::temp_dir().join(format!("mdm-rss-tests-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            mdm_ipc::set_data_dir(dir);
+            mdm_ipc::data_dir().unwrap()
+        })
+        .clone()
+    }
+
+    /// An App with one feed (its first fetch behind it) and one rule on it.
+    fn app(dir: &std::path::Path) -> (TestApp, u64, u64) {
+        let loaded = store::Loaded {
+            next_id: 100,
+            items: Vec::new(),
+            columns: None,
+            settings: Settings {
+                show_progress: false,
+                show_complete: false,
+                ..Settings::default()
+            },
+            queues: Vec::new(),
+        };
+        let mut app = TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown);
+        app.downloads = dir.to_owned();
+        app.rss = crate::rss::Store::default();
+        let feed = app.rss.add_feed("http://127.0.0.1:9/shows.xml").unwrap();
+        let rule = app.rss.new_id();
+        let mut r = crate::rss::Rule::new(rule, "My show");
+        r.must = "my show".into();
+        r.folder = dir.display().to_string();
+        r.later = true;
+        app.rss.rules.push(r);
+        fetched(&mut app, feed, &["My Show S01E01 1080p"]);
+        (app, feed, rule)
+    }
+
+    /// The feed's fetch brings `titles`.
+    fn fetched(app: &mut App, feed: u64, titles: &[&str]) {
+        let articles = titles
+            .iter()
+            .map(|t| crate::rss::Article {
+                id: (*t).to_owned(),
+                title: (*t).to_owned(),
+                torrent: "http://127.0.0.1:9/show.torrent".into(),
+                ..Default::default()
+            })
+            .collect();
+        let parsed = crate::rss::Parsed {
+            title: "Shows".into(),
+            articles,
+        };
+        (app.rss_events.lock().unwrap()).push(RssEvent::Fetched(feed, Ok(parsed)));
+        app.rss_tick();
+    }
+
+    /// The look-up of `title` comes back.
+    fn looked(
+        app: &mut App,
+        (feed, rule): (u64, u64),
+        title: &str,
+        res: Result<mdm_torrent::Meta, String>,
+    ) {
+        app.rss_events.lock().unwrap().push(RssEvent::Looked {
+            rule,
+            feed,
+            title: title.into(),
+            from_magnet: false,
+            res,
+        });
+        app.rss_tick();
+    }
+
+    /// The episodes the rule has in rss.json: what MDM knows when it is started again.
+    fn saved(app: &App) -> Vec<String> {
+        assert!(app.rss_saver.flush_until(None));
+        let file = data_dir().join("rss.json");
+        crate::rss::Store::load(&file).rules[0].done.clone()
+    }
+
+    #[test]
+    fn an_episode_that_could_not_be_added_is_not_taken() {
+        data_dir();
+        let dir = tempfile::tempdir().unwrap();
+        let (mut app, feed, rule) = app(dir.path());
+        let takes = |app: &App, t: &str| app.rss.rules[0].takes(t).unwrap();
+
+        // Its first release can't be fetched: the next one is taken.
+        fetched(&mut app, feed, &["My Show S01E02 1080p"]);
+        assert!(!takes(&app, "My Show S01E02 720p"), "one look-up at a time");
+        let failed = Err("127.0.0.1:9 refused the connection".to_owned());
+        looked(&mut app, (feed, rule), "My Show S01E02 1080p", failed);
+        assert!(takes(&app, "My Show S01E02 720p"), "it was never added");
+
+        // Being looked up: MDM closed now has not added it.
+        fetched(&mut app, feed, &["My Show S01E02 720p"]);
+        assert!(!takes(&app, "My Show S01E02 REPACK"), "the 720p is taken");
+        assert_eq!(saved(&app), [""; 0], "saved as added while it is looked up");
+
+        // Added: the rule has the episode, now and after a restart.
+        let meta = mdm_torrent::Meta {
+            name: "My.Show.S01E02.720p.mkv".into(),
+            info_hash: "0123456789abcdef0123456789abcdef01234567".into(),
+            files: vec![mdm_torrent::FileEntry {
+                path: "My.Show.S01E02.720p.mkv".into(),
+                size: 5,
+                padding: false,
+            }],
+            piece_length: 16384,
+            torrent: Vec::new(),
+            peers: Vec::new(),
+        };
+        looked(&mut app, (feed, rule), "My Show S01E02 720p", Ok(meta));
+        assert_eq!(app.items.len(), 1);
+        assert_eq!(saved(&app), ["S1E2"]);
+        assert!(!takes(&app, "My Show S01E02 REPACK"), "each episode once");
     }
 }

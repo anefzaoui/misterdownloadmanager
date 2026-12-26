@@ -634,7 +634,8 @@ impl Store {
 
     /// A fetch of feed `id` came back: its new articles go through the enabled rules that
     /// watch it. What the rules take, each article once (the first rule that takes it), and
-    /// its episode noted on the rule; a rule that can't be read is skipped.
+    /// its episode noted on the rule (taken back by [`Store::not_added`]); a rule that can't be
+    /// read is skipped.
     pub fn fetched(&mut self, id: u64, parsed: Parsed, now: i64) -> Vec<(u64, Article)> {
         let Some(feed) = self.feeds.iter_mut().find(|f| f.id == id) else {
             return Vec::new();
@@ -653,6 +654,16 @@ impl Store {
             }
         }
         out
+    }
+
+    /// An article rule `id` took could not be looked up: its episode isn't had, so another
+    /// release of it may be taken.
+    pub fn not_added(&mut self, id: u64, title: &str) {
+        if let Some(r) = self.rules.iter_mut().find(|r| r.id == id)
+            && let Some((s, e)) = episode(title)
+        {
+            r.done.retain(|k| *k != episode_key(s, e));
+        }
     }
 
     /// Note what a rule did (the last 50 are kept).
