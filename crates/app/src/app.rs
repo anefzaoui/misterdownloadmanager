@@ -15934,7 +15934,10 @@ impl App {
                 .iter()
                 .find(|i| i.id == *id)
                 .and_then(|i| i.snap.as_ref())
-                && let Some(symptom) = snap.failure.as_ref().and_then(crate::netcheck::of_engine)
+                && let Some(symptom) = snap
+                    .failure
+                    .as_ref()
+                    .and_then(|e| crate::netcheck::of_download(e, &snap.url))
             {
                 self.netcheck.failed(Some(*id), &snap.url, symptom);
             }
