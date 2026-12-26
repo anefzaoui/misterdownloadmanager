@@ -146,7 +146,19 @@ pub fn parse(url: &Url) -> Option<Link> {
     if !is_drive_host(url) {
         return None;
     }
-    let (id, kind, user) = locate(url)?;
+    let mut segs: Vec<&str> = url.path_segments()?.collect();
+    if segs.last() == Some(&"") {
+        segs.pop();
+    }
+    // The account may come before all the rest: `/u/1/file/d/ID/view` is a file's page as the
+    // viewer names it for the browser's second account (#3343).
+    let (first, segs) = if host_is(url, USERCONTENT) {
+        (None, segs.as_slice())
+    } else {
+        account(&segs)
+    };
+    let (id, kind, user) = locate(url, segs)?;
+    let user = user.or(first.map(str::to_owned));
     Some(Link {
         id,
         kind,
@@ -155,17 +167,14 @@ pub fn parse(url: &Url) -> Option<Link> {
     })
 }
 
-/// A Drive link's ID, what it names, and the account in its path (`parse`).
-fn locate(url: &Url) -> Option<(String, Kind, Option<String>)> {
-    let mut segs: Vec<&str> = url.path_segments()?.collect();
-    if segs.last() == Some(&"") {
-        segs.pop();
-    }
+/// A Drive link's ID, what it names, and the account inside its path (`parse`), `segs` being the
+/// path's segments after a leading account.
+fn locate(url: &Url, segs: &[&str]) -> Option<(String, Kind, Option<String>)> {
     let link =
         |id: &str, kind, user: Option<&str>| Some((id.to_owned(), kind, user.map(str::to_owned)));
     // Folders.
     if host_is(url, DRIVE) {
-        if let ["drive", rest @ ..] = segs.as_slice() {
+        if let ["drive", rest @ ..] = segs {
             let (user, rest) = account(rest);
             let rest = rest.strip_prefix(&["mobile"]).unwrap_or(rest);
             if let ["folders", id, ..] = rest
@@ -175,7 +184,7 @@ fn locate(url: &Url) -> Option<(String, Kind, Option<String>)> {
             }
             return None;
         }
-        if let ["folderview" | "embeddedfolderview"] = segs.as_slice() {
+        if let ["folderview" | "embeddedfolderview"] = segs {
             return query_id(url).and_then(|id| link(&id, Kind::Folder, None));
         }
     }
@@ -197,7 +206,7 @@ fn locate(url: &Url) -> Option<(String, Kind, Option<String>)> {
     }
     // A file by its path (the viewer).
     if (host_is(url, DRIVE) || host_is(url, DOCS))
-        && let ["file", rest @ ..] = segs.as_slice()
+        && let ["file", rest @ ..] = segs
     {
         let (user, rest) = account(rest);
         return match rest {
@@ -208,7 +217,7 @@ fn locate(url: &Url) -> Option<(String, Kind, Option<String>)> {
         };
     }
     // A file by its query: `uc`, `open`, `download`.
-    if let ["uc" | "open" | "download"] = segs.as_slice() {
+    if let ["uc" | "open" | "download"] = segs {
         // The browser's own link after "Download anyway": the file's address already.
         if host_is(url, USERCONTENT) && url.query_pairs().any(|(k, _)| k == "confirm") {
             return None;
@@ -251,6 +260,8 @@ fn on(url: &Url, host: &str, path: &str, pairs: &[(&str, &str)]) -> Option<Url> 
 pub(crate) fn rewrite(url: &Url) -> Option<Url> {
     let l = parse(url)?;
     let key = l.resource_key.as_deref();
+    // Which signed-in account asks: another one may not see the file (#3343).
+    let user = l.authuser.as_deref().map(|u| ("authuser", u));
     let next = match l.kind {
         Kind::File => {
             let mut pairs = vec![
@@ -259,18 +270,23 @@ pub(crate) fn rewrite(url: &Url) -> Option<Url> {
                 ("confirm", "t"),
             ];
             pairs.extend(key.map(|k| ("resourcekey", k)));
-            pairs.extend(l.authuser.as_deref().map(|u| ("authuser", u)));
+            pairs.extend(user);
             on(url, USERCONTENT, "/download", &pairs)?
         }
         Kind::Doc(DocKind::Drawing) => {
             let path = format!("/drawings/d/{}/export/{}", l.id, DocKind::Drawing.format());
-            let pairs: Vec<_> = key.map(|k| ("resourcekey", k)).into_iter().collect();
+            let pairs: Vec<_> = key
+                .map(|k| ("resourcekey", k))
+                .into_iter()
+                .chain(user)
+                .collect();
             on(url, DOCS, &path, &pairs)?
         }
         Kind::Doc(doc) => {
             let path = format!("/{}/d/{}/export", doc.path(), l.id);
             let mut pairs = vec![("format", doc.format())];
             pairs.extend(key.map(|k| ("resourcekey", k)));
+            pairs.extend(user);
             on(url, DOCS, &path, &pairs)?
         }
         Kind::Folder => return None,
@@ -297,8 +313,10 @@ fn file_id(url: &Url) -> Option<(String, Option<String>)> {
 /// file back to its viewer. Asked once; it goes to drive.google.com, not to the limited file.
 pub(crate) fn second_look(at: &Url) -> Option<Url> {
     let (id, key) = file_id(at)?;
+    let user = query(at, "authuser").or_else(|| parse(at)?.authuser);
     let mut pairs = vec![("id", id.as_str())];
     pairs.extend(key.as_deref().map(|k| ("resourcekey", k)));
+    pairs.extend(user.as_deref().map(|u| ("authuser", u)));
     on(at, DRIVE, "/open", &pairs)
 }
 
@@ -740,6 +758,22 @@ mod tests {
             ("https://drive.google.com/file/d/ID/", Some(File)),
             ("https://drive.google.com/file/d/ID/preview#t=1", Some(File)),
             ("https://drive.google.com/file/u/1/d/ID/view", Some(File)),
+            // The account before the rest, as Drive's viewer says it (#3343).
+            ("https://drive.google.com/u/1/file/d/ID/view", Some(File)),
+            ("https://drive.google.com/u/1/file/d/ID/preview", Some(File)),
+            (
+                "https://drive.google.com/u/0/uc?id=ID&export=download",
+                Some(File),
+            ),
+            ("https://drive.google.com/u/2/open?id=ID", Some(File)),
+            (
+                "https://docs.google.com/u/1/document/d/ID/edit",
+                Some(Doc(Document)),
+            ),
+            (
+                "https://drive.google.com/u/1/drive/folders/ID",
+                Some(Folder),
+            ),
             ("https://docs.google.com/file/d/ID/edit", Some(File)),
             ("http://drive.google.com/file/d/ID/view", Some(File)),
             ("https://DRIVE.Google.com/file/d/ID/view", Some(File)),
@@ -809,6 +843,8 @@ mod tests {
             ("https://evil.test/drive.google.com/file/d/ID/view", None),
             ("https://drive.google.com/file/d/short/view", None),
             ("https://drive.google.com/file/d/ID/view/more", None),
+            ("https://drive.google.com/u/x/file/d/ID/view", None),
+            ("https://drive.google.com/u/1/", None),
             ("https://drive.google.com/drive/my-drive", None),
             ("https://drive.google.com/", None),
             ("https://drive.google.com/uc?id=ID&id=ID", None),
@@ -829,6 +865,18 @@ mod tests {
         .unwrap();
         assert_eq!(l.resource_key.as_deref(), Some("0-K"));
         assert_eq!(l.authuser.as_deref(), Some("2"));
+        // #3343: `/u/1/` first; `authuser=` still wins.
+        let of = |s: &str| parse(&url(s)).unwrap().authuser;
+        for (link, user) in [
+            ("https://drive.google.com/u/1/file/d/ID/view", "1"),
+            ("https://drive.google.com/u/3/uc?id=ID", "3"),
+            (
+                "https://drive.google.com/u/1/file/d/ID/view?authuser=2",
+                "2",
+            ),
+        ] {
+            assert_eq!(of(link).as_deref(), Some(user), "{link}");
+        }
         let l = parse(&url("https://drive.google.com/uc?id=ID&authuser=1")).unwrap();
         assert_eq!(l.authuser.as_deref(), Some("1"));
         assert_eq!(l.resource_key, None);
@@ -840,6 +888,12 @@ mod tests {
         assert_eq!(
             at("https://drive.google.com/file/d/ID/view?usp=sharing").as_deref(),
             Some("https://drive.usercontent.google.com/download?id=ID&export=download&confirm=t")
+        );
+        assert_eq!(
+            at("https://drive.google.com/u/1/file/d/ID/view").as_deref(),
+            Some(
+                "https://drive.usercontent.google.com/download?id=ID&export=download&confirm=t&authuser=1"
+            )
         );
         assert_eq!(
             at("http://drive.google.com:8080/open?id=ID&resourcekey=0-K&authuser=1").as_deref(),
@@ -862,6 +916,15 @@ mod tests {
         assert_eq!(
             at("https://docs.google.com/drawings/d/ID/edit").as_deref(),
             Some("https://docs.google.com/drawings/d/ID/export/png")
+        );
+        // The account goes with an export too (#3343), as Docs' own address names it.
+        assert_eq!(
+            at("https://docs.google.com/document/u/1/d/ID/edit").as_deref(),
+            Some("https://docs.google.com/document/d/ID/export?format=docx&authuser=1")
+        );
+        assert_eq!(
+            at("https://docs.google.com/drawings/d/ID/edit?authuser=2&resourcekey=0-K").as_deref(),
+            Some("https://docs.google.com/drawings/d/ID/export/png?resourcekey=0-K&authuser=2")
         );
         assert_eq!(at("https://drive.google.com/drive/folders/ID"), None);
         assert_eq!(
@@ -888,6 +951,13 @@ mod tests {
             second_look(&at).unwrap().as_str(),
             format!("http://drive.google.com:81/open?id={ID}&resourcekey=0-K")
         );
+        let second = url("https://drive.usercontent.google.com/download?id=ID&authuser=1");
+        assert_eq!(
+            second_look(&second).unwrap().as_str(),
+            format!("https://drive.google.com/open?id={ID}&authuser=1")
+        );
+        let viewer = url("https://drive.google.com/u/1/file/d/ID/view");
+        assert_eq!(second_look(&viewer), second_look(&second));
         assert!(expects_file(&at));
         assert!(expects_file(&url(
             "https://docs.google.com/document/d/ID/edit"

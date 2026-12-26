@@ -3786,6 +3786,13 @@ function samplePage(html) {
     "https://drive.google.com/file/d/1s52ek_4YTDRt_EOkx1FS53u-vJa0c4nu/view",
   );
 
+  // Signed in as the browser's second account (#3343): the account stays first in the address,
+  // the form MDM's gdrive::parse reads (its own test holds it to that).
+  assert.equal(
+    testDrive("https://drive.google.com/u/1/file/d/1s52ek_4YTDRt_EOkx1FS53u-vJa0c4nu/view"),
+    "https://drive.google.com/u/1/file/d/1s52ek_4YTDRt_EOkx1FS53u-vJa0c4nu/view",
+  );
+
   // Video in a shared folder with stream URL carrying driveid: picked first.
   assert.equal(
     testDrive("https://drive.google.com/drive/folders/18l2MEarbNGo94E1x0sU2mpfkRmLrVVo3", {
