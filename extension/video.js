@@ -1457,12 +1457,15 @@ button:focus-visible { outline: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 /* Its room kept from the skeleton on, as wide as the widest quality ("1080p"; "4K" sits in the
-   middle of it): the quality arriving leaves the button's width, and its grip, where they were. */
+   middle of it): the quality arriving leaves the button's width, and its grip, where they were.
+   Still, and in the chip's own colour: a white sheen going over it again and again, on the green
+   and over a video, read as the button flashing until its quality came (#2731). A quiet bar in it
+   says the quality is on its way. */
 .chip { font: 700 calc(10.5px * var(--s))/calc(15px * var(--s)) var(--font); color: var(--go-ink); background: rgba(255, 255, 255, .55); border-radius: 3px; padding: 0 calc(4px * var(--s));
   min-width: calc(5ch + 9px * var(--s)); text-align: center; }
-.chip.skel { width: calc(5ch + 9px * var(--s)); height: calc(15px * var(--s)); padding: 0; background-size: 200% 100%;
-  background-image: linear-gradient(90deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .8), rgba(255, 255, 255, .3));
-  animation: shimmer 1.4s linear infinite; }
+.chip.skel { width: calc(5ch + 9px * var(--s)); height: calc(15px * var(--s)); padding: 0;
+  background-image: linear-gradient(rgba(8, 32, 11, .35), rgba(8, 32, 11, .35)); background-repeat: no-repeat; background-position: center;
+  background-size: 55% calc(2px * var(--s)); }
 .chip:empty:not(.skel), .sub:empty, .label:empty, .acts:empty { display: none; }
 .label { font-weight: 600; }
 .sub { color: var(--tx2); }
@@ -1571,7 +1574,7 @@ button:focus-visible { outline: none; }
   animation: shimmer 1.4s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .pill { transition: none; transform: none; }
-  .spin, .chip.skel, .menu .skrow { animation: none; }
+  .spin, .menu .skrow { animation: none; }
 }
 `;
   // A constructed sheet: a page whose Content-Security-Policy refuses inline styles can't strip
