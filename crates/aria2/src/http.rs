@@ -12,7 +12,8 @@
 //!   with the secret like any other. Pages let in get CORS headers (and Chrome's private network
 //!   preflight answered); others get none, so their scripts can't read an answer either. Only a
 //!   program on this computer may choose any folder; pages and add-ons get the local network's
-//!   rule (MDM's download folders only).
+//!   rule (MDM's download folders only). A userscript manager that names its script's page is
+//!   taken too, as a page let in, but without CORS headers ([`names_its_page`]).
 //! * A caller that sent a wrong secret is paced: nothing it sends is read for a second. A caller
 //!   is its address (an `Origin` is a program's to choose); only a page on this computer, whose
 //!   origin its browser sets, is paced apart, so a page that guesses slows only itself. Every
@@ -178,6 +179,15 @@ fn refused(inner: &Inner, status: StatusCode, message: &'static str) -> Response
         .into_response()
 }
 
+/// Not a page but a userscript manager, for a script that names its page (LinkSwift): Chromium says
+/// `none` of a `cors` request for an add-on, and a page can't set it. Firefox says `same-origin`,
+/// as browsers do of a page behind the same reverse proxy as MDM: a page. Only a POST: a GET's call
+/// is its address, which a site may have given the script.
+fn names_its_page(req: &Request) -> bool {
+    let says = |name: &str, what: &str| req.headers().get(name).is_some_and(|v| v == what);
+    req.method() == Method::POST && says("sec-fetch-site", "none") && says("sec-fetch-mode", "cors")
+}
+
 /// Checks every request before it is handled, and hardens every answer.
 async fn guard(s: S, req: Request, next: Next) -> Response {
     // A connection opened before the server was turned off, moved or given a new secret.
@@ -195,7 +205,8 @@ async fn guard(s: S, req: Request, next: Next) -> Response {
         return refused(&s.inner, StatusCode::MISDIRECTED_REQUEST, "unknown host");
     }
     let from = Caller::of(req.headers(), &host);
-    if matches!(from, Caller::Page(_)) && !s.pages {
+    let page = matches!(from, Caller::Page(_)) && !s.pages;
+    if page && !names_its_page(&req) {
         return refused(
             &s.inner,
             StatusCode::FORBIDDEN,
@@ -216,7 +227,8 @@ async fn guard(s: S, req: Request, next: Next) -> Response {
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
-    if let Some(o) = from.origin().and_then(|o| HeaderValue::from_str(o).ok()) {
+    let named = from.origin().filter(|_| !page);
+    if let Some(o) = named.and_then(|o| HeaderValue::from_str(o).ok()) {
         h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, o);
         h.insert(header::VARY, HeaderValue::from_static("Origin"));
         if preflight {

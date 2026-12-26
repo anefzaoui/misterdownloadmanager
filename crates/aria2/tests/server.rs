@@ -253,6 +253,92 @@ async fn hosts_and_pages_are_checked() {
     s.server.stop();
 }
 
+/// A userscript's send that names its page as the `Origin` (LinkSwift's, #3274): its manager is an
+/// add-on, and what the browser says of the request tells it from the page.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_userscript_manager_isnt_a_page() {
+    let s = start(&tokio::runtime::Handle::current(), false);
+    let add = |secret| call("aria2.addUri", secret, json!([["https://a.example/f.bin"]]));
+    let headers = |site, mode| {
+        [
+            ("origin", "https://pan.example"),
+            ("referer", "https://pan.example/"),
+            ("content-type", "text/plain;charset=UTF-8"),
+            ("sec-fetch-dest", "empty"),
+            ("sec-fetch-site", site),
+            ("sec-fetch-mode", mode),
+        ]
+    };
+    // As Edge and Brave send it for Tampermonkey, Violentmonkey and ScriptCat.
+    let manager = headers("none", "cors");
+    let mut req = reqwest::Client::new()
+        .post(format!("http://127.0.0.1:{}/jsonrpc", s.port))
+        .body(add(SECRET).to_string());
+    for (k, v) in manager {
+        req = req.header(k, v);
+    }
+    let res = req.send().await.unwrap();
+    let cors = res.headers().get("access-control-allow-origin").cloned();
+    let (code, r) = (res.status().as_u16(), res.json::<Value>().await.unwrap());
+    assert_eq!(code, 200, "{r}");
+    assert!(r["result"].is_string(), "{r}");
+    // The page isn't named: its own scripts could read no answer.
+    assert_eq!(cors, None);
+    // What a page's requests say, and Firefox's for a manager (a page's may say the same).
+    for (site, mode) in [
+        ("cross-site", "cors"),
+        ("cross-site", "no-cors"),
+        ("same-site", "cors"),
+        ("same-origin", "cors"),
+        ("none", "no-cors"),
+        ("none", "navigate"),
+    ] {
+        let (code, r) = post(s.port, &add(SECRET), &headers(site, mode)).await;
+        assert_eq!(code, 403, "{site} {mode}: {r}");
+    }
+    // A sandboxed frame's.
+    let mut sandboxed = headers("cross-site", "cors");
+    sandboxed[0].1 = "null";
+    let (code, r) = post(s.port, &add(SECRET), &sandboxed).await;
+    assert_eq!(code, 403, "{r}");
+    // No mode, no site, neither (over http to a network address).
+    let no_site = [&manager[..4], &manager[5..]].concat();
+    for part in [&manager[..5], &no_site, &manager[..4]] {
+        let (code, r) = post(s.port, &add(SECRET), part).await;
+        assert_eq!(code, 403, "{part:?}: {r}");
+    }
+    // A GET's call is its address, which a site may have given the script.
+    let mut get = reqwest::Client::new().get(format!(
+        "http://127.0.0.1:{}/jsonrpc?method=system.listMethods",
+        s.port
+    ));
+    for (k, v) in manager {
+        get = get.header(k, v);
+    }
+    assert_eq!(get.send().await.unwrap().status(), 403);
+    let rebound = [&manager[..], &[("host", "rebind.example:6800")]].concat();
+    let (code, r) = post(s.port, &add(SECRET), &rebound).await;
+    assert_eq!(code, 421, "{r}");
+    // Another caller's old secret doesn't hold it up: it is paced by its page's origin.
+    let stat = |secret| call("aria2.getGlobalStat", secret, json!([]));
+    post(
+        s.port,
+        &stat("old"),
+        &[("origin", "chrome-extension://abc")],
+    )
+    .await;
+    let (_, r) = post(s.port, &stat(SECRET), &manager).await;
+    assert!(r["result"].is_object(), "{r}");
+    let (_, r) = post(s.port, &add("guess"), &manager).await;
+    assert_eq!(r["error"]["message"], "Unauthorized");
+    // Its own wrong one does.
+    let (_, r) = post(s.port, &stat(SECRET), &manager).await;
+    assert_eq!(r["error"]["message"], "Unauthorized");
+    // The app was asked once, for a folder of MDM's only (an add-on's rule).
+    assert_eq!(*s.app.locals.lock().unwrap(), [false]);
+    s.server.stop();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn only_a_program_here_chooses_any_folder() {
     let s = start(&tokio::runtime::Handle::current(), true);

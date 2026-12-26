@@ -26,7 +26,8 @@ magnet link or a `.torrent` file becomes a torrent of the list.
   Never on an address the internet reaches by itself.
 - **Let web pages use it (AriaNg in a browser tab)** — off: programs, scripts and browser
   add-ons can call MDM, but a web page of another site can't (as aria2 without its
-  `--rpc-allow-origin-all`). Tick it to use AriaNg in a browser tab.
+  `--rpc-allow-origin-all`). Tick it to use AriaNg in a browser tab. Some userscripts need it
+  too, with the steps [below](#browser-add-ons-made-for-aria2).
 - **Secret** — what every call carries, aria2's "RPC secret token". MDM makes a long random one
   the first time; **Copy secret** copies it, **New secret** makes another (programs then need the
   new one), and you can type your own (at least 16 characters, no spaces).
@@ -69,6 +70,15 @@ Add-ons that send the browser's downloads to aria2 (such as Aria2 Explorer for C
 send them to MDM the same way: in the add-on's settings, set the RPC address to
 `http://127.0.0.1:6800/jsonrpc` and its secret to MDM's. An add-on calls from its own extension
 origin, so **Let web pages use it** isn't needed.
+
+A userscript (such as LinkSwift) sends through its manager (Tampermonkey, Violentmonkey,
+ScriptCat), which is an add-on too. In Chrome, Edge and Brave, with `localhost` or `127.0.0.1` as
+the address, it doesn't need **Let web pages use it** either. In Firefox, with this computer's
+local network address, or when it sends with a GET, MDM takes a script that names its page
+(LinkSwift 1.1.3's send does, in an `Origin` header) for the page itself: the send is refused,
+though the script's connection test passes, and MDM's log says `web pages may not call MDM`. For
+such a script, untick **Answer aria2 RPC calls** and click **OK**, then tick it and **Let web pages
+use it** together and click **OK**.
 
 MDM's own browser add-on does more for MDM than these can: it hands over the cookies and page a
 download needs, the browser's own download once MDM has it, and videos and link lists. See
