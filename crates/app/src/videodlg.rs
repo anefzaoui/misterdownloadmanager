@@ -4420,7 +4420,7 @@ pub(crate) fn lookup_error(
     } else if lower.contains("drm") {
         // i18n: the Download video window: the page's video is copy-protected
         "This video is protected (DRM): no tool can save it."
-    } else if lower.contains("unsupported url")
+    } else if (lower.contains("unsupported url") || facebook_without_video(&lower))
         // A phone: the page sent yt-dlp to the site's sign-in page (its address says so), which
         // has no video: it is the sign-in that is missing (MDM's browser signs in, videophone.rs).
         && !(cfg!(target_os = "android") && asks_sign_in(&lower))
@@ -4500,6 +4500,13 @@ pub(crate) fn asks_sign_in(e: &str) -> bool {
         || lower.contains("--cookies")
         || lower.contains("--username")
         || lower.contains("private video")
+}
+
+/// yt-dlp's `[facebook]` reader found no video (`lower`: its message, in lower case): a post of
+/// photos or text, or a share link that led to one. It adds advice on signing in that only its
+/// command line takes; a page that says it wants a sign-in is told otherwise ("registered users").
+fn facebook_without_video(lower: &str) -> bool {
+    lower.contains("[facebook") && lower.contains("no video found")
 }
 
 /// yt-dlp's own words without what only a command line can act on (#2205): its "please report
@@ -4672,6 +4679,20 @@ pub(crate) fn choice_label(label: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Discussion #3337: a share link leads to a photo, a profile or a group as often as to a
+    /// video, which is said plainly; a sign-in Facebook asks for is still said as one.
+    #[test]
+    fn a_facebook_link_without_a_video_says_so() {
+        let none = "yt-dlp failed: [facebook] 123: No video found. Check if this post is accessible in your browser without being logged-in. If it is not, then use --cookies-from-browser or --cookies for the authentication. Otherwise, if the post is accessible in browser without being logged-in, please report this issue on https://github.com/yt-dlp/yt-dlp/issues";
+        let page = "yt-dlp failed: Unsupported URL: https://www.facebook.com/someone";
+        for e in [none, page] {
+            let said = lookup_error(e, false, None);
+            assert!(said.starts_with("No video found on this page."), "{said}");
+        }
+        let sign_in = "yt-dlp failed: [facebook] 123: This video is only available for registered users. Use --cookies-from-browser or --cookies for the authentication.";
+        assert!(!lookup_error(sign_in, false, None).starts_with("No video found"));
+    }
 
     /// #2205: what QA saw from Instagram and Vimeo, said in words a person can act on.
     #[test]
