@@ -1561,9 +1561,14 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             if !mdm_tools::gallery::handles(&tool, &url)? {
                 anyhow::bail!("gallery-dl can't read this address");
             }
-            let name = mdm_tools::gallery::name_of(&url::Url::parse(&url)?);
-            let folder = output.join(name);
-            let ask = mdm_tools::gallery::Ask { limit, rate: None };
+            let page = url::Url::parse(&url)?;
+            let folder = output.join(mdm_tools::gallery::name_of(&page));
+            let ask = mdm_tools::gallery::Ask {
+                limit,
+                rate: None,
+                // One picture leaves the folder made for it (#2730), never one there already.
+                one: mdm_tools::pages::is_one_picture(&page) && !folder.exists(),
+            };
             let job = mdm_tools::gallery::GalleryJob::start(
                 &tool,
                 &url,
@@ -1590,6 +1595,14 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 eprintln!("{e}");
             }
             match p.state {
+                State::Done(f) if job.picture().is_some() => {
+                    if json {
+                        emit(json!({ "folder": f.parent(), "file": f, "bytes": p.downloaded }));
+                    } else {
+                        println!("saved as {}", f.display());
+                    }
+                    Ok(())
+                }
                 State::Done(f) => {
                     if json {
                         emit(json!({ "folder": f, "bytes": p.downloaded }));

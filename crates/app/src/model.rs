@@ -1166,6 +1166,10 @@ pub struct GallerySpec {
     /// At most this many files (the first the site lists, on most the newest); none: all.
     #[serde(default)]
     pub limit: Option<u64>,
+    /// A page of one picture (a Pinterest pin, #2730): the picture, when it comes alone, leaves
+    /// the folder made for it and the row becomes that file's ([`Item::becomes_picture`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub one: bool,
 }
 
 /// Why a video failed when joining its picture and sound did (ffmpeg's `error`, in English),
@@ -2210,6 +2214,24 @@ impl Item {
             && self.zip.is_none()
     }
 
+    /// A finished gallery of one picture (#2730), whose `dest` is the picture's file now: from
+    /// here on a file download like any other, from the picture's own address, obtained from the
+    /// gallery's page. So no command takes the folder it is in for the download's own.
+    pub(crate) fn becomes_picture(&mut self, address: url::Url) {
+        let page = std::mem::replace(&mut self.url, address).to_string();
+        self.gallery = None;
+        self.preexisting_folder = false;
+        self.written_files = None;
+        // The page's sign-in is the page's: the picture is on another host.
+        self.context = mdm_ipc::Command {
+            user_agent: self.context.user_agent.take(),
+            private: self.context.private,
+            ..Default::default()
+        };
+        self.set_referer(Some(page.clone()));
+        self.page = Some(page);
+    }
+
     /// Why Move/Rename (and File Properties → Move) can't take this download now, as a text
     /// marked for translation; None when it can (#1739): a finished download, one not started,
     /// or one of MDM's own engine stopped part-way (its part file and resume state go along, and
@@ -2527,8 +2549,14 @@ impl Item {
                 if status == Status::Complete
                     && let Some(Job::Gallery { job, .. }) = self.live.as_ref().map(|l| &*l.dl)
                 {
-                    let known = job.known_files();
-                    add_written(self.written_files.get_or_insert_with(Vec::new), known);
+                    match job.picture() {
+                        // `dest` is its file already, as the job said it was done.
+                        Some(address) => self.becomes_picture(address),
+                        None => {
+                            let known = job.known_files();
+                            add_written(self.written_files.get_or_insert_with(Vec::new), known);
+                        }
+                    }
                 }
                 if status == Status::Complete
                     && let Some(Job::Remote(r)) = self.live.as_ref().map(|l| &*l.dl)

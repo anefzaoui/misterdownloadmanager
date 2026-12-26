@@ -317,6 +317,9 @@ pub struct Ask {
     pub limit: Option<u64>,
     /// Bytes/s, for each file.
     pub rate: Option<u64>,
+    /// The page is one picture's (`pages::is_one_picture`) and `folder` was new or empty: a
+    /// picture that comes alone goes beside that folder, which goes ([`GalleryJob::picture`]).
+    pub one: bool,
 }
 
 /// Paths kept of the files saved (to mark them as downloaded from the web at the end); a
@@ -339,6 +342,10 @@ struct Shared {
     known_set: HashSet<PathBuf>,
     /// The files MDM's engine saved this run (#769), counted among gallery-dl's `There`.
     by_engine: u64,
+    /// The address of the only file listed.
+    listed_one: Option<url::Url>,
+    /// [`GalleryJob::picture`].
+    picture: Option<url::Url>,
 }
 
 impl Shared {
@@ -426,6 +433,9 @@ impl ByEngine<'_> {
         ));
         if files.is_empty() {
             note(format!("gallery-dl listed no files: {failure}"));
+        }
+        if let [(address, _)] = files.as_slice() {
+            shared.lock().unwrap().listed_one = Some(address.clone());
         }
         if todo.is_empty() || shared.lock().unwrap().progress.state == State::Stopped {
             return;
@@ -636,7 +646,7 @@ impl GalleryJob {
         let on_helper = Arc::new(std::sync::atomic::AtomicBool::new(engine.is_none()));
         let (sh, ch, folder) = (shared.clone(), child.clone(), folder);
         let (cur, helper) = (current.clone(), on_helper.clone());
-        let (tool, url) = (tool.clone(), url.to_owned());
+        let (tool, url, one) = (tool.clone(), url.to_owned(), ask.one);
         std::thread::spawn(move || {
             let _cookies = cookies;
             // MDM's own gallery-dl, held for the whole download (#1544): its lock file opened and
@@ -684,7 +694,7 @@ impl GalleryJob {
             if output.held_open() {
                 proc::note_held_open("gallery-dl");
             }
-            finish(&sh, &ch, folder, saved.as_ref());
+            finish(&sh, &ch, folder, saved.as_ref(), one);
         });
         Ok(GalleryJob {
             shared,
@@ -728,6 +738,12 @@ impl GalleryJob {
     /// Every file gallery-dl reported for this gallery (`Saved` + `There` across resumed runs).
     pub fn known_files(&self) -> Vec<PathBuf> {
         self.shared.lock().unwrap().known.clone()
+    }
+
+    /// The page's one picture (`Ask::one`), now a file of its own beside the folder that was made
+    /// for it (`State::Done` names it): the picture's own address. None for a gallery.
+    pub fn picture(&self) -> Option<url::Url> {
+        self.shared.lock().unwrap().picture.clone()
     }
 
     /// End gallery-dl and all it started, and the engine's part; what was saved stays.
@@ -837,6 +853,7 @@ fn finish(
     child: &Mutex<Option<Spawned>>,
     folder: PathBuf,
     saved: Option<&mdm_engine::FileHook>,
+    one: bool,
 ) {
     // Polled with the lock free in between, so `stop` never waits on it.
     let (code, failure) = loop {
@@ -865,6 +882,15 @@ fn finish(
             (hook.0)(file);
         }
     }
+    // One picture, whose address is known: a file beside the folder, not a folder of one (#2730).
+    let address = (one && code == Some(0))
+        .then(|| shared.lock().unwrap().listed_one.clone())
+        .flatten();
+    let known = shared.lock().unwrap().known.clone();
+    let picture = address.and_then(|a| Some((a, take_out(&folder, &known)?)));
+    let size = (picture.as_ref())
+        .and_then(|(_, at)| std::fs::metadata(at).ok())
+        .map(|m| m.len());
     let mut sh = shared.lock().unwrap();
     let (saved, there, engine) = (sh.saved, sh.there, sh.by_engine);
     sh.progress.speed = 0.0;
@@ -879,6 +905,15 @@ fn finish(
             format!("gallery-dl saved {saved} files ({there} already there)")
         },
     ));
+    if let Some((address, at)) = picture {
+        if let Some(size) = size {
+            sh.progress.total = Some(size);
+            sh.progress.downloaded = size;
+        }
+        sh.picture = Some(address);
+        sh.progress.state = State::Done(at);
+        return;
+    }
     sh.progress.state = match code {
         Some(0) => State::Done(folder),
         // Some files couldn't be had (4: a download failed): the rest is saved, and starting
@@ -893,9 +928,117 @@ fn finish(
     };
 }
 
+/// The only file in `folder` moved beside it, under its name or the next free numbered one, and
+/// the folder, empty then, removed; where the file is now. None, with everything left as it is,
+/// when anything else is in the folder, the file isn't one of `known` (those this download
+/// saved) or it can't be moved. Nothing is ever replaced.
+fn take_out(folder: &Path, known: &[PathBuf]) -> Option<PathBuf> {
+    let mut entries = std::fs::read_dir(folder).ok()?;
+    let entry = entries.next()?.ok()?;
+    if entries.next().is_some() || !entry.file_type().ok()?.is_file() {
+        return None;
+    }
+    let (from, name) = (entry.path(), entry.file_name());
+    if !known
+        .iter()
+        .any(|k| k.file_name() == Some(name.as_os_str()))
+    {
+        return None;
+    }
+    let (name, dir) = (name.to_str()?, folder.parent()?);
+    for _ in 0..100 {
+        let to = mdm_engine::naming::unique_path(dir, name);
+        // Held while the file takes it, so no download that starts now does.
+        let Some(_hold) = mdm_engine::naming::reserve(&to) else {
+            continue;
+        };
+        let moved = match mdm_engine::docs::rename_new(&from, &to) {
+            Some(moved) => moved,
+            None => move_new(&from, &to).map(|()| to.clone()),
+        };
+        match moved {
+            Ok(at) => {
+                // Only an empty folder goes this way.
+                let _ = std::fs::remove_dir(folder);
+                return Some(at);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => {
+                tracing::info!("a picture stays in its folder: {e}");
+                return None;
+            }
+        }
+    }
+    None
+}
+
+/// `from` as `to` on the same drive, never over a file there: a second name first, which the
+/// system refuses when `to` exists. A drive without them (exFAT) gets a rename, `to` looked at
+/// just before.
+fn move_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    match std::fs::hard_link(from, to) {
+        Ok(()) => std::fs::remove_file(from).inspect_err(|_| {
+            // Held open: it stays where it was, once.
+            let _ = std::fs::remove_file(to);
+        }),
+        Err(_) if to.symlink_metadata().is_ok() => Err(std::io::ErrorKind::AlreadyExists.into()),
+        Err(_) => std::fs::rename(from, to),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2730: a pin's picture becomes a file in Save to; what is there already is never touched,
+    /// and a pin of several files, or a folder with anything else in it, stays as it is.
+    #[test]
+    fn a_picture_alone_leaves_its_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let save_to = dir.path().join("Pictures");
+        let folder = save_to.join("pinterest.com - 1");
+        let fill = |names: &[&str]| {
+            std::fs::create_dir_all(&folder).unwrap();
+            for n in names {
+                std::fs::write(folder.join(n), n).unwrap();
+            }
+        };
+        let known = ["pin_1.jpg", "pin_2_1.jpg"].map(|n| folder.join(n));
+        fill(&["someone's.jpg"]);
+        assert_eq!(take_out(&folder, &known), None);
+        std::fs::remove_file(folder.join("someone's.jpg")).unwrap();
+        fill(&["pin_1.jpg"]);
+        std::fs::write(save_to.join("pin_1.jpg"), "a stranger's").unwrap();
+        let at = take_out(&folder, &known).unwrap();
+        assert_eq!(at, save_to.join("pin_1 (1).jpg"));
+        assert_eq!(std::fs::read(&at).unwrap(), b"pin_1.jpg");
+        assert!(!folder.exists());
+        let kept = std::fs::read(save_to.join("pin_1.jpg")).unwrap();
+        assert_eq!(kept, b"a stranger's");
+
+        fill(&["pin_2_1.jpg", "pin_2_2.jpg"]);
+        assert_eq!(take_out(&folder, &known), None);
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
+        assert_eq!(std::fs::read_dir(&save_to).unwrap().count(), 3);
+
+        let nested = save_to.join("nested");
+        std::fs::create_dir_all(nested.join("inside")).unwrap();
+        assert_eq!(take_out(&nested, &known), None);
+        assert!(nested.join("inside").is_dir());
+        assert_eq!(take_out(&save_to.join("gone"), &known), None);
+    }
+
+    #[test]
+    fn a_move_never_replaces_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("a"), dir.path().join("b"));
+        std::fs::write(&from, "a").unwrap();
+        std::fs::write(&to, "b").unwrap();
+        let e = move_new(&from, &to).unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&from).unwrap(), b"a");
+        assert_eq!(std::fs::read(&to).unwrap(), b"b");
+    }
 
     /// `text` read as gallery-dl's output is ([`proc::Output`]).
     fn read_text(text: impl Into<Vec<u8>>, shared: &Mutex<Shared>) {
@@ -1242,10 +1385,7 @@ mod tests {
         let out = dir.path().join("gallery");
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let ask = Ask {
-                limit: None,
-                rate: None,
-            };
+            let ask = Ask::default();
             let job = GalleryJob::start(
                 &tool,
                 "https://gallery.example/album",
