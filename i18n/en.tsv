@@ -346,6 +346,8 @@
 #. text in the settings
 #. Options → DNS: a server address typed isn't an IP address; {what} is what was typed
 	"{what}" isn't an IP address.	"{what}" isn't an IP address.
+#. text in settingsnames.rs
+	%path%	%path%
 #. text in a download's progress window
 #. a torrent's Trackers tab, right-click menu: opens the Add trackers window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -1131,6 +1133,11 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Argentina	Argentina
+#. text in the Options window
+#. hint below the antivirus arguments input
+	Arguments must contain %path% variable	Arguments must contain %path% variable
+#. text in the Options window
+	Arguments:	Arguments:
 #. window title in the Options window
 #. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
 	aria2 RPC	aria2 RPC
@@ -1217,6 +1224,10 @@
 #. text in settingsnames.rs
 #. Import settings: the site's automatic captions rather than the uploader's subtitles
 	Automatic captions	Automatic captions
+#. checkbox in the Options window; text in settingsnames.rs
+#. checkbox in Virus checking settings dialog
+#. Import settings: Options → Downloads → Virus checking settings
+	Automatically perform virus check when download is finished	Automatically perform virus check when download is finished
 #. text in the Options window
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Automatically put in "{category}" category the following file types:	Automatically put in "{category}" category the following file types:
@@ -1562,6 +1573,9 @@
 #. text in phonesystem.rs
 #. the trailing ... means it is still going on: keep it
 	Check for updates...	Check for updates...
+#. text in phonedl.rs
+#. verb: scan the downloaded file with the configured external antivirus scanner
+	Check for viruses	Check for viruses
 #. text in netcheck.rs
 #. the network notice's steps (#2545) when no server's name is found
 	Check the internet connection. A VPN, a proxy or a security program's web filter can also stop names from being found: turn it off once and try again.	Check the internet connection. A VPN, a proxy or a security program's web filter can also stop names from being found: turn it off once and try again.
@@ -1609,6 +1623,11 @@
 #. Helpers: MDM is asking whether a newer version of a helper exists
 #. the trailing ... means it is still going on: keep it
 	Checking for updates...	Checking for updates...
+#. text in the download list (sizes, speeds, status); text in viruscheck.rs
+#. status in the list while the external antivirus scanner checks a finished file
+#. status note while the external antivirus scanner checks a finished file
+#. the trailing ... means it is still going on: keep it
+	Checking for viruses...	Checking for viruses...
 #. text in gallerydlg.rs; text in galleryphone.rs; text in the Download video window
 #. Download video: MDM is still looking for its helper programs (yt-dlp, ffmpeg) on this computer; shown for a moment where a missing helper would be offered
 #. the trailing ... means it is still going on: keep it
@@ -1665,6 +1684,8 @@
 	Choose a JavaScript runtime (Node.js, Deno, QuickJS or Bun)	Choose a JavaScript runtime (Node.js, Deno, QuickJS or Bun)
 #. text in langpick.rs; text in setup.rs
 	Choose a language	Choose a language
+#. text in the Options window
+	Choose a scanner program path.	Choose a scanner program path.
 #. text in a dialog box
 #. the Columns dialog: what it is for, above its list of the download list's columns
 	Choose columns to show	Choose columns to show
@@ -1688,6 +1709,9 @@
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for the DNS chosen in MDM's Options that doesn't answer; Connection and DNS are names in MDM's Options
 	Choose the system's DNS, or another one, in Options → Connection → DNS.	Choose the system's DNS, or another one, in Options → Connection → DNS.
+#. text in the Options window
+#. file picker title for choosing an external antivirus scanner executable
+	Choose virus scanner	Choose virus scanner
 #. text in helpers.rs; text in the Options window
 #. file picker title; {name} = yt-dlp or ffmpeg
 #. file picker title; {name} = the program to choose (yt-dlp, ffmpeg, 7-Zip)
@@ -1805,6 +1829,15 @@
 #. a download's status (state it is in, not a command)
 #. a download's status (state it is in, not a command): finished
 	Complete	Complete
+#. text in the download list (sizes, speeds, status)
+#. status in the list after the external antivirus scanner exited; {code} is the exit code
+	Complete (Antivirus exit {code})	Complete (Antivirus exit {code})
+#. text in the download list (sizes, speeds, status)
+#. status in the list when the external antivirus scanner failed to launch or timed out
+	Complete (Antivirus failed)	Complete (Antivirus failed)
+#. text in the download list (sizes, speeds, status)
+#. status in the list when MDM closed before the external antivirus scanner finished
+	Complete (Antivirus interrupted)	Complete (Antivirus interrupted)
 #. text in the download list (sizes, speeds, status)
 #. category name: compressed archives (zip, rar, 7z)
 	Compressed	Compressed
@@ -4917,6 +4950,7 @@
 #. the phone's Home page: no queue has a start time set
 #. the phone's Home page: nothing is uploading (a speed's place)
 #. Import settings: no watched folder
+#. Import settings: no virus scanner program chosen
 #. Torrent settings: the watched folder's box when it is empty
 #. Torrent settings on a phone: no block list's address given
 #. in the Subtitles list of Download video: download no subtitles
@@ -5532,6 +5566,8 @@
 #. text in the Link grabber window; text in grabberphone.rs
 #. Link grabber: where links came from: the clipboard (pasted with Ctrl+V)
 	Pasted	Pasted
+#. text in the Options window
+	Path:	Path:
 #. text in android/notices.rs; text in phonedl.rs; text in a download's progress window; text in remote.rs
 #. the phone's selection bar: pause the picked downloads
 #. verb: pause the download
@@ -6890,7 +6926,7 @@
 #. message or event log entry in the main window
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
 	Start {queue}	Start {queue}
-#. message or event log entry in the main window
+#. message or event log entry in the main window; text in the download list (sizes, speeds, status)
 #. event log entry, past tense: the download started (just now)
 	Started	Started
 #. message or event log entry in the main window
@@ -8239,6 +8275,8 @@
 #. text in sharelimits.rs
 #. the phone's Share limits page: how long a finished torrent may share without sending anything to anyone
 	Time without uploading	Time without uploading
+#. text in the Options window
+	Timeout (s):	Timeout (s):
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Timor-Leste	Timor-Leste
@@ -8856,8 +8894,34 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Virgin Islands (U.S.)	Virgin Islands (U.S.)
-#. text in the Options window
+#. text in viruscheck.rs
+#. notice window title for external virus scanner results
+	Virus check	Virus check
+#. text in viruscheck.rs
+#. notice body when the external virus scanner fails to launch or times out; {file} is the download file name, {detail} is the reason
+	Virus check failed for {file}: {detail}	Virus check failed for {file}: {detail}
+#. text in the download list (sizes, speeds, status); text in viruscheck.rs
+#. status note after the external virus scanner exited with code 0
+	Virus check: finished	Virus check: finished
+#. text in viruscheck.rs
+#. status note after the external virus scanner exited with a non-zero code; {code} is the exit code
+	Virus check: finished (exit code {code})	Virus check: finished (exit code {code})
+#. text in the download list (sizes, speeds, status); text in viruscheck.rs
+#. status note when MDM closed before the external antivirus scanner finished
+	Virus check: interrupted	Virus check: interrupted
+#. window title in the Options window; text in the Options window
+#. window title: Options → Downloads → Virus checking settings → Edit...
+#. checkbox, Options → Downloads: scan finished downloads with an external scanner
 	Virus checking settings	Virus checking settings
+#. text in settingsnames.rs
+#. Import settings: Options → Downloads → Virus checking settings → Timeout
+	Virus scan timeout	Virus scan timeout
+#. text in settingsnames.rs
+#. Import settings: Options → Downloads → Virus checking settings → Arguments
+	Virus scanner arguments	Virus scanner arguments
+#. text in settingsnames.rs
+#. Import settings: Options → Downloads → Virus checking settings → Path
+	Virus scanner program	Virus scanner program
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})"; {n} is the number of the volume not downloaded yet
 #. {n} = a number (keep the braces as they are)
@@ -11001,6 +11065,9 @@ menu	C&ustomize URL List...	C&ustomize URL List...
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 menu	Check for &updates...	Check for &updates...
+#. menu command in the main window
+#. verb: scan the downloaded file with the configured external antivirus scanner
+menu	Check for viruses	Check for viruses
 #. menu command in the main window
 #. View → Font: a TrueType or OpenType font file on disk to draw the interface's text in
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

@@ -88,6 +88,13 @@ enum Sub {
         minimized: bool,
         side_by_side: bool,
     },
+    /// Downloads → Virus checking settings → Edit...: (enabled, path, args, timeout secs).
+    VirusCheck {
+        enabled: bool,
+        path: String,
+        args: String,
+        timeout: String,
+    },
     /// General → Test browser integration...: the checks, read beside the window (#1218) when it
     /// opened, and again once a Set it up finished.
     Test(crate::extension::Tester),
@@ -2662,21 +2669,52 @@ impl OptionsDialog {
         winui::etched_h(&p, o.x + 21.0, o.y + 367.0, 381.0);
         self.user_agent(ui, o);
         winui::etched_h(&p, o.x + 21.0, o.y + 426.0, 381.0);
-        winui::text_right(
-            &p,
-            o.x + edit_x - 17.0,
-            o.y + 451.0,
-            crate::i18n::t("Virus checking settings"),
-            LIGHT_DISABLED(),
+        let mut vc_on = self.s.virus_check;
+        winui::checkbox_light(
+            ui,
+            o + vec2(24.0, 439.0),
+            &mut vc_on,
+            // i18n: checkbox, Options → Downloads: scan finished downloads with an external scanner
+            "Virus checking settings",
+            true,
         );
-        winui::button_light(
+        if vc_on != self.s.virus_check {
+            if vc_on && self.s.virus_check_path.trim().is_empty() {
+                self.sub = Some(Sub::VirusCheck {
+                    enabled: true,
+                    path: self.s.virus_check_path.clone(),
+                    args: if self.s.virus_check_args.is_empty() {
+                        "%path%".to_owned()
+                    } else {
+                        self.s.virus_check_args.clone()
+                    },
+                    timeout: self.s.virus_check_timeout_secs.to_string(),
+                });
+            } else {
+                self.s.virus_check = vc_on;
+            }
+        }
+        if winui::button_light(
             ui,
             r(o, edit_x, 436.0, edit_w, 21.0),
             // i18n: verb: edit the item
             "Edit...",
-            ButtonKind::Disabled,
+            ButtonKind::Normal,
             false,
-        );
+        )
+        .clicked()
+        {
+            self.sub = Some(Sub::VirusCheck {
+                enabled: self.s.virus_check,
+                path: self.s.virus_check_path.clone(),
+                args: if self.s.virus_check_args.is_empty() {
+                    "%path%".to_owned()
+                } else {
+                    self.s.virus_check_args.clone()
+                },
+                timeout: self.s.virus_check_timeout_secs.to_string(),
+            });
+        }
     }
 
     /// "User-Agent for manually added downloads" (#668): Automatic, the default browser's (the
@@ -6968,6 +7006,41 @@ impl OptionsDialog {
                     Outcome::Closed => {}
                 }
             }
+            Sub::VirusCheck {
+                mut enabled,
+                mut path,
+                mut args,
+                mut timeout,
+            } => {
+                let out = window(
+                    ctx,
+                    "opt-virus-check",
+                    // i18n: window title: Options → Downloads → Virus checking settings → Edit...
+                    "Virus checking settings",
+                    [400.0, VIRUS_DIALOG_H],
+                    false,
+                    LIGHT_BG(),
+                    |ui, o| virus_dialog(ui, o, &mut enabled, &mut path, &mut args, &mut timeout),
+                );
+                match out {
+                    Outcome::Open => {
+                        self.sub = Some(Sub::VirusCheck {
+                            enabled,
+                            path,
+                            args,
+                            timeout,
+                        })
+                    }
+                    Outcome::Done(()) => {
+                        self.s.virus_check = enabled;
+                        self.s.virus_check_path = path.trim().to_owned();
+                        self.s.virus_check_args = args;
+                        self.s.virus_check_timeout_secs =
+                            winui::number_in(&timeout, 5, 3600) as u32;
+                    }
+                    Outcome::Closed => {}
+                }
+            }
             Sub::Progress {
                 mut show,
                 mut minimized,
@@ -7995,6 +8068,120 @@ fn progress_dialog(
 }
 
 /// The Download progress dialog's height: with room for [`windows_place_note`] where there is one.
+const VIRUS_DIALOG_H: f32 = 242.0;
+
+/// Options → Downloads → Virus checking settings → Edit...:
+/// configures an external virus scanner run directly via argv (no shell).
+fn virus_dialog(
+    ui: &mut Ui,
+    o: Pos2,
+    enabled: &mut bool,
+    path: &mut String,
+    args: &mut String,
+    timeout: &mut String,
+) -> Outcome<()> {
+    let p = ui.painter().clone();
+    winui::text_right(
+        &p,
+        o.x + 92.0,
+        o.y + 29.0,
+        crate::i18n::t("Path:"),
+        LIGHT_TEXT(),
+    );
+    winui::edit_light(ui, r(o, 98.0, 14.0, 248.0, 21.0), path, true, false);
+    if !cfg!(target_os = "android")
+        && winui::button_light(
+            ui,
+            r(o, 352.0, 14.0, 34.0, 21.0),
+            "...",
+            ButtonKind::Normal,
+            false,
+        )
+        .clicked()
+    {
+        // i18n: file picker title for choosing an external antivirus scanner executable
+        let title = crate::i18n::t("Choose virus scanner").to_owned();
+        winui::start_pick(ui.ctx(), "options-virus-scanner", move || {
+            crate::winui::file_dialog(&title).pick_file()
+        });
+    }
+    if let Some(exe) = winui::picked(ui.ctx(), "options-virus-scanner") {
+        *path = exe.display().to_string();
+    }
+    winui::text_right(
+        &p,
+        o.x + 92.0,
+        o.y + 64.0,
+        crate::i18n::t("Arguments:"),
+        LIGHT_TEXT(),
+    );
+    winui::edit_light(ui, r(o, 98.0, 49.0, 288.0, 21.0), args, true, false);
+    let has_path_var = args.contains("%path%");
+    let hint_color = if has_path_var {
+        LIGHT_DISABLED()
+    } else {
+        winui::ERROR()
+    };
+    winui::paragraph(
+        &p,
+        o.x + 98.0,
+        o.y + 84.0,
+        // i18n: hint below the antivirus arguments input
+        crate::i18n::t("Arguments must contain %path% variable"),
+        hint_color,
+        o.x + 386.0,
+        14.0,
+    );
+    winui::text_right(
+        &p,
+        o.x + 92.0,
+        o.y + 126.0,
+        crate::i18n::t("Timeout (s):"),
+        LIGHT_TEXT(),
+    );
+    winui::number_field(
+        ui,
+        r(o, 98.0, 111.0, 72.0, 21.0),
+        timeout,
+        5,
+        3600,
+        true,
+        LIGHT_BG(),
+    );
+    text(
+        &p,
+        o.x + 178.0,
+        o.y + 126.0,
+        crate::i18n::t("5-3600"),
+        LIGHT_DISABLED(),
+    );
+    winui::checkbox_light(
+        ui,
+        o + vec2(14.0, 152.0),
+        enabled,
+        // i18n: checkbox in Virus checking settings dialog
+        "Automatically perform virus check when download is finished",
+        true,
+    );
+    let has_exe = !path.trim().is_empty();
+    if *enabled && !has_exe {
+        winui::paragraph(
+            &p,
+            o.x + 14.0,
+            o.y + 180.0,
+            crate::i18n::t("Choose a scanner program path."),
+            winui::ERROR(),
+            o.x + 386.0,
+            14.0,
+        );
+    }
+    let valid_timeout = timeout
+        .parse::<u64>()
+        .is_ok_and(|n| (5..=3600).contains(&n));
+    let valid = has_path_var && valid_timeout && (!*enabled || has_exe);
+    ok_cancel(ui, o, 232.0, VIRUS_DIALOG_H - 32.0, valid)
+}
+
 const PROGRESS_DIALOG_H: f32 = if cfg!(any(target_os = "linux", target_os = "macos")) {
     312.0
 } else {

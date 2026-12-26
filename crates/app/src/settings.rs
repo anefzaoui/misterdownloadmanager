@@ -807,6 +807,14 @@ pub struct Settings {
     /// chosen for 7z and RAR archives (PeaZip's own, a portable copy); empty: the one MDM
     /// finds (`extractq::seven_zip_for`).
     pub seven_zip_path: String,
+    /// Options → Downloads → Virus checking settings: scan each finished download.
+    pub virus_check: bool,
+    /// Path to the external virus scanner executable (e.g. /bin/clamscan).
+    pub virus_check_path: String,
+    /// Command-line arguments passed directly via argv; must contain `%path%`.
+    pub virus_check_args: String,
+    /// Timeout in seconds for one virus scan (5..=3600).
+    pub virus_check_timeout_secs: u32,
     /// Into a folder named after the archive: 0 when it holds several things at its top (smart),
     /// 1 always, 2 never.
     pub extract_subfolder: u8,
@@ -1136,6 +1144,10 @@ impl Default for Settings {
             extract_delete: false,
             extract_in_place: false,
             seven_zip_path: String::new(),
+            virus_check: false,
+            virus_check_path: String::new(),
+            virus_check_args: "%path%".to_owned(),
+            virus_check_timeout_secs: 120,
             extract_subfolder: 0,
             test_archives: true,
             test_archives_gb: 4,
