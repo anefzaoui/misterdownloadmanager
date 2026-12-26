@@ -1552,7 +1552,7 @@ pub fn check_servers_with(alive: fn(&str) -> bool, serves: fn(&str) -> bool) {
 
 /// yt-dlp's look-up `json` as a run's page, when it offers `selector` under `label` among its
 /// choices (`resolve::choices` with `merge`, or those in one of its sound's languages, #1961):
-/// the menu offered that very choice from it. The page's picture (#3524) is no format's: any
+/// the menu offered that very choice from it, the pictures alone too (#1735). The page's picture (#3524) is no format's: any
 /// look-up of the page has it.
 fn offered(json: &[u8], selector: &str, label: &str, merge: bool) -> Option<serde_json::Value> {
     let video = crate::resolve::parse(json)?;
@@ -1563,6 +1563,9 @@ fn offered(json: &[u8], selector: &str, label: &str, merge: bool) -> Option<serd
     let languages = crate::resolve::sound_languages(&video);
     let found = crate::resolve::thumbnail_only(selector)
         || crate::resolve::choices(&video, merge).iter().any(same)
+        || crate::resolve::silent_choices(&video, merge)
+            .iter()
+            .any(same)
         || languages.iter().any(|l| {
             crate::resolve::choices_in(&video, merge, Some(&l.code))
                 .iter()
@@ -7303,6 +7306,13 @@ mod tests {
             .is_some()
         );
         assert!(offered(b"not json", "b", "b", false).is_none());
+        // The picture alone, as the browser's menu offers it (#1735): its look-up is used too.
+        let apart = br#"{"title":"A talk","formats":[
+            {"format_id":"a","ext":"m4a","vcodec":"none","acodec":"mp4a"},
+            {"format_id":"v","ext":"mp4","height":720,"vcodec":"avc1","acodec":"none"}]}"#;
+        let silent = crate::resolve::silent_choices(&crate::resolve::parse(apart).unwrap(), true);
+        assert_eq!(silent.len(), 1);
+        assert!(offered(apart, &silent[0].selector, &silent[0].label, true).is_some());
 
         let slot = InfoSlot::new(Instant::now());
         let filler = slot.clone();
