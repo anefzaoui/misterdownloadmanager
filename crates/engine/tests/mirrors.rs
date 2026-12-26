@@ -376,3 +376,26 @@ async fn dropped_mirror_stops_getting_capped_requests_for_remaining_segment() {
         later
     );
 }
+
+#[tokio::test]
+async fn a_slow_mirror_at_the_deadline_does_not_drop_one_already_compared() {
+    let own = server("rate=1M").await;
+    let good = server("rate=4M&node=2").await;
+    let slow = server("latency_ms=40000&node=3").await;
+    let path = "/gen/48M/m.bin?seed=9";
+    let dir = tempfile::tempdir().unwrap();
+    let dl = start(&own, path, opts(&[&good, &slow], path), &dir);
+    let (last, file) = run(dl, |_| {}).await;
+    whole(&file, 9, 48 << 20);
+    assert!(
+        matches!(last.mirrors[0].state, MirrorState::InUse),
+        "{:?}",
+        last.mirrors[0].state
+    );
+    assert!(last.mirrors[0].bytes > 0, "the compared mirror sent parts");
+    assert!(
+        matches!(last.mirrors[1].state, MirrorState::Dropped(_)),
+        "{:?}",
+        last.mirrors[1].state
+    );
+}

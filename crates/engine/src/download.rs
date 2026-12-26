@@ -114,9 +114,11 @@ pub const MAX_CONNECTIONS_UNLOCKED: u32 = 128;
 #[derive(Clone, Debug)]
 pub struct Options {
     /// Other addresses of the same file (#1693): parts come from them beside the download's own
-    /// address once each proved to be the same file (`crate::mirrors`). Empty: none, and the
-    /// download goes as it always did.
+    /// address once each proved to be the same file (`crate::mirrors`). An explicit list
+    /// takes precedence over any mirrors the server announces.
     pub mirrors: Vec<Url>,
+    #[cfg(test)]
+    pub announced_test_addr: Option<std::net::SocketAddr>,
     /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md §4). Read through
     /// [`Options::connections`], which keeps it in `1..=MAX_CONNECTIONS_UNLOCKED`.
     pub max_connections: u32,
@@ -343,6 +345,8 @@ impl Default for Options {
     fn default() -> Self {
         Options {
             mirrors: Vec::new(),
+            #[cfg(test)]
+            announced_test_addr: None,
             max_connections: 8,
             min_split: 12 * 1024,
             connect_timeout: Duration::from_secs(30),
@@ -1122,7 +1126,13 @@ fn get_policy(rules: Option<RuleHeaders>) -> reqwest::redirect::Policy {
 tokio::task_local! {
     /// The requests an [`Ask`] made before the one going on now: its redirects count together.
     static ASKED: std::cell::Cell<usize>;
+    static REDIRECTED: std::cell::Cell<bool>;
 }
+
+/// The server answered the request itself, with no redirect before it. Comparing addresses isn't
+/// enough, because a redirect can lead back to the same one.
+#[derive(Clone, Copy)]
+struct Direct;
 
 /// A redirect followed, up to `MAX_REDIRECTS` in all; one the site rules have a say in (they add
 /// a header at either end) is left to [`Ask::send`], which makes the next request with the
@@ -1131,6 +1141,7 @@ fn go_on(
     rules: Option<&RuleHeaders>,
     attempt: reqwest::redirect::Attempt<'_>,
 ) -> reqwest::redirect::Action {
+    let _ = REDIRECTED.try_with(|r| r.set(true));
     let made = attempt.previous().len();
     let before = ASKED.try_with(std::cell::Cell::get).unwrap_or(0);
     if before + made > MAX_REDIRECTS {
@@ -1209,7 +1220,15 @@ impl Ask<'_> {
     }
 
     pub(crate) async fn send(self) -> Result<Response, reqwest::Error> {
-        ASKED.scope(Default::default(), self.follow()).await
+        REDIRECTED
+            .scope(Default::default(), async {
+                let mut resp = ASKED.scope(Default::default(), self.follow()).await?;
+                if !REDIRECTED.with(std::cell::Cell::get) {
+                    resp.extensions_mut().insert(Direct);
+                }
+                Ok(resp)
+            })
+            .await
     }
 
     /// Asks, and follows the redirects the client leaves (`Client::left`) as it follows the
@@ -2413,6 +2432,8 @@ impl Download {
             keep: CancellationToken::new(),
             kept: Default::default(),
             mirrors: Default::default(),
+            mixed: Default::default(),
+            overlap_differed: Default::default(),
             decode: Default::default(),
             wanted: Default::default(),
         });
@@ -2617,6 +2638,10 @@ struct Shared {
     kept: std::sync::atomic::AtomicBool,
     /// Its mirrors (#1693): empty until the connections start, and for a download without.
     mirrors: Mutex<Vec<crate::mirrors::Slot>>,
+    /// Set before a mirror's bytes can be written.
+    mixed: std::sync::atomic::AtomicBool,
+    /// A resumed part's last bytes didn't match the original's.
+    overlap_differed: std::sync::atomic::AtomicBool,
     /// The content codings its answer came with, undone once every byte is in (#2643,
     /// [`decode_part`]): empty for a file sent as it is (or kept compressed, `coding::plan`).
     decode: Mutex<Vec<crate::coding::Coding>>,
@@ -2682,6 +2707,12 @@ impl Shared {
         if let Some(i) = mirror
             && let Some(m) = self.mirrors.lock().unwrap().get_mut(i)
         {
+            if m.announced && m.bytes == 0 && n > 0 {
+                self.event(format!(
+                    "Mirror {}: used, its first bytes are in the file",
+                    crate::mirrors::place(&m.url)
+                ));
+            }
             m.bytes += n;
         }
     }
@@ -2791,8 +2822,123 @@ struct Refreshes {
     switched_at: Option<std::time::Instant>,
 }
 
+/// Never saved. A resume keeps the digest, not the addresses.
+struct Announced {
+    digest: crate::verify::Hash,
+    sources: Vec<(Url, reqwest::Client)>,
+}
+
+impl Announced {
+    /// The usable mirrors in `head` and what to log about them. `blocked` is the caller's own reason
+    /// to use none.
+    fn discover(
+        opts: &Options,
+        original: &Url,
+        head: &Head,
+        blocked: Option<&'static str>,
+    ) -> (Option<Self>, Vec<String>) {
+        let found = crate::duplicate::survey(&head.url, &head.headers);
+        let mut log: Vec<String> = found.said().into_iter().collect();
+        if found.candidates.is_empty() {
+            return (None, log);
+        }
+        let digest = match blocked.map_or_else(|| Self::digest(opts, original, head), Err) {
+            Ok(digest) => digest,
+            Err(why) => {
+                log.push(format!("Announced mirrors not used: {why}"));
+                return (None, log);
+            }
+        };
+        let most = opts.connections() as usize - 1;
+        let mut sources = Vec::new();
+        let mut left_out = Vec::new();
+        for url in found.candidates {
+            let host = crate::duplicate::host_said(&url);
+            if sources.len() == most {
+                left_out.push(format!("{host} (no connection left for it)"));
+            } else if let Some(client) = announced_client(opts, &url) {
+                sources.push((url, client));
+            } else {
+                left_out.push(format!("{host} (no direct connection to it)"));
+            }
+        }
+        if !left_out.is_empty() {
+            log.push(format!(
+                "Announced mirrors not used: {}",
+                left_out.join(", ")
+            ));
+        }
+        (
+            (!sources.is_empty()).then_some(Self { digest, sources }),
+            log,
+        )
+    }
+
+    /// Only the original's own direct HTTPS answer can vouch for other servers.
+    fn digest(
+        opts: &Options,
+        original: &Url,
+        head: &Head,
+    ) -> Result<crate::verify::Hash, &'static str> {
+        if original.scheme() != "https" {
+            return Err("the download's address isn't HTTPS");
+        }
+        if !head.direct || !same_request(original, &head.url) {
+            return Err("the answer came after a redirect");
+        }
+        if head.status != StatusCode::OK {
+            return Err("the answer isn't the whole file");
+        }
+        if head.len.unwrap_or(0) <= INITIAL_PIECE {
+            return Err("the file is small or of unknown size");
+        }
+        if opts.connections() < 2 {
+            return Err("the download uses one connection");
+        }
+        if !opts.mirrors.is_empty() {
+            return Err("the download has mirrors of its own");
+        }
+        if opts.post.is_some() {
+            return Err("the download sends a form");
+        }
+        if !opts.allowed_certs.is_empty() {
+            return Err("the download allows a certificate that isn't trusted");
+        }
+        if crate::verify::transformed(&head.headers) {
+            return Err("the server sent the file transformed");
+        }
+        let digest = crate::duplicate::digest(&head.headers)
+            .ok_or("the server gives no usable SHA-256 or SHA-512 checksum")?;
+        // A checksum the user gave wins. If the server's differs, no mirrors are used.
+        if opts
+            .checksum
+            .as_ref()
+            .is_some_and(|h| h.algo != digest.algo || h.value != digest.value)
+        {
+            return Err("the server's checksum isn't the one given for the download");
+        }
+        if !announced_direct(opts, original) {
+            return Err("the download has no direct connection (a proxy or its adapter)");
+        }
+        Ok(digest)
+    }
+}
+
+/// Ignores the login and fragment, which the client strips.
+fn same_request(asked: &Url, answered: &Url) -> bool {
+    let bare = |url: &Url| {
+        let mut url = url.clone();
+        url.set_fragment(None);
+        let _ = url.set_username("");
+        let _ = url.set_password(None);
+        url
+    };
+    bare(asked) == bare(answered)
+}
+
 /// What every connection needs to fetch a segment.
 struct Ctx {
+    announced: Option<Announced>,
     /// The download's client: every connection's requests go through its pool.
     client: Client,
     /// The file's version; each range request's `If-Range` is chosen from them.
@@ -3003,6 +3149,7 @@ pub(crate) struct Head {
     pub(crate) headers: HeaderMap,
     /// Where the answer came from, its redirects followed.
     pub(crate) url: Url,
+    pub(crate) direct: bool,
     pub(crate) len: Option<u64>,
     /// The address that sent it: the server's, or the proxy's when one carried the request
     /// (`crate::server`, #954).
@@ -3015,6 +3162,7 @@ impl Head {
             status: resp.status(),
             headers: resp.headers().clone(),
             url: resp.url().clone(),
+            direct: resp.extensions().get::<Direct>().is_some(),
             len: resp.content_length(),
             from: resp.remote_addr(),
         }
@@ -3052,6 +3200,11 @@ impl Ctx {
         let m = self.shared.mirrors.lock().unwrap();
         if m.is_empty() {
             return None;
+        }
+        // One worker per host, so a dropped mirror's worker never doubles up on another.
+        if self.announced.is_some() {
+            let i = id.checked_sub(1)? as usize;
+            return m.get(i).filter(|slot| slot.in_use()).map(|_| i);
         }
         let in_use: Vec<usize> = (0..m.len()).filter(|i| m[*i].in_use()).collect();
         crate::mirrors::source_for(id, &in_use)
@@ -3095,7 +3248,8 @@ impl Ctx {
         }
     }
 
-    /// Mirror `i` failed with `e`: dropped at once when it sent another file, refused or its
+    /// An announced mirror is optional and drops on its first failure, including a throttle.
+    /// A manual mirror is dropped at once when it sent another file, refused or its
     /// link is dead (`mirrors::drops_at_once`), else after `mirrors::TRIES` failures in a row.
     /// The download goes on from its other sources; the part it had goes to them.
     fn mirror_failed(&self, i: usize, e: &Error) {
@@ -3107,10 +3261,11 @@ impl Ctx {
         };
         slot.failures += 1;
         let why = crate::mirrors::drops_at_once(e).or_else(|| {
-            (slot.failures >= crate::mirrors::TRIES)
+            (self.announced.is_some() || slot.failures >= crate::mirrors::TRIES)
                 .then(|| crate::mirrors::MirrorProblem::Failed(e.clone()))
         });
         let host = crate::mirrors::place(&slot.url);
+        let e = crate::mirrors::failure_said(e);
         match why {
             Some(why) => {
                 slot.state = crate::mirrors::MirrorState::Dropped(why);
@@ -3693,6 +3848,88 @@ fn client_with(
     })
 }
 
+/// Mirrors are skipped behind a proxy, which would resolve their names without the public
+/// address check.
+fn announced_direct(opts: &Options, url: &Url) -> bool {
+    announced_direct_with_system_proxy(opts, url, net::system_proxy)
+}
+
+fn announced_direct_with_system_proxy(
+    opts: &Options,
+    url: &Url,
+    system_proxy: impl Fn(&Url) -> Option<String>,
+) -> bool {
+    if matches!(&opts.route, net::Route::Down { .. }) {
+        return false;
+    }
+    match &opts.proxy {
+        Proxy::None | Proxy::Direct => true,
+        Proxy::System => system_proxy(url).is_none(),
+        Proxy::Manual { https, .. } => !https,
+        Proxy::Pac { script } => {
+            let first = crate::pac::routes(script, url).ok().and_then(|routes| {
+                routes.into_iter().find_map(|route| match route {
+                    crate::pac::Route::Direct => Some(true),
+                    crate::pac::Route::Proxy(proxy) => {
+                        reqwest::Proxy::all(&proxy).ok().map(|_| false)
+                    }
+                })
+            });
+            first.unwrap_or_else(|| system_proxy(url).is_none())
+        }
+    }
+}
+
+/// No cookies, no proxy, no redirects.
+fn announced_client(opts: &Options, url: &Url) -> Option<reqwest::Client> {
+    if !announced_direct(opts, url) {
+        return None;
+    }
+    let port = url.port_or_known_default().unwrap_or(443);
+    let mut ports = std::collections::HashMap::new();
+    if let Some(host) = url.host_str() {
+        crate::tls::HostPort::record(&mut ports, host, port);
+    }
+    let builder = crate::tls::configure_site(
+        reqwest::Client::builder().no_proxy(),
+        &opts.extra_roots,
+        &opts.allowed_certs,
+        Arc::new(Mutex::new(ports)),
+        port,
+        Arc::new(|_| {}),
+    );
+    // The public resolver would refuse the local test server.
+    #[cfg(test)]
+    let builder = match (opts.announced_test_addr, url.host_str()) {
+        (Some(addr), Some(host)) if host.ends_with(".test") => builder.resolve(host, addr),
+        _ => builder,
+    };
+    let builder = net::bind_route(builder, &opts.route, false).ok()?;
+    builder
+        .dns_resolver(Arc::new(
+            dns::Resolver::new(
+                &opts.hosts,
+                port,
+                &opts.dns,
+                &opts.extra_roots,
+                &opts.route,
+                Some(opts.connect_timeout),
+            )
+            .public_only(),
+        ))
+        .user_agent(crate::agent::OWN_USER_AGENT.as_bytes())
+        .http1_only()
+        .connect_timeout(opts.connect_timeout)
+        .read_timeout(opts.read_timeout)
+        .redirect(reqwest::redirect::Policy::none())
+        .referer(false)
+        .pool_max_idle_per_host(opts.connections() as usize)
+        .pool_idle_timeout(POOL_IDLE)
+        .tcp_nodelay(true)
+        .build()
+        .ok()
+}
+
 /// Runs a download body and records its final state.
 async fn run(
     body: impl Future<Output = Result<Outcome, Error>>,
@@ -4188,6 +4425,19 @@ async fn run_fresh(
             .then(|| crate::verify::Hash::from_headers(h))
             .flatten()
     });
+    let blocked = if unlocked.is_some() {
+        Some("the download goes through a service")
+    } else if browser.is_some() {
+        Some("the download uses the browser-like connection")
+    } else if !advertised {
+        Some("the server doesn't say that it sends parts")
+    } else {
+        None
+    };
+    let (announced, said) = Announced::discover(&opts, &req.url, &head, blocked);
+    for line in said {
+        shared.event(line);
+    }
     let validators = Validators {
         digests: digests_of(h),
         ..Validators::from_response(
@@ -4239,7 +4489,7 @@ async fn run_fresh(
         } else {
             (body, None)
         };
-    let (dest, _held, file) = open_destination(&req.dest, size, &opts, || {
+    let (dest, held, file) = open_destination(&req.dest, size, &opts, || {
         name_for(&head, sniffed, unlocked.as_ref(), &opts)
     })
     .await?;
@@ -4254,6 +4504,8 @@ async fn run_fresh(
         .flatten()
         .map(|(start, end, _)| end.saturating_sub(start) + 1);
     let mut size_unchecked = false;
+    let mut completed = None;
+    let mut recovery = None;
 
     let size = if let Some(size) = size {
         let mut planner = Planner::new(size, opts.min_split);
@@ -4278,7 +4530,11 @@ async fn run_fresh(
         saved.ipv4 = final_url.host_str().and_then(|h| opts.family_of(h));
         saved.request_cap = opts.cap();
         saved.came_over_https = opts.came_over_https();
+        let mixed = announced
+            .as_ref()
+            .map(|a| (a.digest.clone(), saved.clone()));
         let ctx = Arc::new(Ctx {
+            announced,
             client: client0.clone(),
             validators: Mutex::new(validators),
             target: Mutex::new(Target {
@@ -4326,7 +4582,10 @@ async fn run_fresh(
             probe_answered: Some(probe_answered),
         });
         match segmented(ctx, saved, Some(body)).await {
-            Ok(()) => size,
+            Ok(saved) => {
+                completed = Some(saved);
+                size
+            }
             // The server ignores ranges and the probe's data can't be kept: start over on
             // one connection.
             Err(Error::NoRanges) => {
@@ -4361,7 +4620,11 @@ async fn run_fresh(
                 };
                 single_stream(body, &file, shared, opts.global.as_deref(), cancel).await?
             }
-            Err(e) => return Err(e),
+            Err(e) => {
+                let mixed = mixed.filter(|_| shared.mixed.load(Ordering::Acquire));
+                recovery = Some(after_mixed_failure(shared, &dest, e, mixed).await?);
+                size
+            }
         }
     } else {
         let got = single_stream(body, &file, shared, opts.global.as_deref(), cancel).await?;
@@ -4395,9 +4658,26 @@ async fn run_fresh(
         }
         got
     };
-    verify_part(shared, &dest, checksum.as_ref()).await?;
-    let (file, size) = decode_part(shared, file, &dest, size, checksum.as_ref()).await?;
     let replace = replaces(&req.dest, &opts);
+    let recovery = match recovery {
+        Some(checkpoint) => Some(checkpoint),
+        None => verify_recovery(shared, &dest, checksum.as_ref(), completed).await?,
+    };
+    if let Some(checkpoint) = recovery {
+        drop(file);
+        opts.replace_existing = replace;
+        return Box::pin(run_resume_inner(
+            checkpoint,
+            state_path(&dest),
+            req.headers,
+            opts,
+            shared.clone(),
+            cancel.clone(),
+            Some(held),
+        ))
+        .await;
+    }
+    let (file, size) = decode_part(shared, file, &dest, size, checksum.as_ref()).await?;
     let out = finish(shared, file, &dest, size, stamp, replace, opts.keep_state)?;
     Ok(Outcome {
         size_unchecked,
@@ -4588,6 +4868,7 @@ async fn run_fresh_ftp(
         );
         saved.checksum = opts.checksum.clone();
         let ctx = Arc::new(Ctx {
+            announced: None,
             // FTP's connections are its own (`ftp`): this client's are none of the server's.
             client: client(&opts, &req.url, &AsGet::default(), &Default::default())?,
             validators: Mutex::new(validators),
@@ -4629,7 +4910,7 @@ async fn run_fresh_ftp(
             probe_answered: Some(probe_answered),
         });
         match segmented(ctx, saved, Some(first)).await {
-            Ok(()) => size,
+            Ok(_) => size,
             // REST refused: the probe's data can't be kept; the whole file on one connection.
             Err(Error::NoRanges) => {
                 *shared.planner.lock().unwrap() = None;
@@ -4650,10 +4931,22 @@ async fn run_fresh_ftp(
 async fn run_resume(
     saved: ResumeState,
     state_file: PathBuf,
+    headers: HeaderMap,
+    opts: Options,
+    shared: Arc<Shared>,
+    cancel: CancellationToken,
+) -> Result<Outcome, Error> {
+    run_resume_inner(saved, state_file, headers, opts, shared, cancel, None).await
+}
+
+async fn run_resume_inner(
+    saved: ResumeState,
+    state_file: PathBuf,
     mut headers: HeaderMap,
     opts: Options,
     shared: Arc<Shared>,
     cancel: CancellationToken,
+    held: Option<Held>,
 ) -> Result<Outcome, Error> {
     let mut opts = opts.with_jar();
     if saved.asked_as_mdm
@@ -4697,6 +4990,16 @@ async fn run_resume(
     if state_file != state_path(&saved.dest) {
         return Err(bad("does not belong to the file it names"));
     }
+    let retry_headers = matches!(saved.retry, Some(crate::state::RetryState::Mixed { .. }))
+        .then(|| headers.clone());
+    if matches!(
+        saved.retry,
+        Some(crate::state::RetryState::OriginalOnly { .. })
+    ) {
+        // The retry uses the original only, even after a crash.
+        opts.mirrors.clear();
+        shared.mixed.store(false, Ordering::Relaxed);
+    }
     // #2996: its server serves the file in pieces only; it is asked so again.
     if opts.request_cap.is_none()
         && let Some(cap) = saved.request_cap.filter(|c| *c > 0)
@@ -4707,11 +5010,42 @@ async fn run_resume(
             disk::human(cap)
         ));
     }
-    let _reservation =
-        naming::reserve(&saved.dest).ok_or_else(|| Error::InUse(saved.dest.clone()))?;
+    let reservation = match held {
+        Some(held) => held,
+        None => Held {
+            _name: naming::reserve(&saved.dest).ok_or_else(|| Error::InUse(saved.dest.clone()))?,
+            _space: None,
+        },
+    };
     let part = naming::part_path(&saved.dest);
-    // A crash between the final rename and removing the state file: the download is complete.
-    if !crate::docs::exists(&part) && crate::docs::len(&saved.dest).is_ok_and(|n| n == saved.size) {
+    // A crash can leave the finished file in place with its state file still there.
+    let mut renamed_but_mismatched = false;
+    if !crate::docs::exists(&part)
+        && crate::docs::len(&saved.dest).is_ok_and(|n| n == saved.size)
+        && let Some(retry) = &saved.retry
+    {
+        if saved.downloaded() != saved.size {
+            return Err(bad("missing part file"));
+        }
+        let digest = retry.digest();
+        shared.set_state(State::Verifying);
+        let mut matches = hash_matches(&shared, saved.dest.clone(), digest).await?;
+        if matches
+            && let Some(hash) = opts.checksum.as_ref().or(saved.checksum.as_ref())
+            && hash.binding()
+            && (hash.algo != digest.algo || hash.value != digest.value)
+        {
+            matches = hash_matches(&shared, saved.dest.clone(), hash).await?;
+        }
+        renamed_but_mismatched = !matches;
+    }
+    if renamed_but_mismatched {
+        // Not reported as done yet, so it becomes the part file again and gets rechecked.
+        std::fs::rename(&saved.dest, &part).map_err(|e| Error::Io(Arc::new(e)))?;
+        shared.event("The file no longer matched its checksum; checking it again");
+    } else if !crate::docs::exists(&part)
+        && crate::docs::len(&saved.dest).is_ok_and(|n| n == saved.size)
+    {
         let _ = std::fs::remove_file(&state_file);
         shared.set_state(State::Completing);
         return Ok(Outcome {
@@ -4861,6 +5195,7 @@ async fn run_resume(
         &dest.file_name().unwrap_or_default().to_string_lossy(),
     );
     let ctx = Arc::new(Ctx {
+        announced: None,
         client,
         validators: Mutex::new({
             let mut v = saved.validators.clone();
@@ -4916,10 +5251,60 @@ async fn run_resume(
         .flatten()
         .and_then(|lm| httpdate::parse_http_date(&lm).ok());
     let keep = ctx.opts.keep_state;
-    segmented(ctx, saved, None).await?;
-    verify_part(&shared, &dest, checksum.as_ref()).await?;
+    let retry_opts = retry_headers.as_ref().map(|_| ctx.opts.clone());
+    let mixed = match &saved.retry {
+        Some(crate::state::RetryState::Mixed { digest }) => Some((digest.clone(), saved.clone())),
+        _ => None,
+    };
+    let recovery = match segmented(ctx, saved, None).await {
+        Ok(completed) => {
+            verify_recovery(&shared, &dest, checksum.as_ref(), Some(completed)).await?
+        }
+        Err(e) => Some(after_mixed_failure(&shared, &dest, e, mixed).await?),
+    };
+    if let Some(checkpoint) = recovery {
+        drop(file);
+        let (headers, opts) = retry_headers
+            .zip(retry_opts)
+            .ok_or_else(|| bad("missing original request"))?;
+        return Box::pin(run_resume_inner(
+            checkpoint,
+            state_file,
+            headers,
+            opts,
+            shared,
+            cancel,
+            Some(reservation),
+        ))
+        .await;
+    }
     let (file, size) = decode_part(&shared, file, &dest, size, checksum.as_ref()).await?;
     finish(&shared, file, &dest, size, stamp, replace, keep)
+}
+
+fn original_only_checkpoint(mut saved: ResumeState, digest: crate::verify::Hash) -> ResumeState {
+    saved.set_retry(Some(crate::state::RetryState::OriginalOnly { digest }));
+    saved.segments = Planner::new(saved.size, 1).save();
+    saved
+}
+
+fn reset_for_original_retry(shared: &Shared) {
+    shared.mixed.store(false, Ordering::Release);
+    shared.overlap_differed.store(false, Ordering::Release);
+    shared.best_speed.store(0, Ordering::Relaxed);
+    shared.received.store(0, Ordering::Relaxed);
+    *shared.link.lock().unwrap() = LinkMeter::default();
+    *shared.disk_held.lock().unwrap() = None;
+    *shared.planner.lock().unwrap() = None;
+    *shared.mirrors.lock().unwrap() = Vec::new();
+    shared.checked.store(0, Ordering::Relaxed);
+    let mut view = shared.view.lock().unwrap();
+    view.state = State::Downloading;
+    view.downloaded = 0;
+    view.segments.clear();
+    view.connections.clear();
+    view.finishing = None;
+    view.checksum_warning = None;
 }
 
 /// Follow the original address again (with its own headers, and a POST download's body) as the
@@ -5007,7 +5392,6 @@ async fn check_part(
     dest: &Path,
     hash: Option<&crate::verify::Hash>,
 ) -> Result<(), Error> {
-    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
     shared.every_byte_in();
     let Some(hash) = hash.cloned() else {
         return Ok(());
@@ -5019,16 +5403,8 @@ async fn check_part(
         return Ok(());
     }
     shared.set_state(State::Verifying);
-    let _slot = SLOTS.acquire().await.map_err(|_| Error::Cancelled)?;
-    let part = naming::part_path(dest);
     let (algo, binding) = (hash.algo, hash.binding());
-    // Counted as it reads (#736): the progress window and the list show how far it is.
-    let checked = shared.checked.clone();
-    checked.store(0, Ordering::Relaxed);
-    let ok =
-        tokio::task::spawn_blocking(move || crate::verify::matches_counted(&part, &hash, &checked))
-            .await
-            .expect("verifier panicked")?;
+    let ok = hash_matches(shared, naming::part_path(dest), &hash).await?;
     if ok {
         shared.event(format!("Checksum verified ({})", algo.name()));
         Ok(())
@@ -5044,6 +5420,104 @@ async fn check_part(
         shared.view.lock().unwrap().checksum_warning = Some(algo);
         Ok(())
     }
+}
+
+/// Counted as it reads (#736): the progress window and the list show how far it is.
+async fn hash_matches(
+    shared: &Shared,
+    part: PathBuf,
+    hash: &crate::verify::Hash,
+) -> Result<bool, Error> {
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    let _slot = SLOTS.acquire().await.map_err(|_| Error::Cancelled)?;
+    let hash = hash.clone();
+    let checked = shared.checked.clone();
+    checked.store(0, Ordering::Relaxed);
+    tokio::task::spawn_blocking(move || crate::verify::matches_counted(&part, &hash, &checked))
+        .await
+        .expect("verifier panicked")
+        .map_err(Into::into)
+}
+
+/// Returns a checkpoint for the one retry on the first mismatch. The state writer has stopped by
+/// now, so nothing can overwrite it.
+async fn verify_recovery(
+    shared: &Shared,
+    dest: &Path,
+    checksum: Option<&crate::verify::Hash>,
+    completed: Option<ResumeState>,
+) -> Result<Option<ResumeState>, Error> {
+    use crate::state::RetryState;
+    let Some(saved) = completed.filter(|s| s.retry.is_some()) else {
+        verify_part(shared, dest, checksum).await?;
+        return Ok(None);
+    };
+    let retry = saved.retry.as_ref().expect("protected transfer");
+    let digest = retry.digest();
+    shared.every_byte_in();
+    shared.set_state(State::Verifying);
+    if hash_matches(shared, naming::part_path(dest), digest).await? {
+        shared.event(format!("Checksum verified ({})", digest.algo.name()));
+        if let Some(hash) =
+            checksum.filter(|h| h.binding() && (h.algo != digest.algo || h.value != digest.value))
+        {
+            verify_part(shared, dest, Some(hash)).await?;
+        }
+        return Ok(None);
+    }
+    if matches!(retry, RetryState::OriginalOnly { .. }) {
+        return Err(Error::ChecksumMismatch(digest.algo.name()));
+    }
+    shared.event(format!(
+        "{} checksum mismatch after using mirrors. Retrying from the original address.",
+        digest.algo.name()
+    ));
+    let digest = digest.clone();
+    clean_retry(shared, dest, saved, digest).await.map(Some)
+}
+
+/// A mirror may have caused an overlap mismatch, so that gets the one retry too. Any other error
+/// stands.
+async fn after_mixed_failure(
+    shared: &Shared,
+    dest: &Path,
+    e: Error,
+    mixed: Option<(crate::verify::Hash, ResumeState)>,
+) -> Result<ResumeState, Error> {
+    match mixed {
+        Some((digest, saved))
+            if can_retry_mixed_failure(&e, shared.overlap_differed.load(Ordering::Acquire)) =>
+        {
+            shared.event(
+                "A part's last bytes differ from the original's after using mirrors. Retrying \
+                 from the original address.",
+            );
+            clean_retry(shared, dest, saved, digest).await
+        }
+        _ => Err(e),
+    }
+}
+
+fn can_retry_mixed_failure(error: &Error, overlap_differed: bool) -> bool {
+    matches!(error, Error::FileChanged) && overlap_differed
+}
+
+async fn clean_retry(
+    shared: &Shared,
+    dest: &Path,
+    saved: ResumeState,
+    digest: crate::verify::Hash,
+) -> Result<ResumeState, Error> {
+    let checkpoint = original_only_checkpoint(saved, digest);
+    let path = state_path(dest);
+    let checkpoint = tokio::task::spawn_blocking(move || {
+        checkpoint.write(&path)?;
+        Ok::<_, std::io::Error>(checkpoint)
+    })
+    .await
+    .expect("state writer panicked")?;
+    reset_for_original_retry(shared);
+    Ok(checkpoint)
 }
 
 /// The content codings of a download's answer with headers `h`, saved as `dest`, as
@@ -5516,7 +5990,7 @@ async fn segmented(
     ctx: Arc<Ctx>,
     mut saved: ResumeState,
     first: Option<Body>,
-) -> Result<(), Error> {
+) -> Result<ResumeState, Error> {
     let path = state_path(&saved.dest);
     let dest = saved.dest.clone();
     let mut synced = Synced {
@@ -5594,7 +6068,7 @@ async fn segmented(
     if told && result.is_ok() {
         return Err(Error::Cancelled);
     }
-    result
+    result.map(|()| saved)
 }
 
 /// While downloading, the part file is flushed (and the state rewritten) only after 1/16 of
@@ -5685,6 +6159,17 @@ async fn save_state(
     force: bool,
 ) -> Result<(), Error> {
     let segments = ctx.shared.with_planner(|p| p.save());
+    // Read after the segments, because `mixed` is set before mirror bytes can move a cursor.
+    let retry = if ctx.shared.mixed.load(Ordering::Acquire) {
+        ctx.announced
+            .as_ref()
+            .map(|announced| crate::state::RetryState::Mixed {
+                digest: announced.digest.clone(),
+            })
+            .or_else(|| saved.retry.clone())
+    } else {
+        saved.retry.clone()
+    };
     let (bytes_from, doubtful) = {
         let v = ctx.vouched.lock().unwrap();
         (v.bytes_from.clone(), v.doubtful)
@@ -5699,6 +6184,7 @@ async fn save_state(
     let meta_changed = validators != saved.validators
         || final_url != saved.final_url
         || final_get != saved.final_get
+        || retry != saved.retry
         || bytes_from != saved.bytes_from
         || target.at_browser_final != saved.at_browser_final;
     let bytes: u64 = segments.iter().map(|s| s.cursor - s.start).sum();
@@ -5717,6 +6203,7 @@ async fn save_state(
             saved.final_url = final_url;
             saved.came_over_https |= ctx.opts.came_over_https();
             saved.final_get = final_get;
+            saved.set_retry(retry);
             saved.bytes_from = bytes_from;
             saved.at_browser_final = target.at_browser_final;
             let s = saved.clone();
@@ -5744,6 +6231,7 @@ async fn save_state(
     s.final_url = final_url;
     s.came_over_https |= ctx.opts.came_over_https();
     s.final_get = final_get;
+    s.set_retry(retry);
     s.bytes_from = bytes_from;
     s.at_browser_final = target.at_browser_final;
     // A save that claims no byte the last one didn't has nothing to flush: the first state of a
@@ -6495,6 +6983,7 @@ async fn get(
         .contains_key(header::AUTHORIZATION)
         || !url.username().is_empty()
         || url.password().is_some();
+    let mut moved = false;
     // A site's link is asked at its file's address (a Drive link: Drive's file host), the same
     // party, so the user's cookies go too. A form's POST goes where it was given.
     if post.is_none() {
@@ -6504,6 +6993,7 @@ async fn get(
         if let Some(next) = sites::rewrite(&url) {
             headers = scoped_headers(&headers, &url, &next);
             url = next;
+            moved = true;
         }
         // A WeTransfer link (#2706): its API gives the file's address.
         if let Some(transfer) = sites::wetransfer::transfer(&url) {
@@ -6511,12 +7001,14 @@ async fn get(
                 wetransfer_file(client, &url, &transfer, &headers, site_agent, jar, cancel).await?;
             headers = scoped_headers(&headers, &url, &next);
             url = next;
+            moved = true;
         }
         // A game's page on itch.io (#2730): its button gives the file's address.
         if let Some(file) = sites::itch::file_of(&url) {
             let next = itch_file(client, &url, file, &headers, site_agent, jar, cancel).await?;
             headers = scoped_headers(&headers, &url, &next);
             url = next;
+            moved = true;
         }
     }
     // After a page's redirect, a page read but leading nowhere is asked for again, as is.
@@ -6541,8 +7033,11 @@ async fn get(
             None => build(client, url.clone(), post, &headers, site_agent, jar),
         };
         let asked = std::time::Instant::now();
-        let resp = cancellable(cancel, async { Ok(req.send().await?) }).await?;
+        let mut resp = cancellable(cancel, async { Ok(req.send().await?) }).await?;
         let took = asked.elapsed();
+        if std::mem::replace(&mut moved, true) {
+            resp.extensions_mut().remove::<Direct>();
+        }
         let from = resp.url().clone();
         // A redirect between a site's own hosts, which the client leaves (`get_policy`): followed
         // here, the user's credentials and the cookies it sets going on.
@@ -7508,8 +8003,11 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
     // download on the first: `request`).
     // Its mirrors (#1693): compared with its own address before the other connections open, so
     // they can take their parts from them.
-    if !ctx.opts.mirrors.is_empty() {
-        vet_mirrors(&ctx).await;
+    if !ctx.opts.mirrors.is_empty() || (ctx.announced.is_some() && max > 1) {
+        vet_mirrors(&ctx, max).await;
+    } else if ctx.announced.is_some() {
+        ctx.shared
+            .event("Announced mirrors not used: the server allows one connection");
     }
     let mut held = ctx.wait_for_ranges;
     let scouts = if probing && ctx.browser.is_some() {
@@ -7810,7 +8308,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
             // this connection takes its next one from wherever it goes now.
             Err(e) if mirror.is_some() && crate::mirrors::mirror_fault(&e) => {
                 ctx.shared.with_planner(|p| p.release(id));
-                if !matches!(e, Error::SlowConnection) {
+                if ctx.announced.is_some() || !matches!(e, Error::SlowConnection) {
                     ctx.mirror_failed(mirror.unwrap_or(0), &e);
                 }
             }
@@ -8011,6 +8509,10 @@ async fn receive_all(
         // One of our connections to the server until its body ends: a busy server's refused
         // connections wait for it (#2730, `Busy`).
         let _ours = crate::hosts::OwnConnection::open(&crate::hosts::server_of(&target.url));
+        // Set before this response can move a cursor.
+        if target.mirror.is_some() && ctx.announced.is_some() {
+            ctx.shared.mixed.store(true, Ordering::Release);
+        }
         match receive(ctx, id, b, from, to, overlap, whole).await? {
             Received::Complete(end) => return Ok(Some(end)),
             Received::Lost => return Ok(None),
@@ -8509,17 +9011,46 @@ async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<
 /// is taken. What it answers never changes what the download knows of its own server (its
 /// ranges, its validators, where it is).
 async fn request_mirror(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body, Error> {
-    let req = build(
-        &ctx.client,
-        target.url.clone(),
-        None,
-        &target.headers,
-        ctx.opts.site_agent(),
-        ctx.opts.cookie_jar.as_deref(),
-    )
-    .header(header::RANGE, format!("bytes={from}-{}", to - 1));
-    let resp = cancellable(&ctx.cancel, async { Ok(req.send().await?) }).await?;
-    mirror_part(ctx, &Head::of(&resp), from)?;
+    let range = format!("bytes={from}-{}", to - 1);
+    let resp = cancellable(&ctx.cancel, async {
+        if let Some(a) = &ctx.announced {
+            let (_, client) = a
+                .sources
+                .iter()
+                .find(|(url, _)| *url == target.url)
+                .ok_or(Error::FileChanged)?;
+            Ok(client
+                .get(target.url.clone())
+                .header(header::ACCEPT_ENCODING, "identity")
+                .header(header::RANGE, range)
+                .send()
+                .await?)
+        } else {
+            Ok(build(
+                &ctx.client,
+                target.url.clone(),
+                None,
+                &target.headers,
+                ctx.opts.site_agent(),
+                ctx.opts.cookie_jar.as_deref(),
+            )
+            .header(header::RANGE, range)
+            .send()
+            .await?)
+        }
+    })
+    .await?;
+    let head = Head::of(&resp);
+    mirror_part(ctx, &head, from)?;
+    if ctx.announced.is_some() {
+        let (_, end, _) = parse_content_range(&head.headers)?;
+        if end != to - 1
+            || head.len.is_some_and(|len| len != to - from)
+            || crate::verify::transformed(&head.headers)
+        {
+            return Err(Error::FileChanged);
+        }
+    }
     Ok(Body::Http(resp))
 }
 
@@ -8560,10 +9091,25 @@ const VET_WAIT: Duration = Duration::from_secs(20);
 /// One that differs, takes no ranges or fails isn't used. A download that can't take parts from
 /// elsewhere (FTP, a form's POST, the browser-like connection, a server without ranges) uses
 /// none. Runs once, as its connections start.
-async fn vet_mirrors(ctx: &Ctx) {
+async fn vet_mirrors(ctx: &Ctx, max: u32) {
     use crate::mirrors::{MirrorProblem, MirrorState};
     let own = ctx.target();
-    let slots = crate::mirrors::slots(&ctx.opts.mirrors, &own.url, &own.headers);
+    let slots = if let Some(a) = &ctx.announced {
+        let mut urls: Vec<_> = a.sources.iter().map(|(url, _)| url.clone()).collect();
+        let over = urls.split_off(urls.len().min(max as usize - 1));
+        if !over.is_empty() {
+            let hosts: Vec<_> = over.iter().map(crate::duplicate::host_said).collect();
+            ctx.shared.event(format!(
+                "Announced mirrors not used: {} (no connection left)",
+                hosts.join(", ")
+            ));
+        }
+        let mut slots = crate::mirrors::slots(&urls, &own.url, &HeaderMap::new());
+        slots.iter_mut().for_each(|s| s.announced = true);
+        slots
+    } else {
+        crate::mirrors::slots(&ctx.opts.mirrors, &own.url, &own.headers)
+    };
     if slots.is_empty() {
         return;
     }
@@ -8596,16 +9142,24 @@ async fn vet_mirrors(ctx: &Ctx) {
         drop(request(ctx, &own, 0, 1).await);
     }
     let ranges = crate::mirrors::sample_ranges(ctx.size);
-    let compared = tokio::time::timeout(VET_WAIT, async {
+    let wait = if ctx.announced.is_some() {
+        Duration::from_secs(3)
+    } else {
+        VET_WAIT
+    };
+    let mut own_sampled = false;
+    let compared = tokio::time::timeout(wait, async {
         let own_bytes = match sample(ctx, &own, &ranges).await {
             Ok(b) => b,
             Err(e) => {
                 ctx.shared.event(format!(
-                    "The download's own address didn't send its parts to compare ({e}): its mirrors aren't used"
+                    "The download's own address didn't send its parts to compare ({}): its mirrors aren't used",
+                    crate::mirrors::failure_said(&e)
                 ));
                 return false;
             }
         };
+        own_sampled = true;
         let checks = (0..n).filter_map(|i| ctx.mirror_target(i)).map(|t| {
             let (own_bytes, ranges) = (&own_bytes, &ranges);
             async move {
@@ -8613,7 +9167,9 @@ async fn vet_mirrors(ctx: &Ctx) {
                 (t.mirror.unwrap_or(0), t.url, same)
             }
         });
-        for (i, url, same) in futures::future::join_all(checks).await {
+        use futures::StreamExt as _;
+        let mut checks: futures::stream::FuturesUnordered<_> = checks.collect();
+        while let Some((i, url, same)) = checks.next().await {
             let host = crate::mirrors::place(&url);
             let state = match same {
                 Ok(true) => {
@@ -8629,7 +9185,10 @@ async fn vet_mirrors(ctx: &Ctx) {
                     MirrorState::Dropped(MirrorProblem::NotTheFile)
                 }
                 Err(e) => {
-                    ctx.shared.event(format!("Mirror {host}: {e}; not used"));
+                    ctx.shared.event(format!(
+                        "Mirror {host}: {}; not used",
+                        crate::mirrors::failure_said(&e)
+                    ));
                     MirrorState::Dropped(
                         crate::mirrors::drops_at_once(&e).unwrap_or(MirrorProblem::Failed(e)),
                     )
@@ -8640,12 +9199,31 @@ async fn vet_mirrors(ctx: &Ctx) {
         true
     })
     .await;
-    // Not compared in time, or not at all: no part comes from them.
+    // If the original's samples used up the time, the mirrors were never asked and didn't time out.
     let gave_up = !matches!(compared, Ok(true));
+    if compared.is_err() && !own_sampled {
+        ctx.shared.event(format!(
+            "The download's own address didn't send its parts to compare within {} s: its mirrors aren't used",
+            wait.as_secs()
+        ));
+    }
     let mut m = ctx.shared.mirrors.lock().unwrap();
     for slot in m.iter_mut() {
         if gave_up && matches!(slot.state, MirrorState::Checking | MirrorState::Waiting) {
-            slot.state = MirrorState::Dropped(MirrorProblem::Unsupported);
+            let problem = if compared.is_err() && own_sampled {
+                ctx.shared.event(format!(
+                    "Mirror {}: not compared within {} s; not used",
+                    crate::mirrors::place(&slot.url),
+                    wait.as_secs()
+                ));
+                MirrorProblem::Failed(Error::Net {
+                    kind: NetKind::Timeout,
+                    cause: String::new(),
+                })
+            } else {
+                MirrorProblem::Unsupported
+            };
+            slot.state = MirrorState::Dropped(problem);
         }
     }
 }
@@ -9914,6 +10492,7 @@ async fn receive(
                         .await
                         .expect("reader panicked")?;
                     if disk[..] != chunk[..k as usize] {
+                        ctx.shared.overlap_differed.store(true, Ordering::Release);
                         out.finish(&mut pace).await?;
                         return Err(Error::FileChanged);
                     }
@@ -10684,6 +11263,84 @@ pub(crate) async fn cancellable<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn announced_sources_skip_proxy_routes() {
+        let url = Url::parse("https://mirror.example/file").unwrap();
+        assert!(announced_direct(&Options::default(), &url));
+
+        let manual_http_only = Options {
+            proxy: Proxy::Manual {
+                url: "http://proxy.example:8080".into(),
+                login: None,
+                http: true,
+                https: false,
+            },
+            ..Default::default()
+        };
+        assert!(announced_direct(&manual_http_only, &url));
+
+        let manual_https = Options {
+            proxy: Proxy::Manual {
+                url: "http://proxy.example:8080".into(),
+                login: None,
+                http: false,
+                https: true,
+            },
+            ..Default::default()
+        };
+        assert!(!announced_direct(&manual_https, &url));
+
+        let pac_direct = Options {
+            proxy: Proxy::Pac {
+                script: Arc::from("function FindProxyForURL(url, host) { return 'DIRECT'; }"),
+            },
+            ..Default::default()
+        };
+        assert!(announced_direct(&pac_direct, &url));
+
+        let pac_proxy = Options {
+            proxy: Proxy::Pac {
+                script: Arc::from(
+                    "function FindProxyForURL(url, host) { return 'PROXY proxy.example:8080'; }",
+                ),
+            },
+            ..Default::default()
+        };
+        assert!(!announced_direct(&pac_proxy, &url));
+
+        let adapter_down = Options {
+            route: net::Route::Down {
+                label: "wg0".into(),
+            },
+            ..Default::default()
+        };
+        assert!(!announced_direct(&adapter_down, &url));
+        assert!(announced_client(&manual_https, &url).is_none());
+        assert!(announced_client(&adapter_down, &url).is_none());
+        assert!(announced_client(&Options::default(), &url).is_some());
+    }
+
+    #[test]
+    fn announced_sources_skip_a_system_proxy() {
+        let url = Url::parse("https://mirror.example/file").unwrap();
+        let opts = Options {
+            proxy: Proxy::System,
+            ..Default::default()
+        };
+
+        assert!(announced_direct_with_system_proxy(&opts, &url, |_| None));
+        assert!(!announced_direct_with_system_proxy(&opts, &url, |_| {
+            Some("http://proxy.example:8080".into())
+        }));
+    }
+
+    #[test]
+    fn mixed_failure_retry_requires_file_changed_and_a_different_overlap() {
+        assert!(can_retry_mixed_failure(&Error::FileChanged, true));
+        assert!(!can_retry_mixed_failure(&Error::FileChanged, false));
+        assert!(!can_retry_mixed_failure(&Error::ShortBody, true));
+    }
 
     /// #2935: the page a download is renewed from is asked once even when it is both the
     /// browser's tab and the Referer; the page (another host) never gets the file's
@@ -11845,3 +12502,7 @@ mod end_check_tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "announced_tests.rs"]
+mod announced_tests;
