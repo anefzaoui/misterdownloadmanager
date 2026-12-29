@@ -2708,7 +2708,10 @@ async fn resume_overlap_check_detects_changed_data() {
     }
     assert!(flipped > 0, "some segment was partly downloaded");
     std::fs::write(&part, bytes).unwrap();
-    let err = Download::resume(state, Default::default(), fast_opts())
+    // Without repainting the damaged bytes (`repair_mismatches`): the strict resume refuses.
+    let mut opts = fast_opts();
+    opts.repair_mismatches = false;
+    let err = Download::resume(state, Default::default(), opts)
         .unwrap()
         .wait()
         .await

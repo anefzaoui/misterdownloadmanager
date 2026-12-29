@@ -591,6 +591,39 @@ enum Cmd {
         #[arg(long, value_parser = parse_proxy)]
         proxy: Option<Proxy>,
     },
+    /// Re-check an unfinished download's bytes on disk against the server's copy, and leave only
+    /// the ranges that differ (and what wasn't downloaded yet) to fetch again.
+    Repair {
+        /// The `<file>.mdm.json` next to the unfinished download.
+        state: PathBuf,
+        /// Extra request header, e.g. "Cookie: id=1" (repeatable). The app's site rules for the
+        /// address (#1778) add theirs to those not given here.
+        #[arg(short = 'H', long = "header")]
+        headers: Vec<String>,
+        /// The page's address (Referer header), for links that need one.
+        #[arg(short = 'r', long = "referer", alias = "referrer")]
+        referer: Option<String>,
+        /// The User-Agent header to send with requests.
+        #[arg(long = "user-agent", alias = "ua")]
+        user_agent: Option<String>,
+        /// The Cookie header to send with requests. A cookie on the command line ends up in the
+        /// shell's history; "-" reads it from standard input instead.
+        #[arg(long = "cookie", alias = "cookies")]
+        cookie: Option<String>,
+        /// Continue from the address itself, never through a debrid account (see `get`).
+        #[arg(long)]
+        direct: bool,
+        /// The proxy for this run, instead of the app's Options → Proxy / Socks (see `resume`).
+        #[arg(long, value_parser = parse_proxy)]
+        proxy: Option<Proxy>,
+        /// The DNS that looks the names up, instead of the app's Options → Connection → DNS (see
+        /// `resume`).
+        #[arg(long, value_parser = parse_dns)]
+        dns: Option<mdm_engine::DnsChoice>,
+        /// The network adapter every connection goes through (see `resume`).
+        #[arg(long)]
+        adapter: Option<String>,
+    },
 }
 
 /// What [`Accounts::unlocker`] gives: the unlocker, or why the services couldn't say.
@@ -1140,6 +1173,12 @@ impl Conn {
                 ..
             }
             | Cmd::Resume {
+                proxy,
+                dns,
+                adapter,
+                ..
+            }
+            | Cmd::Repair {
                 proxy,
                 dns,
                 adapter,
@@ -2226,6 +2265,48 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             };
             let dl = Download::resume(state, headers, opts)?;
             watch(dl, json).await
+        }
+        Cmd::Repair {
+            state,
+            headers,
+            referer,
+            user_agent,
+            cookie,
+            direct,
+            ..
+        } => {
+            let base_opts = opts(Options::default().max_connections);
+            let headers = build_headers(&headers, referer, user_agent, cookie)?;
+            let opts = match mdm_engine::state::ResumeState::load(&state) {
+                Ok(saved) => {
+                    let sites = conn().sites;
+                    let opts = with_site_rules(&sites, &saved.url, None, &headers, base_opts);
+                    through_account(accounts, &saved.url, direct, opts, json).await?
+                }
+                // repair_state says what is wrong with it.
+                Err(_) => base_opts,
+            };
+            let r = mdm_engine::repair_state(&state, headers, opts).await?;
+            if json {
+                let ranges: Vec<_> = r.ranges.iter().map(|&(a, b)| json!([a, b])).collect();
+                emit(json!({ "ranges": ranges, "again": r.again, "missing": r.missing }));
+            } else if r.ranges.is_empty() {
+                println!("nothing to repair: the bytes on disk are the server's");
+            } else {
+                let listed: Vec<_> = r.ranges.iter().map(|&(a, b)| format!("{a}-{b}")).collect();
+                println!(
+                    "{} in {} range(s) differ from the server and will be fetched again: {}",
+                    mdm_engine::disk::human(r.again),
+                    r.ranges.len(),
+                    listed.join(", ")
+                );
+                println!(
+                    "{} left to download; resume with:\n  {NAME} resume \"{}\"",
+                    mdm_engine::disk::human(r.missing),
+                    state.display()
+                );
+            }
+            Ok(())
         }
     }
 }

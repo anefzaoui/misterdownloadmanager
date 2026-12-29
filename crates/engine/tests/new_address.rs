@@ -488,6 +488,110 @@ async fn a_state_that_does_not_say_its_address_is_compared_too() {
     refused(&d, &before, r, &log, &b);
 }
 
+/// Damaged bytes on disk of a download with no validators are fetched again, not the whole
+/// file: `repair_state` cuts out the ranges that differ and the resume fetches only those (and
+/// what was never downloaded), keeping the good bytes.
+#[tokio::test]
+async fn damaged_bytes_on_disk_are_fetched_again_not_the_whole_file() {
+    const SIZE: u64 = 24 * MIB;
+    let a = first(SIZE);
+    let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    let part = mdm_engine::naming::part_path(&d.dest);
+    let mut bytes = std::fs::read(&part).unwrap();
+    // 200 000 bytes of the first part's saved bytes differ from the server's copy.
+    let bad = (100_288u64, 300_288u64);
+    for b in &mut bytes[bad.0 as usize..bad.1 as usize] {
+        *b ^= 0xff;
+    }
+    std::fs::write(&part, &bytes).unwrap();
+    let before = d.saved.downloaded();
+    let opts = Options {
+        max_connections: 8,
+        retry_delay: Duration::from_millis(20),
+        max_retries: 3,
+        ..Options::default()
+    };
+    let report = mdm_engine::repair_state(&d.state, Default::default(), opts.clone())
+        .await
+        .unwrap();
+    let bad_len = bad.1 - bad.0;
+    assert!(
+        report.again >= bad_len && report.again <= bad_len + 2 * 4096,
+        "only the damaged range, within the probes: {report:?}"
+    );
+    let after = ResumeState::load(&d.state).unwrap().downloaded();
+    assert_eq!(before - after, report.again, "the good bytes stay");
+    let out = Download::resume(d.state.clone(), Default::default(), opts)
+        .unwrap()
+        .wait()
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
+}
+
+/// Resuming with the default options: the comparison and repair run before the connections
+/// start (`Options::repair_mismatches`), and the download then completes the file.
+#[tokio::test]
+async fn resuming_with_repair_fetches_only_the_damaged_ranges() {
+    const SIZE: u64 = 24 * MIB;
+    let a = first(SIZE);
+    let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    let part = mdm_engine::naming::part_path(&d.dest);
+    let mut bytes = std::fs::read(&part).unwrap();
+    let bad = (100_288u64, 300_288u64);
+    for b in &mut bytes[bad.0 as usize..bad.1 as usize] {
+        *b ^= 0xff;
+    }
+    std::fs::write(&part, &bytes).unwrap();
+    // A state that doesn't say where its bytes came from (an older version's): the resume
+    // compares them with the server's copy, as a downloaded state without validators does.
+    let mut state = ResumeState::load(&d.state).unwrap();
+    state.bytes_from = None;
+    state.write(&d.state).unwrap();
+    let opts = Options {
+        max_connections: 8,
+        retry_delay: Duration::from_millis(20),
+        max_retries: 3,
+        ..Options::default()
+    };
+    let out = Download::resume(d.state.clone(), Default::default(), opts)
+        .unwrap()
+        .wait()
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
+}
+
+/// The same when the whole file on disk differs (another file at the address): refused as
+/// changed, the state left as it was.
+#[tokio::test]
+async fn repair_refuses_a_file_that_differs_everywhere() {
+    let a = first(24 * MIB);
+    let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    let part = mdm_engine::naming::part_path(&d.dest);
+    let mut bytes = std::fs::read(&part).unwrap();
+    for g in &d.saved.segments {
+        for b in &mut bytes[g.start as usize..g.cursor as usize] {
+            *b ^= 0xff;
+        }
+    }
+    std::fs::write(&part, &bytes).unwrap();
+    let state = std::fs::read(&d.state).unwrap();
+    let opts = Options {
+        max_connections: 8,
+        retry_delay: Duration::from_millis(20),
+        max_retries: 3,
+        ..Options::default()
+    };
+    let r = mdm_engine::repair_state(&d.state, Default::default(), opts).await;
+    assert!(matches!(r, Err(Error::FileChanged)), "{r:?}");
+    assert!(std::fs::read(&d.state).unwrap() == state, "the state stays");
+    d.untouched(&bytes);
+}
+
 /// The same file at the new address goes on: what it had (5.3 MB) is asked again once, for the
 /// comparison, and no more than each part's few bytes after it.
 #[tokio::test]
