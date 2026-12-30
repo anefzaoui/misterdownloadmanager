@@ -61,7 +61,8 @@ builds none for it): install it with your system's packages or pip.
 | `...-linux-x86_64.deb` | For Ubuntu, Debian, Mint and Pop!_OS: `sudo apt install ./<file>.deb`. It brings the libraries MDM needs. |
 | `...-linux-x86_64.rpm` | For Fedora, openSUSE and RHEL: `sudo dnf install ./<file>.rpm`. It brings the libraries MDM needs. |
 | `...-linux-x86_64.AppImage` | Runs on most distributions: make it executable (`chmod +x`) and run it. It updates itself in place (**Help → Check for updates**). |
-| `...-linux-x86_64.tar.gz` | The plain programs, for any distribution. |
+| `...-linux-x86_64.tar.gz` | The plain programs, for any distribution with glibc (nearly all). |
+| `...-linux-musl-x86_64.tar.gz` (or `arm64`) | The plain programs for Alpine and other distributions with musl, for servers and Docker images ([how](server.md#on-alpine)). |
 
 ![MDM's main window on Ubuntu 24.04's GNOME desktop: the categories and a list of downloads, each with the desktop's icon for its type](images/main-linux.webp)
 *MDM on Ubuntu's GNOME desktop, with the desktop's own file icons.*

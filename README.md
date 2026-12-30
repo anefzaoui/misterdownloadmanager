@@ -180,6 +180,7 @@ Up to version 0.2.4, the files' names end in `-experimental`.
 | `...-linux-x86_64.AppImage` | Any Linux. Make it executable and run it. |
 | `...-linux-x86_64.tar.gz` | The plain programs, for any distribution. |
 | `...-linux-arm64.*` | The same four for 64-bit ARM computers, from version 0.6.0 (built and tested on GitHub's ARM machines). |
+| `...-linux-musl-*.tar.gz` | Alpine and the Docker images made from it, x86-64 and ARM64: the programs for a server ([how](docs/server.md#on-alpine)). |
 
 <p align="center">
   <picture>

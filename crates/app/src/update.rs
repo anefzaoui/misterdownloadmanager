@@ -30,7 +30,7 @@ pub enum Next {
 /// its names, [`Install::assets`]: the one for this build's own processor, x64, ARM64 or 32-bit,
 /// and Windows 7's own files for its build) and the signature of the release's checksum list.
 pub fn asset_for(install: Install, version: &str, assets: &[(String, String)]) -> Option<String> {
-    asset_of(install, Arch::THIS, WINDOWS_7, version, assets)
+    pick(install.assets(version), assets)
 }
 
 /// Whether this copy should offer, once, to become the regular one: it is Windows 7's build
@@ -79,14 +79,16 @@ fn asset_of(
     version: &str,
     assets: &[(String, String)],
 ) -> Option<String> {
+    pick(install.assets_of(arch, windows_7, version), assets)
+}
+
+/// The first of `names` the release has, when its checksum list is signed.
+fn pick(names: Vec<String>, assets: &[(String, String)]) -> Option<String> {
     let has = |n: &str| assets.iter().any(|(a, _)| a == n);
     if !(has("SHA256SUMS.txt") && has("SHA256SUMS.txt.sig")) {
         return None;
     }
-    install
-        .assets_of(arch, windows_7, version)
-        .into_iter()
-        .find(|n| has(n))
+    names.into_iter().find(|n| has(n))
 }
 
 /// Where update files are kept until the next start.

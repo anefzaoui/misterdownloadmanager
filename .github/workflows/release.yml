@@ -880,6 +880,40 @@ jobs:
           name: ${{ matrix.arch == 'x64' && 'linux' || format('linux-{0}', matrix.arch) }}
           path: target/dist/*
 
+  linux-musl:
+    # For Alpine and the Docker images made from it (build-musl.sh): built in Docker, x86-64 and
+    # ARM64 each on a runner of its own. As Windows 7's, its failure doesn't stop the release: its
+    # files are in the release when it built.
+    name: linux-musl-${{ matrix.arch }}
+    needs: geo
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: geo-data
+          path: crates/geo/data
+
+      - name: tar.gz, tried on a clean Alpine
+        run: bash tools/installer/build-musl.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-musl-${{ matrix.arch }}
+          path: target/dist/*
+
   macos:
     needs: geo
     runs-on: macos-latest
@@ -932,8 +966,8 @@ jobs:
       (needs.signing.outputs.policy == '' || needs.sign-windows-installers.result == 'success')
     # Windows 7's build (windows7) as another processor's: publish waits for it to finish (or time
     # out, 90 minutes), and its failure doesn't stop the release (always() above): its files are in
-    # the release when it built.
-    needs: [signing, windows, windows7, sign-windows-installers, extension, linux, macos]
+    # the release when it built. The same goes for musl's (linux-musl).
+    needs: [signing, windows, windows7, sign-windows-installers, extension, linux, linux-musl, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

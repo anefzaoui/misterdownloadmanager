@@ -127,6 +127,21 @@ The command line talks to it as to a desktop MDM, with the same data folder:
 `MDM_DATA_DIR=~/mdm-server misterdownloadmanager-cli status` (once `api on`), `pair`, and adding
 an address: `misterdownloadmanager /d https://example.com/file.zip`.
 
+### On Alpine
+
+Alpine, and the Docker images made from it, use musl in place of glibc: take
+`...-linux-musl-x86_64.tar.gz` (or `...-linux-musl-arm64.tar.gz`) from the release, the others
+don't start there. It needs three small packages:
+
+```sh
+apk add ca-certificates libgcc libstdc++
+tar -xzf MisterDownloadManager-*-linux-musl-x86_64.tar.gz
+./MisterDownloadManager-*-linux-musl-x86_64/misterdownloadmanager-cli get https://example.com/file.zip
+```
+
+It's made for servers and the command line. The helpers MDM can fetch for itself elsewhere (yt-dlp,
+ffmpeg, Node.js) are built for glibc: install them from Alpine's own packages.
+
 ## Send downloads from your browser
 
 In the browser extension's menu, under **Send downloads to**:
