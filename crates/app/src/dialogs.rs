@@ -8799,6 +8799,184 @@ impl QueuePick {
     }
 }
 
+/// What the user chose in a repair prompt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RepairDecision {
+    Safe,
+    Unsafe,
+}
+
+/// Ask how to repair an unfinished download that stopped as changed on a validator-less
+/// server. Safe re-downloads every saved byte; unsafe keeps sampled good bytes behind a second
+/// confirmation and marks the result unverified.
+pub struct RepairChoice {
+    pub id: u64,
+    file: String,
+    saved: u64,
+    missing: u64,
+    confirm_unsafe: bool,
+}
+
+impl RepairChoice {
+    pub fn new(id: u64, file: String, offer: mdm_engine::RepairOffer) -> Self {
+        RepairChoice {
+            id,
+            file,
+            saved: offer.saved,
+            missing: offer.missing,
+            confirm_unsafe: false,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn requires_unsafe_confirmation(&self) -> bool {
+        self.confirm_unsafe
+    }
+
+    /// Start on the unsafe confirmation step (offscreen screenshot hook).
+    pub fn requiring_unsafe_confirmation(mut self) -> Self {
+        self.confirm_unsafe = true;
+        self
+    }
+
+    /// The unsafe button: the first click asks for confirmation, the second chooses it.
+    fn unsafe_clicked(&mut self) -> Outcome<RepairDecision> {
+        if self.confirm_unsafe {
+            Outcome::Done(RepairDecision::Unsafe)
+        } else {
+            self.confirm_unsafe = true;
+            Outcome::Open
+        }
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<RepairDecision> {
+        if crate::app::phone::active(ctx) {
+            return Outcome::Closed;
+        }
+        let key = format!("repair-download-{}", self.id);
+        let extra = grow_extra(ctx, &key);
+        let title = crate::i18n::t("Repair download");
+        let file = crate::i18n::isolate(&self.file);
+        let saved = model::size(self.saved);
+        let missing = model::size(self.missing);
+        let total = model::size(self.saved + self.missing);
+        let confirm = self.confirm_unsafe;
+        let mut want_unsafe = false;
+        let text = if confirm {
+            crate::i18n::t(
+                "Unsafe repair keeps bytes it did not check. The file may stay damaged or mix two versions, and stays unverified unless a checksum verifies it. Repair anyway?",
+            )
+            .to_owned()
+        } else {
+            format!(
+                "{}\n\n{}\n\n{}",
+                crate::i18n::fmt(crate::i18n::t("Repair {file}?"), &[("file", &file)]),
+                crate::i18n::fmt(
+                    crate::i18n::t(
+                        "Saved: {saved}. Missing: {missing}. Safe repairs up to {total} again, verifying every saved byte and keeping none unchecked."
+                    ),
+                    &[("saved", &saved), ("missing", &missing), ("total", &total),],
+                ),
+                crate::i18n::t(
+                    "Unsafe saves bandwidth: it fetches only detected damage and missing ranges, but may leave damage and marks the result unverified.",
+                ),
+            )
+        };
+        let out = question(
+            ctx,
+            &key,
+            title,
+            [580.0, 230.0 + extra],
+            false,
+            winui::BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let lines = winui::paragraph(
+                    &p,
+                    o.x + 16.0,
+                    o.y + 20.0,
+                    &text,
+                    winui::TEXT(),
+                    o.x + 564.0,
+                    13.0,
+                );
+                grow_to(ui.ctx(), &key, lines, 5);
+                let by = (20.0 + lines as f32 * 16.0 + 12.0).max(165.0) + extra;
+                if confirm {
+                    let yes = winui::button(
+                        ui,
+                        r(o, 16.0, by, 200.0, 23.0),
+                        "Repair anyway",
+                        ButtonKind::Normal,
+                        false,
+                        None,
+                    )
+                    .clicked();
+                    let no = winui::button(
+                        ui,
+                        r(o, 224.0, by, 110.0, 23.0),
+                        "Cancel",
+                        ButtonKind::Default,
+                        false,
+                        None,
+                    )
+                    .clicked();
+                    if no || winui::escape_pressed(ui) || winui::enter_pressed(ui) {
+                        Outcome::Closed
+                    } else if yes {
+                        Outcome::Done(RepairDecision::Unsafe)
+                    } else {
+                        Outcome::Open
+                    }
+                } else {
+                    let safe = winui::button(
+                        ui,
+                        r(o, 16.0, by, 190.0, 23.0),
+                        "Verify all (safe)",
+                        ButtonKind::Default,
+                        false,
+                        None,
+                    )
+                    .clicked();
+                    let unsafe_ = winui::button(
+                        ui,
+                        r(o, 214.0, by, 210.0, 23.0),
+                        "Repair with unchecked bytes",
+                        ButtonKind::Normal,
+                        false,
+                        None,
+                    )
+                    .clicked();
+                    let cancel = winui::button(
+                        ui,
+                        r(o, 432.0, by, 132.0, 23.0),
+                        "Cancel",
+                        ButtonKind::Normal,
+                        false,
+                        None,
+                    )
+                    .clicked();
+                    if cancel || winui::escape_pressed(ui) {
+                        Outcome::Closed
+                    } else if safe || winui::enter_pressed(ui) {
+                        Outcome::Done(RepairDecision::Safe)
+                    } else if unsafe_ {
+                        want_unsafe = true;
+                        Outcome::Open
+                    } else {
+                        Outcome::Open
+                    }
+                }
+            },
+        );
+        if want_unsafe {
+            self.unsafe_clicked()
+        } else {
+            out
+        }
+    }
+}
+
 /// A question with Yes / No (deleting a queue…). `Done` on Yes.
 pub struct Confirm {
     title: &'static str,
@@ -10365,6 +10543,26 @@ impl GroupDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The unsafe repair choice takes two separate clicks before it can start.
+    #[test]
+    fn unsafe_repair_needs_a_second_confirmation() {
+        let mut choice = RepairChoice::new(
+            1,
+            "archive.part".into(),
+            mdm_engine::RepairOffer {
+                saved: 1_000,
+                missing: 500,
+            },
+        );
+        assert!(!choice.requires_unsafe_confirmation());
+        assert!(matches!(choice.unsafe_clicked(), Outcome::Open));
+        assert!(choice.requires_unsafe_confirmation());
+        assert!(matches!(
+            choice.unsafe_clicked(),
+            Outcome::Done(RepairDecision::Unsafe)
+        ));
+    }
 
     /// #3391: Open on an extracted and removed archive answers with the folder its files went
     /// to only while that is a folder on the disk; else with the archive's own path, which is

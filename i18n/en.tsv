@@ -5988,6 +5988,22 @@
 #. event log entry: a file or folder inside a torrent was renamed (Torrent → Files..., Rename); {name} its new name
 #. {name} = a file name (keep the braces as they are)
 	Renamed to {name}	Renamed to {name}
+#. button in a dialog box
+	Repair anyway	Repair anyway
+#. text in a dialog box
+	Repair download	Repair download
+#. button in a dialog box
+	Repair with unchecked bytes	Repair with unchecked bytes
+#. text in a dialog box
+	Repair {file}?	Repair {file}?
+#. text in the download list (sizes, speeds, status)
+	Repaired	Repaired
+#. text in the download list (sizes, speeds, status)
+	Repaired without checking every byte: damage may remain. Verify a checksum to confirm the file	Repaired without checking every byte: damage may remain. Verify a checksum to confirm the file
+#. text in the download list (sizes, speeds, status)
+	Repaired: every saved byte was downloaded again and verified	Repaired: every saved byte was downloaded again and verified
+#. text in the download list (sizes, speeds, status)
+	Repaired; the checksum verified the file	Repaired; the checksum verified the file
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
 	Replace asterisk to	Replace asterisk to
@@ -6206,6 +6222,8 @@
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 	Saved to {file}.	Saved to {file}.
+#. text in a dialog box
+	Saved: {saved}. Missing: {missing}. Safe repairs up to {total} again, verifying every saved byte and keeping none unchecked.	Saved: {saved}. Missing: {missing}. Safe repairs up to {total} again, verifying every saved byte and keeping none unchecked.
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -8565,6 +8583,10 @@
 #. where a download's server is: not known (no address seen)
 #. where a download's server is: an address the location table doesn't place
 	unknown	unknown
+#. text in a dialog box
+	Unsafe repair keeps bytes it did not check. The file may stay damaged or mix two versions, and stays unverified unless a checksum verifies it. Repair anyway?	Unsafe repair keeps bytes it did not check. The file may stay damaged or mix two versions, and stays unverified unless a checksum verifies it. Repair anyway?
+#. text in a dialog box
+	Unsafe saves bandwidth: it fetches only detected damage and missing ranges, but may leave damage and marks the result unverified.	Unsafe saves bandwidth: it fetches only detected damage and missing ranges, but may leave damage and marks the result unverified.
 #. text in phonesystem.rs
 #. the phone's queue page: a failed download is tried again with no limit
 	Until it works	Until it works
@@ -8574,6 +8596,8 @@
 #. text in phone.rs
 #. the phone's Browser page, under "The browser is coming soon"
 	Until then, share a link from any browser to Mister Download Manager, or copy it and tap Add link.	Until then, share a link from any browser to Mister Download Manager, or copy it and tap Add link.
+#. text in the download list (sizes, speeds, status)
+	Unverified	Unverified
 #. button in the Options window; text in phoneoptions.rs
 #. button (short): move the account up the list (accounts are asked in the list's order)
 	Up	Up
@@ -8781,9 +8805,13 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Venezuela	Venezuela
+#. text in the download list (sizes, speeds, status)
+	Verified	Verified
 #. text in the Checksum window
 #. both verbs: Verify = check the file now; Close = close the window
 	Verify	Verify
+#. button in a dialog box
+	Verify all (safe)	Verify all (safe)
 #. window title in the Checksum window; text in the Checksum window; text in phonedl.rs
 	Verify checksum	Verify checksum
 #. text in the download list (sizes, speeds, status)

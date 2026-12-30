@@ -44,7 +44,37 @@ A Rapidgator download that stopped because its link expired or was refused waits
 
 ## When the file changed on the server
 
-If the site replaced the file with a new version, the parts MDM has don't fit any more. Right-click the download and choose **Redownload** to start again from the beginning. A finished file is only replaced when the new download completes.
+If the site replaced the file with a new version, the parts MDM has don't fit any more. On a site
+that gives an ETag, Last-Modified date or digest, MDM can tell this at once and stops with **the
+file changed on the server**. Right-click → **Redownload** starts again from the beginning; a
+finished file is only replaced when the new download completes.
+
+On a site that gives no validators (many CDNs), MDM can only catch a mismatch when it compares
+new bytes with the bytes already on disk. When that check fails, MDM now asks how to repair the
+unfinished download instead of choosing for you:
+
+- **Verify all (safe)** — the default. Downloads every saved byte again to verify it against the
+  server, then continues. This keeps nothing unchecked, but uses roughly one full file of extra
+  traffic (the same as a Redownload).
+- **Repair with unchecked bytes (unsafe)** — for when you want to save bandwidth. It fetches only
+  the detected damage and the ranges still missing. It may miss damage outside the compared
+  bytes or mix two versions of the file; the download is marked **Unverified** unless a checksum
+  verifies it. This choice needs a second confirmation.
+- **Cancel** leaves the part file, the resume state and the changed-file error untouched.
+
+If you know the file's checksum, give it in **Verify checksum…** (or `--checksum` on the command
+line) before repairing: a checksum that matches clears **Unverified**; one that doesn't stops the
+download and keeps the data. A mismatch in a state that has validators, points to a different
+address, or differs in more than a quarter of the compared bytes is refused rather than repaired.
+
+When a mismatch is detected, MDM writes a small diagnostic report beside the resume state
+(`<file>.mdm.json.diag.json`). It records the failing offset, request ranges, response headers,
+HTTP version, connection id, exact peer IP and port, bytes read and response checksums, and
+recent connection events.
+Cookies, authorization headers and file contents are left out. Attach it to a bug report if the
+same file keeps failing after connection drops. See
+[Reconnect corruption after connection loss](reconnect-corruption.md) for what the logs and
+bounded probes found.
 
 ## When resuming isn't possible
 

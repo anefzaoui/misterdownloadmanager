@@ -581,6 +581,11 @@ enum Cmd {
         /// Continue from the address itself, never through a debrid account (see `get`).
         #[arg(long)]
         direct: bool,
+        /// Repair a mismatch before resuming: "safe" downloads every saved byte again to verify
+        /// it; "unsafe" keeps sampled good bytes, may leave damage, and marks the result
+        /// unverified. Without it, a mismatch stops strictly.
+        #[arg(long, value_parser = ["safe", "unsafe"])]
+        repair: Option<String>,
         /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the system's settings; outside Windows the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY
         /// variables first), or
@@ -591,8 +596,9 @@ enum Cmd {
         #[arg(long, value_parser = parse_proxy)]
         proxy: Option<Proxy>,
     },
-    /// Re-check an unfinished download's bytes on disk against the server's copy, and leave only
-    /// the ranges that differ (and what wasn't downloaded yet) to fetch again.
+    /// Repair an unfinished download's state in place for the next resume. Safe (the default)
+    /// marks every saved byte to download again; `--unsafe` keeps sampled good bytes and leaves
+    /// only detected damage and missing ranges to fetch, marking the result unverified.
     Repair {
         /// The `<file>.mdm.json` next to the unfinished download.
         state: PathBuf,
@@ -623,6 +629,14 @@ enum Cmd {
         /// The network adapter every connection goes through (see `resume`).
         #[arg(long)]
         adapter: Option<String>,
+        /// The finished file must have this hash: hex MD5 / SHA-1 / SHA-256 / SHA-512 / CRC32,
+        /// optionally named ("sha256:…"). Saved with the state for the following resume.
+        #[arg(long, value_parser = parse_checksum)]
+        checksum: Option<mdm_engine::verify::Hash>,
+        /// Unsafe salvage: keep sampled good bytes and fetch only detected damage and missing
+        /// ranges. May leave undetected damage; the result is marked unverified.
+        #[arg(long = "unsafe")]
+        unsafe_mode: bool,
     },
 }
 
@@ -2243,10 +2257,16 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             cookie,
             checksum,
             direct,
+            repair,
             ..
         } => {
             let base_opts = Options {
                 checksum,
+                repair: match repair.as_deref() {
+                    Some("safe") => Some(mdm_engine::RepairMode::Safe),
+                    Some("unsafe") => Some(mdm_engine::RepairMode::Unsafe),
+                    _ => None,
+                },
                 ..opts(connections.unwrap_or(Options::default().max_connections))
             };
             let headers = build_headers(&headers, referer, user_agent, cookie)?;
@@ -2263,8 +2283,37 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 // Download::resume says what is wrong with it.
                 Err(_) => base_opts,
             };
+            let offer_state = state.clone();
+            let offer_opts = opts.clone();
             let dl = Download::resume(state, headers, opts)?;
-            watch(dl, json).await
+            let result = watch(dl, json).await;
+            if let Err(e) = &result
+                && matches!(
+                    e.downcast_ref::<mdm_engine::Error>(),
+                    Some(mdm_engine::Error::FileChanged)
+                )
+                && let Ok(Some(offer)) = mdm_engine::repair_offer(&offer_state, &offer_opts)
+            {
+                if json {
+                    emit(json!({
+                        "event": "repair_offer",
+                        "saved": offer.saved,
+                        "missing": offer.missing,
+                    }));
+                } else {
+                    eprintln!("Repair options:");
+                    eprintln!(
+                        "  safe: verify every saved byte by downloading it again, then continue (up to {}):\n    {NAME} resume --repair safe \"{}\"",
+                        mb(offer.missing + offer.saved),
+                        offer_state.display()
+                    );
+                    eprintln!(
+                        "  unsafe: repair only detected damage and missing ranges (saves bandwidth; may leave damage; result stays unverified):\n    {NAME} resume --repair unsafe \"{}\"",
+                        offer_state.display()
+                    );
+                }
+            }
+            result
         }
         Cmd::Repair {
             state,
@@ -2272,10 +2321,15 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             referer,
             user_agent,
             cookie,
+            checksum,
             direct,
+            unsafe_mode,
             ..
         } => {
-            let base_opts = opts(Options::default().max_connections);
+            let base_opts = Options {
+                checksum,
+                ..opts(Options::default().max_connections)
+            };
             let headers = build_headers(&headers, referer, user_agent, cookie)?;
             let opts = match mdm_engine::state::ResumeState::load(&state) {
                 Ok(saved) => {
@@ -2286,22 +2340,39 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 // repair_state says what is wrong with it.
                 Err(_) => base_opts,
             };
-            let r = mdm_engine::repair_state(&state, headers, opts).await?;
+            let mode = if unsafe_mode {
+                mdm_engine::RepairMode::Unsafe
+            } else {
+                mdm_engine::RepairMode::Safe
+            };
+            let r = mdm_engine::repair_state(&state, headers, opts, mode).await?;
             if json {
                 let ranges: Vec<_> = r.ranges.iter().map(|&(a, b)| json!([a, b])).collect();
-                emit(json!({ "ranges": ranges, "again": r.again, "missing": r.missing }));
+                emit(json!({
+                    "mode": if r.mode == mdm_engine::RepairMode::Safe { "safe" } else { "unsafe" },
+                    "ranges": ranges,
+                    "again": r.again,
+                    "missing": r.missing,
+                    "unverified": r.unverified,
+                }));
+            } else if r.mode == mdm_engine::RepairMode::Safe {
+                println!(
+                    "safe repair: all {} will be downloaded again to verify every saved byte; resume with:\n  {NAME} resume \"{}\"",
+                    mdm_engine::disk::human(r.again),
+                    state.display()
+                );
             } else if r.ranges.is_empty() {
                 println!("nothing to repair: the bytes on disk are the server's");
             } else {
                 let listed: Vec<_> = r.ranges.iter().map(|&(a, b)| format!("{a}-{b}")).collect();
                 println!(
-                    "{} in {} range(s) differ from the server and will be fetched again: {}",
+                    "unsafe repair: {} in {} range(s) will be fetched again: {}",
                     mdm_engine::disk::human(r.again),
                     r.ranges.len(),
                     listed.join(", ")
                 );
                 println!(
-                    "{} left to download; resume with:\n  {NAME} resume \"{}\"",
+                    "{} left to download; the result stays unverified; resume with:\n  {NAME} resume \"{}\"",
                     mdm_engine::disk::human(r.missing),
                     state.display()
                 );
@@ -3410,6 +3481,9 @@ async fn watch(dl: Download, json: bool) -> anyhow::Result<()> {
                 if let Some(u) = unchecked {
                     done["size_unchecked"] = json!(u);
                 }
+                if out.repair_unverified {
+                    done["repair_unverified"] = json!(true);
+                }
                 emit(done);
             } else {
                 println!(
@@ -3419,6 +3493,11 @@ async fn watch(dl: Download, json: bool) -> anyhow::Result<()> {
                 );
                 for w in warning.as_deref().into_iter().chain(unchecked) {
                     eprintln!("warning: {w}");
+                }
+                if out.repair_unverified {
+                    eprintln!(
+                        "warning: repaired from unchecked bytes; verify the file's checksum or archive"
+                    );
                 }
             }
             Ok(())
@@ -4779,6 +4858,8 @@ mod tests {
             "cloudflare-https",
             "--adapter",
             "Ethernet",
+            "--repair",
+            "unsafe",
         ])
         .unwrap();
         match cli.cmd {
@@ -4786,13 +4867,32 @@ mod tests {
                 checksum: Some(checksum),
                 dns: Some(dns),
                 adapter: Some(adapter),
+                repair: Some(repair),
                 ..
             } => {
                 assert_eq!(adapter, "Ethernet");
                 assert_eq!(dns, expected_dns);
                 assert_eq!(checksum, expected_checksum);
+                assert_eq!(repair, "unsafe");
             }
-            _ => panic!("expected Cmd::Resume with checksum, dns, and adapter"),
+            _ => panic!("expected Cmd::Resume with checksum, dns, adapter and repair"),
+        }
+        let cli = Cli::try_parse_from([
+            NAME,
+            "repair",
+            "test.mdm.json",
+            "--unsafe",
+            "--checksum",
+            sha256_str,
+        ])
+        .unwrap();
+        match cli.cmd {
+            Cmd::Repair {
+                unsafe_mode: true,
+                checksum: Some(checksum),
+                ..
+            } => assert_eq!(checksum, expected_checksum),
+            _ => panic!("expected Cmd::Repair with unsafe and checksum"),
         }
     }
 

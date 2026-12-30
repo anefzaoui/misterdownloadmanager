@@ -209,13 +209,10 @@ pub struct Options {
     /// when resuming a download"): servers that stamp every answer with a new date would
     /// otherwise make each resume start over. Only an ETag then tells a changed file.
     pub ignore_mtime: bool,
-    /// On a resume whose server gives nothing to tell the file by (no ETag, date or digest),
-    /// when what is on disk differs from the server's copy at some of the places compared
-    /// (`download::compare_kept`), fetch only those ranges again instead of stopping with
-    /// "the file changed on the server" (a server or proxy served a wrong part, #1661's
-    /// sibling for an unfinished download). A file that differs at every place is still
-    /// refused as another file. On by default; off: any difference stops the resume.
-    pub repair_mismatches: bool,
+    /// An explicit repair chosen for this resume (none: strict; a mismatch stops). Safe
+    /// re-downloads every saved byte; unsafe keeps sampled good bytes and marks the result
+    /// unverified.
+    pub repair: Option<RepairMode>,
     /// Give the finished file the server's date (IDM: "Set file creation date as provided by
     /// the server"): created and modified times from `Last-Modified`.
     pub server_time: bool,
@@ -376,7 +373,7 @@ impl Default for Options {
             shed_slow: true,
             host_limits: None,
             ignore_mtime: false,
-            repair_mismatches: true,
+            repair: None,
             server_time: false,
             replace_existing: false,
             ftp_passive: true,
@@ -1467,6 +1464,8 @@ pub struct Snapshot {
     /// hash's kind. The file is kept: a server's hash may be of the object as it stores it, not
     /// of what it sent. A hash the user gave, or a published one, fails the download instead.
     pub checksum_warning: Option<crate::verify::Algo>,
+    /// Done after an unsafe repair without a checksum confirming the file: bytes may remain damaged.
+    pub repair_unverified: bool,
     /// Its other addresses (`Options::mirrors`, #1693) and how each is doing; empty without.
     pub mirrors: Vec<crate::mirrors::MirrorView>,
 }
@@ -2206,6 +2205,9 @@ pub struct Outcome {
     /// The server never said the file's size, not even asked again: whether all of it arrived
     /// couldn't be checked (#2222; its log says so).
     pub size_unchecked: bool,
+    /// An unsafe repair kept bytes it did not check and no matching checksum verified the
+    /// finished file.
+    pub repair_unverified: bool,
 }
 
 /// A running download.
@@ -2264,7 +2266,7 @@ impl Download {
             move |shared, cancel| {
                 let (opts, rules) = opts.for_a_job();
                 run(
-                    run_resume_repaired(saved, state_file, headers, opts, shared.clone(), cancel),
+                    run_resume(saved, state_file, headers, opts, shared.clone(), cancel),
                     rules,
                     shared,
                 )
@@ -2306,7 +2308,7 @@ impl Download {
                 };
                 match found {
                     Found::State(Ok(saved)) => {
-                        run_resume_repaired(*saved, state_file, req.headers, opts, sh, cancel).await
+                        run_resume(*saved, state_file, req.headers, opts, sh, cancel).await
                     }
                     Found::State(Err(e)) => Err(Error::BadState(e)),
                     Found::Unavailable(dir) => Err(Error::DestinationUnavailable(dir)),
@@ -2360,7 +2362,7 @@ impl Download {
                 match found {
                     Some(Found::State(Ok(saved))) if saved.url == req.url => {
                         sh.event("Continuing the download this name was left by");
-                        run_resume_repaired(*saved, state_file, req.headers, opts, sh, cancel).await
+                        run_resume(*saved, state_file, req.headers, opts, sh, cancel).await
                     }
                     _ if crate::ftp::is_ftp(&req.url) => run_fresh_ftp(req, opts, sh, cancel).await,
                     _ => run_fresh(req, opts, sh, cancel, kept).await,
@@ -2403,6 +2405,7 @@ impl Download {
                 finishing: None,
                 kept: None,
                 checksum_warning: None,
+                repair_unverified: false,
                 mirrors: Vec::new(),
             }),
             seen: Default::default(),
@@ -2423,6 +2426,7 @@ impl Download {
             mirrors: Default::default(),
             decode: Default::default(),
             wanted: Default::default(),
+            diag: Default::default(),
         });
         let task = tokio::spawn(f(shared.clone(), cancel.clone()));
         Download {
@@ -2631,6 +2635,148 @@ struct Shared {
     /// How many connections it keeps open, changed while it runs (#2687,
     /// [`Download::set_connections`]), and which are open.
     wanted: crate::wanted::Wanted,
+    /// Bounded request/answer summary written beside the state if a mismatch stops a resume.
+    diag: Diag,
+}
+
+/// Bounded request/response summary kept for a mismatch report; never bodies or request headers.
+#[derive(Default)]
+struct Diag {
+    responses: Mutex<std::collections::VecDeque<serde_json::Value>>,
+    mismatches: Mutex<Vec<serde_json::Value>>,
+}
+
+const DIAG_RESPONSES: usize = 64;
+const DIAG_MISMATCHES: usize = 8;
+const DIAG_EVENTS: usize = 24;
+
+impl Diag {
+    fn response(&self, conn: Option<WorkerId>, from: u64, to: u64, head: &Head) {
+        let h = &head.headers;
+        let text = |name: header::HeaderName| header_text(h, name);
+        let entry = serde_json::json!({
+            "host": head.url.host_str(),
+            "range": [from, to],
+            "status": head.status.as_u16(),
+            "http": head.version,
+            "conn": conn,
+            "peer_ip": head.from.map(|a| a.ip().to_string()),
+            "peer_port": head.from.map(|a| a.port()),
+            "content_range": text(header::CONTENT_RANGE),
+            "content_length": head.len,
+            "etag": text(header::ETAG),
+            "last_modified": text(header::LAST_MODIFIED),
+        });
+        let mut q = self.responses.lock().unwrap();
+        if q.len() >= DIAG_RESPONSES {
+            q.pop_front();
+        }
+        q.push_back(entry);
+    }
+
+    fn begin(&self, conn: WorkerId) -> DiagRead<'_> {
+        DiagRead {
+            diag: self,
+            conn,
+            bytes: 0,
+            hash: 0xcbf2_9ce4_8422_2325,
+        }
+    }
+
+    fn end(&self, conn: WorkerId, bytes: u64, hash: u64) {
+        let mut q = self.responses.lock().unwrap();
+        if let Some(entry) = q.iter_mut().rev().find(|e| {
+            e.get("conn").and_then(serde_json::Value::as_u64) == Some(conn as u64)
+                && e.get("bytes").is_none()
+        }) {
+            entry["bytes"] = serde_json::json!(bytes);
+            entry["checksum"] = serde_json::json!(format!("fnv64:{hash:016x}"));
+        }
+    }
+
+    fn mismatch(&self, kind: &str, at: u64, from: u64, to: u64, detail: serde_json::Value) {
+        let mut m = self.mismatches.lock().unwrap();
+        if m.len() >= DIAG_MISMATCHES {
+            m.remove(0);
+        }
+        m.push(serde_json::json!({
+            "kind": kind,
+            "at": at,
+            "from": from,
+            "to": to,
+            "detail": detail,
+        }));
+    }
+}
+
+/// Counts the body bytes and checksum of one response; records them when the body is dropped.
+struct DiagRead<'a> {
+    diag: &'a Diag,
+    conn: WorkerId,
+    bytes: u64,
+    hash: u64,
+}
+
+impl DiagRead<'_> {
+    fn feed(&mut self, chunk: &[u8]) {
+        self.bytes += chunk.len() as u64;
+        for &b in chunk {
+            self.hash ^= u64::from(b);
+            self.hash = self.hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+}
+
+impl Drop for DiagRead<'_> {
+    fn drop(&mut self) {
+        self.diag.end(self.conn, self.bytes, self.hash);
+    }
+}
+
+impl Shared {
+    fn write_diag(&self, state_file: &Path) {
+        let Ok(saved) = ResumeState::load(state_file) else {
+            return;
+        };
+        let responses: Vec<serde_json::Value> = self
+            .diag
+            .responses
+            .lock()
+            .unwrap()
+            .iter()
+            .cloned()
+            .collect();
+        let mismatches: Vec<serde_json::Value> = self.diag.mismatches.lock().unwrap().clone();
+        let events: Vec<String> = {
+            let v = self.view.lock().unwrap();
+            v.events
+                .iter()
+                .rev()
+                .take(DIAG_EVENTS)
+                .rev()
+                .map(|e| e.text.chars().take(240).collect())
+                .collect()
+        };
+        let segments: Vec<serde_json::Value> = saved
+            .segments
+            .iter()
+            .map(|s| serde_json::json!({"start": s.start, "cursor": s.cursor, "end": s.end}))
+            .collect();
+        let report = serde_json::json!({
+            "version": 1,
+            "state": {
+                "size": saved.size,
+                "downloaded": saved.downloaded(),
+                "segments": segments,
+            },
+            "mismatches": mismatches,
+            "responses": responses,
+            "events": events,
+        });
+        if let Ok(bytes) = serde_json::to_vec_pretty(&report) {
+            let _ = std::fs::write(crate::state::diag_path(state_file), bytes);
+        }
+    }
 }
 
 impl Shared {
@@ -3015,6 +3161,8 @@ pub(crate) struct Head {
     /// The address that sent it: the server's, or the proxy's when one carried the request
     /// (`crate::server`, #954).
     pub(crate) from: Option<std::net::SocketAddr>,
+    /// HTTP version the server answered with (for mismatch diagnostics).
+    pub(crate) version: String,
 }
 
 impl Head {
@@ -3025,6 +3173,7 @@ impl Head {
             url: resp.url().clone(),
             len: resp.content_length(),
             from: resp.remote_addr(),
+            version: format!("{:?}", resp.version()),
         }
     }
 }
@@ -4406,7 +4555,16 @@ async fn run_fresh(
     verify_part(shared, &dest, checksum.as_ref()).await?;
     let (file, size) = decode_part(shared, file, &dest, size, checksum.as_ref()).await?;
     let replace = replaces(&req.dest, &opts);
-    let out = finish(shared, file, &dest, size, stamp, replace, opts.keep_state)?;
+    let out = finish(
+        shared,
+        file,
+        &dest,
+        size,
+        stamp,
+        replace,
+        opts.keep_state,
+        false,
+    )?;
     Ok(Outcome {
         size_unchecked,
         ..out
@@ -4441,11 +4599,12 @@ async fn open_destination(
         Some(size) => disk::promise(folder, size).await?,
         None => None,
     };
-    let (dest, reservation, file) = match dest {
+    let (dest, reservation, file, lock) = match dest {
         Destination::File(p) => {
             let r = naming::reserve(p).ok_or_else(|| Error::InUse(p.clone()))?;
+            let lock = state_lock_for(&state_path(p), p)?;
             let file = crate::docs::create_truncate(&naming::part_path(p))?;
-            (p.clone(), r, file)
+            (p.clone(), r, file, lock)
         }
         Destination::Dir(dir) => {
             let name = name();
@@ -4480,6 +4639,7 @@ async fn open_destination(
         Held {
             _name: reservation,
             _space: promise,
+            _lock: lock,
         },
         file,
     ))
@@ -4490,6 +4650,7 @@ async fn open_destination(
 struct Held {
     _name: naming::Reservation,
     _space: Option<disk::Promise>,
+    _lock: crate::state::StateLock,
 }
 
 /// `name` in `dir`, or the next free numbered name (`naming::unique_path`; with `replace`, a file
@@ -4499,7 +4660,7 @@ fn claim_free(
     dir: &Path,
     name: &str,
     replace: bool,
-) -> Result<(PathBuf, naming::Reservation, File), Error> {
+) -> Result<(PathBuf, naming::Reservation, File, crate::state::StateLock), Error> {
     let mut attempt = 0;
     loop {
         let dest = if replace {
@@ -4508,9 +4669,17 @@ fn claim_free(
             naming::unique_path(dir, name)
         };
         if let Some(r) = naming::reserve(&dest) {
+            let lock = match state_lock_for(&state_path(&dest), &dest) {
+                Ok(lock) => lock,
+                Err(Error::InUse(_)) if attempt < 100 => {
+                    attempt += 1;
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
             // Read too: reconnecting connections re-read their last bytes (overlap check).
             match crate::docs::create_new(&naming::part_path(&dest)) {
-                Ok(file) => return Ok((dest, r, file)),
+                Ok(file) => return Ok((dest, r, file, lock)),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists && attempt < 100 => {}
                 Err(e) => return Err(e.into()),
             }
@@ -4652,17 +4821,51 @@ async fn run_fresh_ftp(
     };
     verify_part(shared, &dest, opts.checksum.as_ref()).await?;
     let replace = replaces(&req.dest, &opts);
-    finish(shared, file, &dest, size, stamp, replace, opts.keep_state)
+    finish(
+        shared,
+        file,
+        &dest,
+        size,
+        stamp,
+        replace,
+        opts.keep_state,
+        false,
+    )
 }
 
 async fn run_resume(
     saved: ResumeState,
     state_file: PathBuf,
-    mut headers: HeaderMap,
+    headers: HeaderMap,
     opts: Options,
     shared: Arc<Shared>,
     cancel: CancellationToken,
 ) -> Result<Outcome, Error> {
+    let diag_shared = shared.clone();
+    let diag_state = state_file.clone();
+    let result = run_resume_inner(saved, state_file, headers, opts, shared, cancel).await;
+    if matches!(result, Err(Error::FileChanged)) {
+        diag_shared.write_diag(&diag_state);
+    }
+    result
+}
+
+async fn run_resume_inner(
+    saved: ResumeState,
+    state_file: PathBuf,
+    mut headers: HeaderMap,
+    mut opts: Options,
+    shared: Arc<Shared>,
+    cancel: CancellationToken,
+) -> Result<Outcome, Error> {
+    if let Some(mode) = opts.repair.take() {
+        repair_state_with_cancel(&state_file, headers.clone(), opts.clone(), mode, &cancel).await?;
+        let saved = ResumeState::load(&state_file).map_err(Error::BadState)?;
+        return Box::pin(run_resume_inner(
+            saved, state_file, headers, opts, shared, cancel,
+        ))
+        .await;
+    }
     let mut opts = opts.with_jar();
     if saved.asked_as_mdm
         && let Some(agent) = opts.agent_fallback.take()
@@ -4696,9 +4899,12 @@ async fn run_resume(
         return Err(bad("does not belong to the file it names"));
     }
     // Stopped a moment ago and still saving (#1328): it goes on from the state saved last.
-    let saved = match after_settling(&Destination::File(saved.dest.clone()), &cancel).await? {
-        true => ResumeState::load(&state_file).map_err(Error::BadState)?,
-        false => saved,
+    let settled = after_settling(&Destination::File(saved.dest.clone()), &cancel).await?;
+    let _state_lock = state_lock_for(&state_file, &saved.dest)?;
+    let saved = if settled {
+        ResumeState::load(&state_file).map_err(Error::BadState)?
+    } else {
+        saved
     };
     // It may be asked at once where its way led, without the addresses before.
     let mut opts = opts.after_https(saved.came_over_https);
@@ -4727,6 +4933,7 @@ async fn run_resume(
             size: saved.size,
             checksum_warning: None,
             size_unchecked: false,
+            repair_unverified: saved.repair_unverified,
         });
     }
     // The download began there: no credentials over plain HTTP if that was HTTPS.
@@ -4924,163 +5131,114 @@ async fn run_resume(
         .flatten()
         .and_then(|lm| httpdate::parse_http_date(&lm).ok());
     let keep = ctx.opts.keep_state;
+    let repaired_unverified = saved.repair_unverified;
     segmented(ctx, saved, None).await?;
     verify_part(&shared, &dest, checksum.as_ref()).await?;
     let (file, size) = decode_part(&shared, file, &dest, size, checksum.as_ref()).await?;
-    finish(&shared, file, &dest, size, stamp, replace, keep)
+    let checksum_verified =
+        checksum.is_some() && shared.view.lock().unwrap().checksum_warning.is_none();
+    finish(
+        &shared,
+        file,
+        &dest,
+        size,
+        stamp,
+        replace,
+        keep,
+        repaired_unverified && !checksum_verified,
+    )
 }
 
-/// [`run_resume`], and when it stops with `Error::FileChanged` on a server that gives nothing
-/// to tell the file by (no ETag, date or digest), with `Options::repair_mismatches` the bytes
-/// on disk are checked: damaged bytes of the same file are fetched again (only those ranges)
-/// and the resume goes on. Another file, or another address's copy, still stops it.
-async fn run_resume_repaired(
-    saved: ResumeState,
-    state_file: PathBuf,
-    headers: HeaderMap,
-    opts: Options,
-    shared: Arc<Shared>,
-    cancel: CancellationToken,
-) -> Result<Outcome, Error> {
-    let (file, head, opt, sh, tok) = (
-        state_file.clone(),
-        headers.clone(),
-        opts.clone(),
-        shared.clone(),
-        cancel.clone(),
-    );
-    match run_resume(saved, state_file, headers, opts, shared, cancel).await {
-        Err(Error::FileChanged) if opt.repair_mismatches => {
-            if !repair_after_mismatch(&file, &head, &opt, &sh, &tok).await {
-                return Err(Error::FileChanged);
-            }
-            let saved = ResumeState::load(&file).map_err(Error::BadState)?;
-            run_resume(saved, file, head, opt, sh, tok).await
-        }
-        other => other,
-    }
+/// What a resume that stopped as changed can offer for a validator-less unfinished download.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RepairOffer {
+    /// Bytes already on disk.
+    pub saved: u64,
+    /// Bytes still missing.
+    pub missing: u64,
 }
 
-/// After a resume stopped with `FileChanged`: whether the bytes on disk are damaged bytes of
-/// the same file, and if so repairs the state file to fetch again only the ranges that differ
-/// (`repair_state`). True only when something was repaired; another file (every place probed
-/// differs), a changed address (`bytes_from` isn't the file's address), validators that tell
-/// the file, or a probe that failed all leave the refusal as it was.
-async fn repair_after_mismatch(
-    state_file: &Path,
-    headers: &HeaderMap,
-    opts: &Options,
-    shared: &Shared,
-    cancel: &CancellationToken,
-) -> bool {
-    let Ok(saved) = ResumeState::load(state_file) else {
-        return false;
-    };
-    // Bytes that came from another address than the file's now: the copy there may be another
-    // one, which `compare_kept` refuses (`the same file at a new address`).
-    if let Some(from) = &saved.bytes_from
-        && *from != saved.final_url
-    {
-        return false;
+/// The repair offer for a state whose resume stopped with `Error::FileChanged`, or None when
+/// the state is not eligible: no saved bytes, validators/digests that can tell the file, a
+/// different source address, a form POST, a browser-like connection, or a non-HTTP download.
+pub fn repair_offer(state_file: &Path, opts: &Options) -> Result<Option<RepairOffer>, Error> {
+    let saved = ResumeState::load(state_file).map_err(Error::BadState)?;
+    if state_file != state_path(&saved.dest) || !repair_eligible(&saved, opts) {
+        return Ok(None);
     }
-    if !supported(&saved.final_url)
+    let have = saved.downloaded();
+    Ok(Some(RepairOffer {
+        saved: have,
+        missing: saved.size.saturating_sub(have),
+    }))
+}
+
+/// Whether a state may be offered repair: some bytes saved, HTTP(S) without a form POST or a
+/// browser-like connection, bytes from its own current address, and no validators or digests
+/// that can tell the file's version.
+fn repair_eligible(saved: &ResumeState, opts: &Options) -> bool {
+    if opts.post.is_some()
+        || !supported(&saved.final_url)
         || crate::ftp::is_ftp(&saved.final_url)
         || saved.browser_like
-        || opts.post.is_some()
+        || saved
+            .bytes_from
+            .as_ref()
+            .is_some_and(|from| *from != saved.final_url)
     {
         return false;
     }
-    let mut v = saved.validators.clone();
-    if opts.ignore_mtime {
-        v.last_modified = None;
-    }
-    if !(v.etag.is_none() && v.last_modified.is_none() && v.digests.is_empty() && !v.by_copies()) {
-        return false;
-    }
-    let part = naming::part_path(&saved.dest);
-    let Ok(file) = crate::docs::open_rw(&part) else {
-        return false;
-    };
-    if !file.metadata().is_ok_and(|m| m.len() == saved.size) {
-        return false;
-    }
-    let opts = opts.clone().with_jar().after_https(saved.came_over_https);
-    let seen = Arc::new(crate::server::ServerSeen::default());
-    let Ok(client) = client(&opts, &saved.final_url, &AsGet::default(), &seen) else {
-        return false;
-    };
-    let headers = scoped_headers(headers, &saved.url, &saved.final_url);
-    // Small probes at the places the comparison checks: if any agrees with the server, the
-    // disk's bytes are this file's (some damaged); if all differ, it is another file.
-    let mut agreed = false;
-    for (from, to) in crate::kept::pieces(&saved.segments, opts.cap()) {
-        let len = (to - from).min(REPAIR_PROBE);
-        match probe_disk(
-            &client,
-            &saved.final_url,
-            &headers,
-            &opts,
-            &file,
-            from,
-            len,
-            saved.size,
-            cancel,
-        )
-        .await
-        {
-            Ok(None) => {
-                agreed = true;
-                break;
-            }
-            Ok(Some(_)) => {}
-            Err(_) => return false,
-        }
-    }
-    if !agreed {
-        return false;
-    }
-    match repair_state_with_cancel(state_file, headers, opts, cancel).await {
-        Ok(report) if !report.ranges.is_empty() => {
-            let bytes = report.again;
-            shared.event(format!(
-                "The bytes on disk differ from the server's at {}: {} fetched again",
-                range_list(&report.ranges),
-                disk::human(bytes)
-            ));
-            true
-        }
-        _ => false,
-    }
+    let v = &saved.validators;
+    !(v.etag.is_some() || v.last_modified.is_some() || !v.digests.is_empty() || v.by_copies())
+        && saved.downloaded() > 0
+}
+
+/// The state's exclusive writer lock, or `Error::InUse` naming the file whose state is held.
+fn state_lock_for(state_file: &Path, owner: &Path) -> Result<crate::state::StateLock, Error> {
+    crate::state::StateLock::acquire(state_file)?.ok_or_else(|| Error::InUse(owner.to_owned()))
+}
+
+/// How a damaged unfinished download is repaired.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum RepairMode {
+    /// Safe: every saved byte is downloaded again, so no unchecked byte can survive.
+    Safe,
+    /// Unsafe: only sampled damage and missing ranges are fetched; the rest stays unverified.
+    Unsafe,
 }
 
 /// What [`repair_state`] found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RepairReport {
-    /// Bytes on disk that differ from the server's copy (file order, disjoint): fetched again on
-    /// the next resume.
+    /// How the state was repaired.
+    pub mode: RepairMode,
+    /// Ranges marked to fetch again (file order, disjoint).
     pub ranges: Vec<(u64, u64)>,
     /// Their bytes in all.
     pub again: u64,
     /// Bytes still to download once the state is repaired (the ranges above and what was never
     /// downloaded yet).
     pub missing: u64,
+    /// True when the repair kept bytes it did not check (`Unsafe`).
+    pub unverified: bool,
 }
 
-/// Re-check an unfinished download's bytes on disk against the server's copy, for a state whose
-/// server gives nothing to tell the file by and where resuming would stop as "the file changed
-/// on the server": the places compared (`kept::pieces`) are checked, and the ranges that differ
-/// (expanded to their edges) are left to fetch again, the rest of what is on disk kept. The
-/// state file is rewritten in place only when something differed; the download then resumes
-/// normally (also from the app).
+/// Repair an unfinished download whose server gives nothing to tell the file by, where resuming
+/// would otherwise stop as "the file changed on the server".
 ///
-/// A file that differs at every place compared is refused as another file (`Error::FileChanged`)
-/// and the state is left as it was.
+/// `RepairMode::Safe` resets every saved byte to fetch again, so no unchecked byte survives.
+/// `RepairMode::Unsafe` compares the sampled places and overlap checks, keeps the bytes that
+/// agree, and leaves only the differing ranges (expanded to their edges) to fetch again; it
+/// marks the state unverified and refuses a state that differs in more than a quarter of the
+/// sampled places (`Error::FileChanged`). The state file is rewritten in place for the following
+/// resume, also from the app.
 pub async fn repair_state(
     state_file: &Path,
     headers: HeaderMap,
     opts: Options,
+    mode: RepairMode,
 ) -> Result<RepairReport, Error> {
-    repair_state_with_cancel(state_file, headers, opts, &CancellationToken::new()).await
+    repair_state_with_cancel(state_file, headers, opts, mode, &CancellationToken::new()).await
 }
 
 /// [`repair_state`], stopping when `cancel` is cancelled.
@@ -5088,6 +5246,7 @@ async fn repair_state_with_cancel(
     state_file: &Path,
     headers: HeaderMap,
     opts: Options,
+    mode: RepairMode,
     cancel: &CancellationToken,
 ) -> Result<RepairReport, Error> {
     let bad = |what: &str| Error::BadState(format!("{}: {what}", state_file.display()));
@@ -5095,6 +5254,7 @@ async fn repair_state_with_cancel(
     if state_file != state_path(&saved.dest) {
         return Err(bad("does not belong to the file it names"));
     }
+    let _state_lock = state_lock_for(state_file, &saved.dest)?;
     if !supported(&saved.final_url) || crate::ftp::is_ftp(&saved.final_url) {
         return Err(bad("only an HTTP or HTTPS download can be re-checked"));
     }
@@ -5106,19 +5266,50 @@ async fn repair_state_with_cancel(
     if file.metadata()?.len() != saved.size {
         return Err(bad("part file has the wrong size"));
     }
+    if !repair_eligible(&saved, &opts) {
+        return Err(Error::FileChanged);
+    }
+    if mode == RepairMode::Safe {
+        let all = saved.size;
+        saved.segments = vec![crate::planner::SavedSegment {
+            start: 0,
+            cursor: 0,
+            end: all,
+        }];
+        saved.repair_unverified = false;
+        if opts.checksum.is_some() {
+            saved.checksum = opts.checksum.clone();
+        }
+        saved.write(state_file)?;
+        return Ok(RepairReport {
+            mode,
+            ranges: (all > 0).then_some((0, all)).into_iter().collect(),
+            again: all,
+            missing: all,
+            unverified: false,
+        });
+    }
     let opts = opts.with_jar().after_https(saved.came_over_https);
     let seen = Arc::new(crate::server::ServerSeen::default());
     let client = client(&opts, &saved.final_url, &AsGet::default(), &seen)?;
     let headers = scoped_headers(&headers, &saved.url, &saved.final_url);
     let url = saved.final_url.clone();
     let ranges = repair_disk(&client, &url, &headers, &opts, &mut saved, &file, cancel).await?;
-    if !ranges.is_empty() {
+    let was_unverified = saved.repair_unverified;
+    let old_checksum = saved.checksum.clone();
+    saved.repair_unverified = true;
+    if opts.checksum.is_some() {
+        saved.checksum = opts.checksum.clone();
+    }
+    if !ranges.is_empty() || !was_unverified || saved.checksum != old_checksum {
         saved.write(state_file)?;
     }
     Ok(RepairReport {
+        mode,
         again: ranges.iter().map(|(a, b)| b - a).sum(),
         missing: saved.size - saved.downloaded(),
         ranges,
+        unverified: true,
     })
 }
 
@@ -5408,6 +5599,7 @@ async fn decode_part(
 /// Flush and rename the part file to its final name. With `replace` (`Options::replace_existing`)
 /// a file at `dest` is replaced now, as the download completes. With `keep`
 /// (`Options::keep_state`), its last resume state is handed back ([`Snapshot::kept`]).
+#[allow(clippy::too_many_arguments)]
 fn finish(
     shared: &Shared,
     file: Arc<File>,
@@ -5416,6 +5608,7 @@ fn finish(
     stamp: Option<std::time::SystemTime>,
     replace: bool,
     keep: bool,
+    repair_unverified: bool,
 ) -> Result<Outcome, Error> {
     shared.every_byte_in();
     shared.set_state(State::Completing);
@@ -5518,11 +5711,13 @@ fn finish(
     }
     let _ = std::fs::remove_file(state);
     let checksum_warning = shared.view.lock().unwrap().checksum_warning;
+    shared.view.lock().unwrap().repair_unverified = repair_unverified;
     Ok(Outcome {
         path: dest,
         size,
         checksum_warning,
         size_unchecked: false,
+        repair_unverified,
     })
 }
 
@@ -8205,7 +8400,7 @@ async fn receive_all(
                 if let Some(cap) = ctx.opts.cap().filter(|c| overlap < *c && ctx.ftp.is_none()) {
                     to = to.min(from - overlap + cap);
                 }
-                request(ctx, target, from - overlap, to).await?
+                request(ctx, target, from - overlap, to, Some(id)).await?
             }
         };
         // One of our connections to the server until its body ends: a busy server's refused
@@ -8238,7 +8433,13 @@ enum Received {
 /// `GET` bytes `[from, to)`; checks the server returned exactly that range of the same file.
 /// From a new address, nothing is taken before its copy is told for the download's file: by its
 /// first answer, which costs nothing, else by comparing what is on disk with it.
-async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body, Error> {
+async fn request(
+    ctx: &Ctx,
+    target: &Target,
+    from: u64,
+    to: u64,
+    conn: Option<WorkerId>,
+) -> Result<Body, Error> {
     if target.mirror.is_some() {
         let asked = std::time::Instant::now();
         let body = request_mirror(ctx, target, from, to).await?;
@@ -8248,17 +8449,17 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
     // Another connection may have found the address ended and gone on to the next one.
     let target = ctx.newest(target);
     if ctx.vouched(&target) {
-        return Ok(request_part(ctx, &target, from, to).await?.body);
+        return Ok(request_part(ctx, &target, from, to, conn).await?.body);
     }
     if ctx.may_tell(&target) {
-        let answer = request_part(ctx, &target, from, to).await?;
+        let answer = request_part(ctx, &target, from, to, conn).await?;
         if ctx.tells_same(&answer) {
             ctx.vouch(&target, &answer.at, None);
             return Ok(answer.body);
         }
     }
     let target = compare_kept(ctx, target).await?;
-    Ok(request_part(ctx, &target, from, to).await?.body)
+    Ok(request_part(ctx, &target, from, to, conn).await?.body)
 }
 
 /// How many bytes one probe reads to find where the disk and the server stop agreeing
@@ -8278,22 +8479,6 @@ fn disk_runs(segments: &[crate::planner::SavedSegment]) -> Vec<(u64, u64)> {
         }
     }
     runs
-}
-
-/// `ranges` sorted, disjoint, empty ones left out.
-fn merge_ranges(mut ranges: Vec<(u64, u64)>) -> Vec<(u64, u64)> {
-    ranges.sort_unstable();
-    let mut out: Vec<(u64, u64)> = Vec::with_capacity(ranges.len());
-    for (s, e) in ranges {
-        if s >= e {
-            continue;
-        }
-        match out.last_mut() {
-            Some(last) if s <= last.1 => last.1 = last.1.max(e),
-            _ => out.push((s, e)),
-        }
-    }
-    out
 }
 
 /// GET bytes `[from, to)` of the file (`size` bytes) to compare the disk with: a 206 for exactly
@@ -8355,15 +8540,6 @@ async fn disk_bytes(file: &File, at: u64, len: usize) -> Result<Vec<u8>, Error> 
     Ok(tokio::task::spawn_blocking(move || read_at(&file, at, len))
         .await
         .expect("reader panicked")?)
-}
-
-/// `ranges` as a log's text: each byte range and its size.
-fn range_list(ranges: &[(u64, u64)]) -> String {
-    ranges
-        .iter()
-        .map(|&(a, b)| format!("{a}-{b} ({})", disk::human(b - a)))
-        .collect::<Vec<_>>()
-        .join(", ")
 }
 
 /// Compare `[from, from + len)` on disk with the server's copy: the first byte that differs and
@@ -8493,8 +8669,9 @@ async fn bad_right(
 /// and leave out of `saved.segments` the ranges where they differ: only those (and what was
 /// never downloaded) are fetched again. For a server that gives nothing to tell the file by,
 /// where `compare_kept` would stop the resume with "the file changed on the server" after a
-/// server or proxy served a wrong part. A file that differs at every place compared is refused
-/// as another file (`Error::FileChanged`). Returns the ranges found different, in file order.
+/// server or proxy served a wrong part. A file that differs in more than a quarter of the
+/// sampled places is refused as another file (`Error::FileChanged`). Returns the ranges found
+/// different, in file order.
 async fn repair_disk(
     client: &Client,
     url: &Url,
@@ -8546,13 +8723,14 @@ async fn repair_disk(
             clean = true;
             break;
         }
-        if differing == pieces.len() {
-            // Every place compared differs: another file on the server, not damaged bytes.
+        // One matching sample cannot prove a version with a shared prefix; refuse when more
+        // than a quarter of the sampled places differ.
+        if differing > 0 && differing * 4 > pieces.len() {
             return Err(Error::FileChanged);
         }
         let runs = disk_runs(&segments);
         let mut expanded: Vec<(u64, u64)> = Vec::new();
-        for (sf, se) in merge_ranges(seeds) {
+        for (sf, se) in crate::repair::merge_ranges(seeds) {
             if let Some(last) = expanded.last()
                 && sf >= last.0
                 && se <= last.1
@@ -8566,7 +8744,7 @@ async fn repair_disk(
             let right = bad_right(client, url, headers, opts, file, se, re, size, cancel).await?;
             expanded.push((left.min(sf), right.max(se)));
         }
-        let expanded = merge_ranges(expanded);
+        let expanded = crate::repair::merge_ranges(expanded);
         let Some(next) = crate::repair::segments_repaired(size, &segments, &expanded) else {
             clean = true;
             break;
@@ -8578,7 +8756,7 @@ async fn repair_disk(
         return Err(Error::FileChanged);
     }
     saved.segments = segments;
-    Ok(merge_ranges(bad_all))
+    Ok(crate::repair::merge_ranges(bad_all))
 }
 
 /// Compare what is on disk with the copy at `target`, a new address whose server gives nothing
@@ -8763,7 +8941,7 @@ async fn compare_piece(
     to: u64,
     same_as: Option<&Validators>,
 ) -> Result<Compared, Error> {
-    let mut answer = request_part(ctx, target, from, to).await?;
+    let mut answer = request_part(ctx, target, from, to, None).await?;
     if ctx.tells_same(&answer) {
         return Ok(Compared::Known(answer.at));
     }
@@ -8797,6 +8975,18 @@ async fn compare_piece(
         .await
         .expect("reader panicked")?;
     if ours != theirs {
+        let off = ours
+            .iter()
+            .zip(&theirs)
+            .position(|(a, b)| a != b)
+            .unwrap_or(0) as u64;
+        ctx.shared.diag.mismatch(
+            "compare",
+            from + off,
+            from,
+            to,
+            serde_json::json!({"length": theirs.len()}),
+        );
         return Err(Error::FileChanged);
     }
     // They came over the network like any: the speed limits count them.
@@ -8828,7 +9018,13 @@ struct PartAnswer {
 }
 
 /// One request of [`request`]. FTP: `REST from` and `RETR`.
-async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<PartAnswer, Error> {
+async fn request_part(
+    ctx: &Ctx,
+    target: &Target,
+    from: u64,
+    to: u64,
+    conn: Option<WorkerId>,
+) -> Result<PartAnswer, Error> {
     let asked = std::time::Instant::now();
     let _asking = Asking::new(ctx, target);
     if let Some(site) = &ctx.ftp {
@@ -8894,6 +9090,7 @@ async fn request_part(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<
         }
     };
     let took = asked.elapsed();
+    ctx.shared.diag.response(conn, from, to, &head);
     // A resumed download asks nothing before its connections: the first one's answer is the
     // first it gets (#954).
     if let Some(seen) = ctx.shared.seen.get() {
@@ -9113,7 +9310,7 @@ async fn vet_mirrors(ctx: &Ctx) {
     // The own address, when it is a new one, is told for the download's file first: that may take
     // longer than the mirrors may (a failure is met again below, and by the connections).
     if !ctx.vouched(&own) {
-        drop(request(ctx, &own, 0, 1).await);
+        drop(request(ctx, &own, 0, 1, None).await);
     }
     let ranges = crate::mirrors::sample_ranges(ctx.size);
     let compared = tokio::time::timeout(VET_WAIT, async {
@@ -9174,7 +9371,7 @@ async fn vet_mirrors(ctx: &Ctx) {
 async fn sample(ctx: &Ctx, target: &Target, ranges: &[(u64, u64)]) -> Result<Vec<u8>, Error> {
     let mut out = Vec::new();
     for &(from, to) in ranges {
-        let body = request(ctx, target, from, to).await?;
+        let body = request(ctx, target, from, to, None).await?;
         out.extend_from_slice(&take_bytes(ctx, body, (to - from) as usize).await?);
     }
     Ok(out)
@@ -10364,6 +10561,7 @@ async fn receive(
 ) -> Result<Received, Error> {
     ctx.shared.conn(id, |c| c.status = ConnStatus::Receiving);
     let mut out = Writer::new(ctx, id, from);
+    let mut trace = ctx.shared.diag.begin(id);
     // The probe's body (`whole`) is read once its part file is ready, which a phone's shared
     // storage took 2 s for: what the server sent meanwhile came in a burst, and counted from
     // the first read it made one connection "able to do" five times the server's pace. Every
@@ -10426,6 +10624,7 @@ async fn receive(
         // `complete`: the segment ended where this connection had written (a split shortened it).
         let (ended, err, complete) = match next {
             Ok(Some(mut chunk)) => {
+                trace.feed(&chunk);
                 // The response starts `verify` bytes before `from`: they must equal the disk.
                 if verify > 0 {
                     let k = verify.min(chunk.len() as u64);
@@ -10434,6 +10633,24 @@ async fn receive(
                         .await
                         .expect("reader panicked")?;
                     if disk[..] != chunk[..k as usize] {
+                        let off = disk[..k as usize]
+                            .iter()
+                            .zip(&chunk[..k as usize])
+                            .position(|(a, b)| a != b)
+                            .unwrap_or(0) as u64;
+                        ctx.shared.diag.mismatch(
+                            "overlap",
+                            at + off,
+                            from - verify,
+                            to,
+                            serde_json::json!({
+                                "overlap": verify,
+                                "k": k,
+                                "segment_from": from,
+                                "segment_to": to,
+                                "cursor": out.next(),
+                            }),
+                        );
                         out.finish(&mut pace).await?;
                         return Err(Error::FileChanged);
                     }

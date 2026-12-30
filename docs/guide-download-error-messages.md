@@ -44,9 +44,17 @@ When web pages open in the browser but MDM can't connect, a security program, fi
 
 ## The file itself
 
-- **the file changed on the server**: the site replaced the file since the download started, so the parts MDM has don't fit. Right-click → **Redownload** to start again from the beginning.
+- **the file changed on the server**: the site replaced the file since the download started, or a
+  reconnect delivered bytes that don't match what was already saved, so the parts MDM has don't
+  fit. Right-click → **Redownload** starts again from the beginning. When MDM can offer a repair
+  (a validator-less HTTP site with saved bytes), clicking **Resume** asks instead: **Verify all
+  (safe)** downloads every saved byte again and keeps nothing unchecked; **Repair with unchecked
+  bytes (unsafe)** saves traffic but may leave damage and stays **Unverified** unless a checksum
+  confirms it. Cancel leaves the file and error as they were. A mismatch writes a bounded
+  `<file>.mdm.json.diag.json` report beside the state (no cookies, authorization headers or
+  bodies); see [Reconnect corruption after connection loss](reconnect-corruption.md).
 - **the server can't send parts of the file, so it can't be resumed**: this server sends a file only whole. See [When resuming isn't possible](guide-resume-broken-download.md#when-resuming-isnt-possible).
-- **the file's SHA-256 checksum doesn't match (the data is kept; redownload it)**: the file that arrived isn't the one the checksum you gave describes. Right-click → **Redownload**.
+- **the file's SHA-256 checksum doesn't match (the data is kept; redownload it)**: the file that arrived isn't the one the checksum you gave describes. Right-click → **Redownload**. On a repaired file, a checksum that matches clears **Unverified**; this error means it did not match, so the unsafe repair cannot be treated as verified.
 
 ## Next steps
 

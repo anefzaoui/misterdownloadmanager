@@ -897,6 +897,7 @@ impl Fetch {
             finishing: None,
             kept: None,
             checksum_warning: None,
+            repair_unverified: false,
             mirrors: Vec::new(),
         }));
         let cancel = CancellationToken::new();

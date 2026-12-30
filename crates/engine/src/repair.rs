@@ -66,6 +66,22 @@ pub fn segments_for(size: u64, bad: &[(u64, u64)], overlap: u64) -> Option<Vec<S
     Some(segments)
 }
 
+/// `ranges` sorted, disjoint, empty ones left out.
+pub(crate) fn merge_ranges(mut ranges: Vec<(u64, u64)>) -> Vec<(u64, u64)> {
+    ranges.sort_unstable();
+    let mut out: Vec<(u64, u64)> = Vec::with_capacity(ranges.len());
+    for (s, e) in ranges {
+        if s >= e {
+            continue;
+        }
+        match out.last_mut() {
+            Some(last) if s <= last.1 => last.1 = last.1.max(e),
+            _ => out.push((s, e)),
+        }
+    }
+    out
+}
+
 /// The segments of a partly downloaded file (`segments`) once the bytes of `bad` ranges are
 /// fetched again: the bytes on disk that agree stay, those that fall in `bad` become missing
 /// (fetched again), and what was never downloaded stays missing. None when `bad` covers no byte
@@ -75,21 +91,13 @@ pub fn segments_repaired(
     segments: &[SavedSegment],
     bad: &[(u64, u64)],
 ) -> Option<Vec<SavedSegment>> {
-    let mut bad: Vec<(u64, u64)> = bad
-        .iter()
-        .map(|&(s, e)| (s.min(size), e.min(size)))
-        .filter(|(s, e)| s < e)
-        .collect();
-    if bad.is_empty() {
+    let merged: Vec<(u64, u64)> = merge_ranges(
+        bad.iter()
+            .map(|&(s, e)| (s.min(size), e.min(size)))
+            .collect(),
+    );
+    if merged.is_empty() {
         return None;
-    }
-    bad.sort_unstable();
-    let mut merged: Vec<(u64, u64)> = Vec::with_capacity(bad.len());
-    for (s, e) in bad {
-        match merged.last_mut() {
-            Some(last) if s <= last.1 => last.1 = last.1.max(e),
-            _ => merged.push((s, e)),
-        }
     }
     let mut good: Vec<(u64, u64)> = Vec::new();
     let mut touched = false;

@@ -41,10 +41,10 @@ pub mod wanted;
 pub use dns::{Dns, DnsChoice, DnsError};
 pub use download::{
     Destination, Download, Error, Event, FileHook, FreshCheck, FreshExpect, FreshMismatch,
-    KeptAnswer, NetKind, Options, Outcome, ProbeInfo, Proxy, RepairReport, Request, Snapshot,
-    check_fresh_address, fetch, fetch_while, fresh_link_on_page, hop_client, http_client,
-    is_bot_check, page_links, page_videos, probe, probe_kept, repair_state, scoped_headers,
-    supported,
+    KeptAnswer, NetKind, Options, Outcome, ProbeInfo, Proxy, RepairMode, RepairOffer, RepairReport,
+    Request, Snapshot, check_fresh_address, fetch, fetch_while, fresh_link_on_page, hop_client,
+    http_client, is_bot_check, page_links, page_videos, probe, probe_kept, repair_offer,
+    repair_state, scoped_headers, supported,
 };
 pub use headertext::header_value;
 pub use html::{DeclaredVideo, DeclaredVideos};

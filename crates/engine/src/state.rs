@@ -3,7 +3,7 @@
 //! Request headers (cookies, authorization) are deliberately not stored: whoever resumes the
 //! download supplies them again, so no credentials sit in the download folder.
 
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -14,6 +14,68 @@ use crate::planner::SavedSegment;
 
 /// The resume state's format (`ResumeState::version`); another is refused.
 pub const VERSION: u32 = 1;
+
+/// One lock file per resume state, kept in the system temp folder so no `.lock` file appears in
+/// the download folder. The key is the state path's canonical parent plus its file name, hashed
+/// with SHA-256.
+fn lock_path(state_file: &Path) -> PathBuf {
+    use sha2::Digest;
+    let abs = if state_file.is_absolute() {
+        state_file.to_path_buf()
+    } else {
+        std::env::current_dir().unwrap_or_default().join(state_file)
+    };
+    let parent = abs
+        .parent()
+        .and_then(|dir| dir.canonicalize().ok())
+        .unwrap_or_else(|| abs.parent().map(Path::to_path_buf).unwrap_or_default());
+    let mut key = parent.join(
+        abs.file_name()
+            .map(|name| name.to_os_string())
+            .unwrap_or_default(),
+    );
+    if cfg!(windows) {
+        key = PathBuf::from(key.to_string_lossy().to_ascii_lowercase());
+    }
+    let digest = hex::encode(sha2::Sha256::digest(key.to_string_lossy().as_bytes()));
+    std::env::temp_dir()
+        .join("mdm-state-locks")
+        .join(format!("{digest}.lock"))
+}
+
+/// The bounded diagnostic report written beside a resume state after a mismatch.
+pub fn diag_path(state_file: &Path) -> PathBuf {
+    let mut path = state_file.as_os_str().to_os_string();
+    path.push(".diag.json");
+    PathBuf::from(path)
+}
+
+/// Held while a download, resume, or repair owns `state_file`; the OS releases it if the process
+/// dies, so a stale lock never blocks the next attempt.
+pub struct StateLock {
+    _file: File,
+}
+
+impl StateLock {
+    /// Take the state's lock without waiting. `Ok(None)` when another writer holds it.
+    pub fn acquire(state_file: &Path) -> io::Result<Option<StateLock>> {
+        let path = lock_path(state_file);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(path)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Some(StateLock { _file: file })),
+            Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+            Err(std::fs::TryLockError::Error(e)) => Err(e),
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResumeState {
@@ -87,6 +149,10 @@ pub struct ResumeState {
     /// same file yet (`Ctx::vouched`). None in a state from before it was kept: not known either.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bytes_from: Option<Url>,
+    /// An unsafe repair kept bytes it did not check; kept through the resume so the result stays
+    /// visibly unverified until a checksum verifies it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub repair_unverified: bool,
 }
 
 impl ResumeState {
@@ -95,6 +161,7 @@ impl ResumeState {
             version: VERSION,
             url,
             bytes_from: Some(final_url.clone()),
+            repair_unverified: false,
             final_url,
             dest,
             size,
