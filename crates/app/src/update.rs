@@ -10,7 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use mdm_tools::update::{Arch, Install, Progress, WINDOWS_7};
+#[cfg(any(windows, test))]
+use mdm_tools::update::WINDOWS_7;
+use mdm_tools::update::{Arch, Install, Progress};
 
 /// The switch the updated copy starts with.
 pub const UPDATED: &str = "/updated";
