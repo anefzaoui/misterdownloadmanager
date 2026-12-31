@@ -83,11 +83,13 @@ function hostProblem(error) {
 // ran; "Native host has exited.": it stopped before it answered). They name no address.
 const browserWords = (error) => String((error && error.message) || error || "").trim().slice(0, 300);
 
-// `message` as it goes to the host: with the browser and the extension's version.
+// `message` as it goes to the host: with the browser and the extension's version, and without the
+// half an emoji leaves where a text was cut inside it: the host refuses the whole message for one.
 async function stamped(message) {
   const app = await APP_NAME;
   const brands = app ? [...BRANDS, app] : BRANDS;
-  return { ...message, userAgent: navigator.userAgent, brands, v: VERSION };
+  const sent = { ...message, userAgent: navigator.userAgent, brands, v: VERSION };
+  return JSON.parse(JSON.stringify(sent, (_, v) => (typeof v === "string" ? v.replace(/\p{Surrogate}/gu, "") : v)));
 }
 
 // A message to this computer's MDM, through its host: only ever this computer's, whatever "Send
@@ -190,7 +192,10 @@ async function sendDownload(kind, message) {
       let toSend = [];
       let leftOut = 0;
       if (isSingle) {
-        toSend = [message.url];
+        // A video's own plain file (#703, `direct`): the file; `url` is the page it is on. On
+        // Drive that page is the file to MDM, and `src` only the player's passing stream of it.
+        const drive = isDrive(message.url) && isDriveFile(message.url);
+        toSend = [(message.direct && !drive && message.src) || message.url];
       } else {
         const r = await currentRules();
         const patterns = typePatterns(r ? r.types : DEFAULT_TYPES);
@@ -335,7 +340,7 @@ async function remotePair(address, code) {
     const item = { url: base, token: r.body.token };
     updated.push(item);
     await ext.storage.local.set({ remotes: updated, remote: item });
-    await refreshRules();
+    await refreshRules(true);
     await showStatus();
     return { ok: true };
   }
@@ -354,7 +359,7 @@ async function remoteSelect(url) {
       await ext.storage.local.set({ status });
     }
     await ext.storage.local.set({ remote: target });
-    await refreshRules();
+    await refreshRules(true);
     await showStatus();
     return { ok: true };
   }
@@ -370,7 +375,7 @@ async function remoteForget(url) {
   const { remote } = await ext.storage.local.get({ remote: null });
   const nextRemote = remote && remote.url === url ? null : remote;
   await ext.storage.local.set({ remotes: updated, remote: nextRemote });
-  await refreshRules();
+  await refreshRules(true);
   await showStatus();
   return { ok: true };
 }
@@ -383,7 +388,7 @@ async function remoteOff() {
     await ext.storage.local.set({ status });
   }
   await ext.storage.local.set({ remote: null });
-  await refreshRules();
+  await refreshRules(true);
   await showStatus();
   return { ok: true };
 }
@@ -1000,13 +1005,25 @@ async function storedRules() {
   return rules;
 }
 
-// One question at a time: callers meanwhile get its answer.
+// One question at a time: callers meanwhile get its answer, which may be of a moment before they
+// called. It is asked anew beside a running one when the settings may have changed since: `now`
+// (they just did, or the popup opens), or the browser was left meanwhile. Callers after that share
+// the newer one.
 let asking = null;
+let askedAfter = 0;
+let rulesQuestion = 0;
+let rulesAnswered = 0;
 // When the rules were last asked for (the popup, a focus change, a page's key press): at most
 // once a second.
 let rulesAskedAt = 0;
-function refreshRules() {
-  asking = asking || askRules().finally(() => (asking = null));
+function refreshRules(now = false) {
+  if (now || !asking || askedAfter !== timesAway) {
+    askedAfter = timesAway;
+    const question = askRules().finally(() => {
+      if (asking === question) asking = null;
+    });
+    asking = question;
+  }
   return asking;
 }
 
@@ -1022,6 +1039,9 @@ const RULES_FRESH_MS = 1500;
 const RULES_AWAY_MS = 10000;
 const RULES_MAX_AGE_MS = 60000;
 let rulesMayHaveChanged = false;
+// How often the browser was left: an answer asked for before the last time says nothing of what
+// changed since.
+let timesAway = 0;
 // Kept in storage too: the worker may sleep while the browser is away.
 async function rulesAway() {
   if (!rulesMayHaveChanged) {
@@ -1050,7 +1070,12 @@ async function refreshRulesSoon(maxAgeMs = RULES_MAX_AGE_MS, force = false) {
 }
 
 async function askRules() {
+  const n = ++rulesQuestion;
+  const leftBefore = timesAway;
   const reply = await native({ rules: true });
+  // A later question was answered first: its answer stands.
+  if (n < rulesAnswered) return rules;
+  rulesAnswered = n;
   if (reply.ok && typeof reply.types === "string") {
     rules = {
       types: reply.types,
@@ -1068,7 +1093,7 @@ async function askRules() {
       at: Date.now(),
     };
     await ext.storage.local.set({ rules });
-    rulesFreshNow();
+    if (leftBefore === timesAway) rulesFreshNow();
     dbg("host-rules", { ok: reply.ok, bypassKey: reply.bypassKey, storedKey: rules.bypassKey, capture: rules.capture, opened: rules.opened, minKb: rules.minKb, magnets: rules.magnets, at: rules.at });
     await syncOpenedRule();
     return rules;
@@ -1080,7 +1105,7 @@ async function askRules() {
     rules = { types: DEFAULT_TYPES, capture: true, excludedSites: "", excludedAddresses: [], opened: false, minKb: 0, torrents: true, magnets: true, guessed: true, bypassKey: "Alt", at: Date.now() };
     // Kept as the app's are: Safari's page.js holds links by the stored copy.
     await ext.storage.local.set({ rules });
-    rulesFreshNow();
+    if (leftBefore === timesAway) rulesFreshNow();
     dbg("host-rules-fallback", { why: "no-host", bypassKey: rules.bypassKey, at: rules.at });
     return rules;
   }
@@ -1113,6 +1138,7 @@ if (ext.windows?.onFocusChanged?.addListener) {
     dbg("focus-change", { id, none });
     if (none) {
       rulesMayHaveChanged = true;
+      timesAway += 1;
       ext.storage.local.set({ rulesMayHaveChanged: true }).catch(() => {});
     } else {
       // Gaining focus implies the window lost it before: if that loss event was missed (a
@@ -1165,11 +1191,32 @@ function addressMatches(pattern, url) {
   return wildcard(p, p.includes("://") ? url : url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, ""));
 }
 
+// A site of Options' list, as typed, in the form an address's host has (mdm_ipc::capture::site_name):
+// lower case, without a pasted address's scheme, port and path or the root's dot, and a name in its
+// own script in punycode. A part holding a `*` stays as typed.
+function siteName(typed) {
+  const site = typed.trim().toLowerCase().replace(/^[^/]*:\/\//, "").split("/")[0].replace(/^([^:*]*):\d*$/, "$1").replace(/\.+$/, "");
+  return site
+    .split(".")
+    .map((part) => {
+      if (!/[^\x00-\x7f]/.test(part) || /[*:@?#\\]/.test(part)) return part;
+      try {
+        const name = new URL(`http://${part}`).hostname;
+        // Not one that turns into only dots, digits or a `*`: `*.。` would be every site.
+        return /[*%]|^[\d.]+$/.test(name) ? part : name;
+      } catch {
+        return part;
+      }
+    })
+    .join(".")
+    .replace(/\.+$/, "");
+}
+
 // A site pattern against `host`, as the app reads one (mdm_ipc::capture::panel_site_matches):
 // `*` matches anything (#759), and `*.example.com` the domain too; `example.com.` (the root's
 // dot) is `example.com`.
 function siteMatches(host, pattern) {
-  const p = pattern.trim().toLowerCase().replace(/^[^/]*:\/\//, "").split("/")[0].replace(/\.+$/, "");
+  const p = siteName(pattern);
   if (!p) return false;
   host = String(host).toLowerCase().replace(/\.+$/, "");
   return (p.startsWith("*.") && wildcard(p.slice(2), host)) || wildcard(p, host);
@@ -1178,7 +1225,7 @@ function siteMatches(host, pattern) {
 // Whether `host` is on a site of Options' list (mdm_ipc::capture::site_listed): a name without
 // `*` takes its subdomains too, as the Download panels' list does (#1049).
 function siteListed(r, host) {
-  return r.excludedSites.split(/\s+/).some((p) => p && (siteMatches(host, p) || (!p.startsWith("*") && siteMatches(host, `*.${p}`))));
+  return r.excludedSites.split(/\s+/).map(siteName).some((p) => p && (siteMatches(host, p) || (!p.startsWith("*") && siteMatches(host, `*.${p}`))));
 }
 
 // Which of Options' lists leaves `url` to the browser: "site", "address", or "" (neither).
@@ -1587,8 +1634,9 @@ const headerOf = (d, name) => ((d.responseHeaders || []).find((h) => h.name.toLo
 // Infer extension and language code from a subtitle URL and its Content-Type.
 function subMeta(url, mime) {
   const cleanMime = String(mime || "").split(";")[0].trim().toLowerCase();
-  const extMatch = /\.([a-z0-9]{2,5})$/i.exec(pathOf(url));
-  const ext = (extMatch ? extMatch[1].toLowerCase() : SUB_TYPE_EXT[cleanMime] || "vtt").slice(0, 8);
+  // Only a subtitle's own extension: a script that serves one (`subtitle.php`) says its type.
+  const extMatch = SUB_EXT.exec(pathOf(url).toLowerCase());
+  const ext = (extMatch ? extMatch[1] : SUB_TYPE_EXT[cleanMime] || "vtt").slice(0, 8);
   let lang = "";
   try {
     const u = new URL(url);
@@ -2690,6 +2738,42 @@ function playedChoice(cands, v) {
   return unsure.length ? { several: unsure.length } : {};
 }
 
+// The manifests of a frame's streams, each read once.
+const readStreams = (tab, frameId) =>
+  Promise.all(tab.items.filter((it) => it.frameId === frameId && isStream(it) && !it.info).map(async (it) => (it.info = await probe(it))));
+
+// What the page says of a player (video.js playedFacts), checked.
+function playerFacts(m) {
+  const num = (x) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 0);
+  return {
+    duration: num(m.duration),
+    live: m.live === true,
+    height: num(m.height),
+    audio: m.audio === true,
+    began: num(m.began),
+    nextBegan: num(m.nextBegan),
+    alone: m.alone === true,
+  };
+}
+
+// The stream of the video the button is over, on a page with several players (#3244: an X post and
+// the one it quotes, one frame, the quoted video's stream loaded first): the one as long as it
+// (`over`: video.js playedFacts). "" with one player or one stream, or when no length or more than
+// one says it: `streamFor`'s then, as before.
+async function streamOver(over, sender) {
+  const tabId = sender.tab && sender.tab.id;
+  const frameId = sender.frameId || 0;
+  const tab = media.get(tabId);
+  if (!over || over.alone !== false || !tab) return "";
+  if (tab.items.filter((it) => it.frameId === frameId && isStream(it)).length < 2) return "";
+  await readStreams(tab, frameId);
+  if (media.get(tabId) !== tab) return "";
+  keepMedia();
+  const v = playerFacts(over);
+  const { pick } = playedChoice(playedCandidates(tab, frameId).filter((c) => c.stream), v);
+  return pick && pick.duration > 0 && v.duration > 0 ? pick.url : "";
+}
+
 // The button's question when the page's look-up found nothing (video.js playedLook): what the
 // tab played for the video under it, from that video's frame. {played: {url, stream, ext, size,
 // height, duration}}, {several: n}, or {}.
@@ -2713,23 +2797,14 @@ async function videoPlayed(m, sender) {
     .filter((it) => /\.mp4$/i.test(pathOf(it.url)) && !/[?&](?:range|byte(?:start|end|range))=/i.test(it.url))
     .sort((a, b) => b.at - a.at).map((it) => [it.url, it])).values()].slice(0, PLAYED_FILES) : loaded.slice(-PLAYED_FILES);
   await Promise.all([
-    ...tab.items.filter((it) => mine(it) && isStream(it) && !it.info).map(async (it) => (it.info = await probe(it))),
+    readStreams(tab, frameId),
     ...files
       .filter((it) => !it.head || (story && it.head.failed))
       .map(async (it) => (it.head = (mp4Like(it) && (await mp4Head((start, len) => bytesAt(it.url, start, len)))) || { failed: true })),
   ]);
   if (media.get(tabId) !== tab) return {};
   keepMedia();
-  const num = (x) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 0);
-  const v = {
-    duration: num(m.duration),
-    live: m.live === true,
-    height: num(m.height),
-    audio: m.audio === true,
-    began: num(m.began),
-    nextBegan: num(m.nextBegan),
-    alone: m.alone === true,
-  };
+  const v = playerFacts(m);
   const seen = story ? { items: tab.items.filter((it) => mine(it) && isStream(it)), ranged: files } : tab;
   let candidates = playedCandidates(seen, frameId);
   if (story) {
@@ -3107,7 +3182,9 @@ async function fileCookies(urls, ctx, pages) {
     } catch {
       return false;
     }
-    if (hosts.has(host) || hosts.size >= JAR_HOSTS_MAX) return false;
+    // Two addresses of one host are both asked: a cookie for https only, or for one folder, is
+    // listed for the one it belongs to alone.
+    if (!hosts.has(host) && hosts.size >= JAR_HOSTS_MAX) return false;
     hosts.add(host);
     return true;
   });
@@ -3968,6 +4045,9 @@ const OPENED = {
   WMV: ["video/x-ms-wmv"],
   AVI: ["video/x-msvideo", "video/avi"],
   MKV: ["video/x-matroska"],
+  WEBM: ["video/webm"],
+  FLAC: ["audio/flac", "audio/x-flac"],
+  OPUS: ["audio/opus"],
 };
 // Drive opens an inline PDF here for its Print command. Keep the response in the viewer
 // before Chromium can turn it into an attachment, and through the normal capture callbacks.
@@ -4207,9 +4287,10 @@ function headerText(value) {
   }
 }
 
-// {name, size, mime, opened} when this answer to a page load becomes a download (or is one of
-// the files Options take though the browser would open them), else null: a page, a picture, a
-// redirect, an error, a piece of a file.
+// {name, typed, size, mime, opened} when this answer to a page load becomes a download (or is one
+// of the files Options take though the browser would open them), else null: a page, a picture, a
+// redirect, an error, a piece of a file. `typed`: the name with its answer's type, for an address
+// that says none (`/dl/12345`, `download.php`), else "".
 function answerFile(d) {
   const code = d.statusCode || 0;
   if (code < 200 || code > 299 || code === 204 || code === 205 || code === 206) return null;
@@ -4222,7 +4303,8 @@ function answerFile(d) {
   // No type: the browser guesses from the bytes (a page, mostly); a download it becomes is
   // still seen by onCreated.
   if (!attachment && !opened && (!mime || SHOWN.test(mime))) return null;
-  let name = dispositionName(headerText(cd));
+  const given = dispositionName(headerText(cd));
+  let name = given;
   if (!name) {
     try {
       name = decodeURIComponent(pathOf(d.url).split("/").pop() || "");
@@ -4231,12 +4313,14 @@ function answerFile(d) {
     }
   }
   name = name.split(/[\\/]/).pop() || "";
+  const type = !given && untyped(name) ? typeExtension(mime) : "";
+  const typed = type ? `${splitExtension(name)[0] || "download"}.${type}` : "";
   // As in the engine's coding::codings, identity leaves the length unchanged. A coding in
   // any Content-Encoding field makes the wire length unreliable for Options' minimum size.
   const coded = headers.some((h) => h.name.toLowerCase() === "content-encoding"
     && (h.value || "").split(",").some((part) => part.trim() && part.trim().toLowerCase() !== "identity"));
   const size = coded ? 0 : Number(get("content-length")) || 0;
-  return { name, size, mime, opened };
+  return { name, typed, size, mime, opened };
 }
 
 // The page loads decided here (by their first and last addresses, two minutes): the download
@@ -4285,13 +4369,20 @@ async function headersReceived(d) {
   forget(decided, 120000);
   decided.set(d.url, { at: Date.now() });
   decided.set(first, { at: Date.now() });
-  const c = await candidate(item, d.url).catch(() => null);
+  let c = await candidate(item, d.url).catch(() => null);
+  // Its address says no type Options list: its answer's may be one.
+  let guessed = false;
+  if (c && c.left === "file-type" && file.typed) {
+    const by = await candidate({ ...item, filename: file.typed }, d.url).catch(() => null);
+    guessed = Boolean(by && !by.left);
+    if (guessed) c = by;
+  }
   if (!c || c.left) {
     // A file the browser opens stays a page: there is no download to say anything about.
     if (!file.opened) leftAlone(c, item, d.url);
     return {};
   }
-  const taken = await offer(item, d.url, c.name).catch(() => false);
+  const taken = await offer(item, d.url, c.name, guessed).catch(() => false);
   if (!taken) return {};
   // A frame's or an <embed>'s file leaves its page where it is.
   if (d.type === "main_frame") closeDownloadTab(d.tabId, [first, d.url]).catch(() => {});
@@ -4766,7 +4857,10 @@ async function menuClicked(info, tab) {
     }
     // ftp links too: browsers no longer download them, MDM does.
     if (!url || !/^(https?|ftps?|ftpes):/i.test(url)) return;
-    const reply = await handOff({ url, referrer: info.pageUrl, page: info.pageUrl, incognito, storeId, explicit: true });
+    // The document it was clicked in, which the browser would name as the referrer: a frame's own
+    // address (none of its own, about:srcdoc: the page's).
+    const referrer = isWeb(info.frameUrl) ? info.frameUrl : info.pageUrl;
+    const reply = await handOff({ url, referrer, page: info.pageUrl, incognito, storeId, explicit: true });
     if (!reply.ok) explain(reply.why);
     return;
   }
@@ -5168,7 +5262,7 @@ async function videoTarget(m, page, sender) {
   // (`video-played`): goes as its `src`, a feed's or a post's too, with the page's title (the
   // only one there is for it).
   const played = playedItem(tab.id, m.played, sender.frameId || 0);
-  const src = file || (played ? played.url : "") || (post || feed || embedded ? "" : await streamFor(sender));
+  const src = file || (played ? played.url : "") || (post || feed || embedded ? "" : (await streamOver(m.over, sender)) || (await streamFor(sender)));
   if (!named && !src) return null;
   const own = named || page;
   return {
@@ -5390,6 +5484,11 @@ async function pageMessage(m, sender) {
   }
   // The bypass key held on a link: as the button went down, and at the click (page.js).
   if (m.type === "bypass" && typeof m.url === "string") {
+    // `held`: the page didn't know the chosen key yet, and says which were down.
+    if (Array.isArray(m.held)) {
+      const r = await storedRules();
+      if (!m.held.includes((r && r.bypassKey) || "Alt")) return { ok: true };
+    }
     // The same press says itself twice (`press` as the button goes down, then the click, whose
     // download may have come between them); another press on the same link, a double-click's
     // second too, is a new one, and lets its own download through.
@@ -5479,7 +5578,9 @@ async function pageMessage(m, sender) {
 
 async function popupMessage(m) {
   if (m.type === "state") {
-    const r = await refreshRules();
+    // Asked as the popup opens: right after the browser's start, the start's own question may be
+    // older than a setting just changed in MDM.
+    const r = await refreshRules(true);
     const { paused } = await ext.storage.local.get({ paused: false });
     const s = await readStatus();
     const { declined } = await ext.storage.local.get({ declined: null });
@@ -5510,13 +5611,13 @@ async function popupMessage(m) {
   }
   if (m.type === "exclude-site" && typeof m.host === "string" && m.host) {
     const reply = await native({ excludeSite: m.host });
-    await refreshRules();
+    await refreshRules(true);
     return { ok: Boolean(reply.ok) };
   }
   // The popup's Undo (#404): the site taken off the excluded sites again, as it was added.
   if (m.type === "include-site" && typeof m.host === "string" && m.host) {
     const reply = await native({ includeSite: m.host });
-    await refreshRules();
+    await refreshRules(true);
     return { ok: Boolean(reply.ok) };
   }
   // Are this site's downloads left to the browser by Options' excluded sites (#404), and is it
