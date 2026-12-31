@@ -380,7 +380,7 @@ right-to-left window.
   you say yes, and stop at the limits you set, for all torrents or for one: a share ratio, a time,
   a time without sending, or enough other seeds. They then stay in the list or leave it, their
   files kept ([safety](docs/torrent-security.md)).
-- **Debrid accounts** (Real-Debrid, AllDebrid, Premiumize, TorBox, Mega-Debrid; experimental)
+- **Debrid accounts** (Real-Debrid, AllDebrid, Premiumize, TorBox, Debrid-Link, Mega-Debrid; experimental)
   download file-host links through your own account ([how](docs/debrid.md)).
 
 **Many links, the way you work**
