@@ -5,7 +5,8 @@
 //! - or freezes: a watchdog thread sees a frame of the window run past [`FREEZE_AFTER`] and asks
 //!   for a dump of every thread while MDM is still stuck (a deadlock, an endless loop). A frame
 //!   is two timed stretches: the app's logic (commands and the clock, which egui runs alone while
-//!   the main window is minimized) and its UI. The waits between frames aren't timed, nor, on
+//!   the main window is minimized) and its UI; on Windows a third, the finished frame painted and
+//!   shown ([`show_begin`]). The waits between frames aren't timed, nor, on
 //!   macOS, the time a system Open or Save dialog is open ([`system_dialog`]) or the window
 //!   thread is back in the system's event loop with a stretch open ([`loop_seen`]).
 //!
@@ -99,10 +100,11 @@ static FRAME_START: AtomicU64 = AtomicU64::new(0);
 /// watch, and waits for the next one instead of waking twice a second (#3538, #3542).
 static WATCHDOG: OnceLock<std::thread::Thread> = OnceLock::new();
 static WATCHDOG_PARKED: AtomicBool = AtomicBool::new(false);
-/// Which stretch that is ([`LOGIC`] or [`UI`]), for the log.
+/// Which stretch that is ([`LOGIC`], [`UI`] or [`SHOW`]), for the log.
 static PART: AtomicU8 = AtomicU8::new(UI);
 const LOGIC: u8 = 0;
 const UI: u8 = 1;
+const SHOW: u8 = 2;
 /// What the current stretch is doing ([`Step`]), for the log and the report.
 static STEP: AtomicU8 = AtomicU8::new(Step::Start as u8);
 /// A freeze was reported and the window hasn't answered since.
@@ -285,12 +287,56 @@ fn hook_panics() {
     }));
 }
 
+/// A stretch's part of the frame, for the log and the report.
+fn part_label(part: u8) -> &'static str {
+    match part {
+        LOGIC => "logic",
+        SHOW => "showing",
+        _ => "UI",
+    }
+}
+
+/// The main window's finished frame is about to be painted and shown (the end of `App::ui`):
+/// eframe hands it to the graphics driver after MDM's code is done, and a driver that hangs there
+/// left a window stuck for good with no report, and Direct3D 12 again at the next start (#2729).
+/// The other windows are shown inside the UI's stretch. It ends once the window thread is back in
+/// its message loop ([`show_end`], from a message it is sent here), or as the next stretch
+/// begins. The first frame has a watch of its own (renderer.rs).
+///
+/// Windows only: a graphics driver that hangs is remembered there alone, and elsewhere showing a
+/// frame may rightly wait for as long as the window is out of sight (Wayland). Nor with nothing
+/// of MDM's on screen ([`out_of_sight`]): no frame is shown then, and eframe pauses there.
+#[cfg(windows)]
+pub fn show_begin() {
+    if !crate::renderer::drawn() || HIDDEN.load(Ordering::Acquire) {
+        return;
+    }
+    stretch_begin(SHOW);
+    step(Step::Show);
+    if !crate::win32::when_back_in_the_loop(show_end) {
+        show_end();
+    }
+}
+
+/// The frame was shown, or MDM closes (its last work, which takes as long as it takes, runs
+/// before the window thread is back in its loop). Nothing when no frame is being shown: a
+/// message that comes late, in another stretch, ends nothing.
+#[cfg(windows)]
+pub fn show_end() {
+    if PART.load(Ordering::Relaxed) == SHOW && FRAME_START.load(Ordering::Acquire) != 0 {
+        stretch_end();
+    }
+}
+
 /// The window thread starts a timed stretch. It runs, so it waits in no event loop now: a wait
 /// whose end went unseen ends here ([`loop_woke`]).
 fn stretch_begin(part: u8) {
     #[cfg(target_os = "macos")]
     watch_loop();
     loop_woke();
+    // The next frame came before the message that says the last one was shown.
+    #[cfg(windows)]
+    show_end();
     PART.store(part, Ordering::Relaxed);
     STEP.store(Step::Start as u8, Ordering::Relaxed);
     // SeqCst with the watchdog's park (`watchdog`): it sees this stretch, or is woken for it.
@@ -324,15 +370,11 @@ fn stretch_end() {
     loop_woke();
     let start = FRAME_START.swap(0, Ordering::AcqRel);
     let took = now_ms().saturating_sub(start.saturating_sub(1));
-    if start != 0 {
+    if start != 0 && PART.load(Ordering::Relaxed) != SHOW {
         crate::diskwatch::stretch(took);
     }
     if start != 0 && took >= SLOW_FRAME.as_millis() as u64 {
-        let part = if PART.load(Ordering::Relaxed) == LOGIC {
-            "logic"
-        } else {
-            "UI"
-        };
+        let part = part_label(PART.load(Ordering::Relaxed));
         let (open, closed) = dialogs_now();
         let dialog =
             if dialog_from(start - 1, open, closed, DIALOG_ON_WINDOW_THREAD) != Some(start - 1) {
@@ -351,14 +393,25 @@ fn stretch_end() {
         );
     }
     let graced = After::from_u8(GRACED.swap(0, Ordering::AcqRel));
-    if FROZEN.swap(false, Ordering::AcqRel) {
+    if !answers_again()
+        && let Some(after) = graced
+    {
+        tracing::warn!("the window answers again ({})", after.had_just());
+    }
+}
+
+/// The window answers again after a freeze that was reported: the monitor is told. Also as MDM
+/// starts again because the graphics card was lost, when the frame that froze never ends
+/// (renderer.rs). Whether there was one.
+pub fn answers_again() -> bool {
+    let froze = FROZEN.swap(false, Ordering::AcqRel);
+    if froze {
         tracing::warn!("the window answers again");
         if let Some(r) = REPORTER.get() {
             r.recovered();
         }
-    } else if let Some(after) = graced {
-        tracing::warn!("the window answers again ({})", after.had_just());
     }
+    froze
 }
 
 /// What a frame is doing, set as it goes (`step`): a freeze's log line and report name the one
@@ -402,10 +455,12 @@ pub enum Step {
     MainWindow,
     /// The dialogs and other windows.
     Dialogs,
+    /// The main window's finished frame painted and shown (Windows, [`show_begin`]).
+    Show,
 }
 
 impl Step {
-    const ALL: [Step; 18] = [
+    const ALL: [Step; 19] = [
         Step::Start,
         Step::Commands,
         Step::NetworkSettings,
@@ -424,6 +479,7 @@ impl Step {
         Step::Caption,
         Step::MainWindow,
         Step::Dialogs,
+        Step::Show,
     ];
 
     /// For the log and the report (English, as they are).
@@ -447,6 +503,7 @@ impl Step {
             Step::Caption => "the title bar's colour",
             Step::MainWindow => "drawing the main window",
             Step::Dialogs => "the dialogs",
+            Step::Show => "showing the finished frame",
         }
     }
 
@@ -989,12 +1046,12 @@ fn computers_for(
         .max_by_key(|c| c.ends())
 }
 
-/// Watch the window's frames: a stretch of one (its logic or its UI) running past FREEZE_AFTER
-/// is reported once. Time the computer spent asleep isn't counted, nor the computer's time: the
-/// first minute after it woke ([`WAKE_GRACE`]), the first three of a start with the session
-/// (`at_login`, [`LOGIN_GRACE`]) and the first minute of a stall nobody could see, every window
-/// hidden and the window thread waiting ([`HIDDEN_GRACE`]), when a stall is logged, and reported
-/// only if it lasts past them. Nor are the waits between frames (no stretch runs then), nor the
+/// Watch the window's frames: a stretch of one (its logic, its UI or, on Windows, its showing:
+/// [`show_begin`]) running past FREEZE_AFTER is reported once. Time the computer spent asleep
+/// isn't counted, nor the computer's time: the first minute after it woke ([`WAKE_GRACE`]), the
+/// first three of a start with the session (`at_login`, [`LOGIN_GRACE`]) and the first minute of a
+/// stall nobody could see, every window hidden and the window thread waiting ([`HIDDEN_GRACE`]),
+/// when a stall is logged, and reported only if it lasts past them. Nor are the waits between frames (no stretch runs then), nor the
 /// time a system dialog runs on the window thread ([`dialog_from`]: macOS), nor the time the
 /// window thread is back in the system's event loop with a stretch open ([`loop_from`]: macOS),
 /// which are logged instead.
@@ -1082,11 +1139,7 @@ fn watchdog(at_login: bool) {
         if seen.is_none_or(|(frame, _, _)| frame != start) {
             seen = Some((start, now, usage(ui)));
         }
-        let part = if PART.load(Ordering::Relaxed) == LOGIC {
-            "logic"
-        } else {
-            "UI"
-        };
+        let part = part_label(PART.load(Ordering::Relaxed));
         // The window thread seen in the system's event loop since the stretch began, or waiting
         // there now, isn't in MDM's code (macOS, `loop_seen`): counted from then. Read as one
         // with the stretch: another one that began meanwhile is the next tick's.
@@ -1314,6 +1367,8 @@ pub fn session(language: &str, dark: bool) -> Session {
 /// window ([`armed`], #1126): hidden-stall[:s] (the window thread waits, running nothing, 12 s
 /// or `s`), hidden-spin[:s] (it runs). minimized-stall[:s] and
 /// minimized-spin[:s] do the same with the main window minimized to the taskbar instead (#1481).
+/// show-stall[:s]: the window thread waits after MDM's code is done with a frame, as a graphics
+/// driver that hangs showing it does ([`showing`], #2729).
 pub fn test(what: &str) {
     if !testing() {
         return;
@@ -1348,6 +1403,7 @@ pub fn test(what: &str) {
             std::thread::sleep(Duration::from_secs(16));
         }
         "abort" => std::process::abort(),
+        "show-stall" => SHOW_STALL.store(secs, Ordering::Release),
         "hidden-stall" | "hidden-spin" | "minimized-stall" | "minimized-spin" => {
             ARMED_SPIN.store(what.ends_with("-spin"), Ordering::Relaxed);
             ARMED_SECS.store(secs, Ordering::Relaxed);
@@ -1369,6 +1425,20 @@ static ARMED_SECS: AtomicU64 = AtomicU64::new(0);
 static ARMED_SPIN: AtomicBool = AtomicBool::new(false);
 /// How long after it is asked for an armed stall comes: past the frame that hid the window.
 const ARMED_AFTER: u64 = 3_000;
+
+/// A test stall armed for the next frame shown ([`test`]): how long (s; 0: none).
+static SHOW_STALL: AtomicU64 = AtomicU64::new(0);
+
+/// The main window's frame is being painted (`clear_color`, which eframe asks for after `App::ui`
+/// and before the frame is shown): the armed test stall. A plain load otherwise.
+pub fn showing() {
+    if SHOW_STALL.load(Ordering::Acquire) == 0 {
+        return;
+    }
+    let secs = SHOW_STALL.swap(0, Ordering::AcqRel);
+    tracing::warn!("crash test: showing a frame waits {secs} s");
+    std::thread::sleep(Duration::from_secs(secs));
+}
 
 /// The window thread's armed test stall, once its time came (top of every frame's logic; a
 /// plain load otherwise).
@@ -1927,6 +1997,63 @@ mod watchdog_tests {
             ..after
         };
         assert_eq!(busy_between(before, none, 8_000).pageins, None);
+    }
+
+    /// #2729: a frame being shown is a stretch of its own, over once the window thread is back in
+    /// its message loop (not before), or as the next stretch begins; the message coming late, in
+    /// another stretch, ends nothing. In a process of its own: the stretch is the whole
+    /// process's, and other tests draw frames.
+    #[cfg(windows)]
+    #[test]
+    fn a_frame_being_shown_is_watched_until_the_message_loop() {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "crash::watchdog_tests::a_frame_being_shown_host",
+                "--ignored",
+            ])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        // It ran, and passed.
+        assert!(text.contains("1 passed"), "{}: {text}", out.status);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "run by a_frame_being_shown_is_watched_until_the_message_loop, in its own process"]
+    fn a_frame_being_shown_host() {
+        use crate::win32::message_loop_for_test as message_loop;
+        let open = || FRAME_START.load(Ordering::Acquire) != 0;
+        let part = || part_label(PART.load(Ordering::Relaxed));
+        // Before the first frame was drawn, its own watch looks: nothing here.
+        show_begin();
+        assert!(!open());
+        crate::renderer::set_drawn_for_test();
+
+        frame_begin();
+        frame_end();
+        assert!(!open());
+        show_begin();
+        assert!(open(), "a driver that hangs now is seen");
+        assert_eq!((part(), Step::now()), ("showing", Step::Show));
+        message_loop();
+        assert!(!open(), "shown");
+
+        // The next frame's logic straight after, then the message of the one before.
+        show_begin();
+        logic_begin();
+        assert_eq!((open(), part()), (true, "logic"));
+        message_loop();
+        assert!(open(), "the logic goes on");
+        logic_end();
+        assert!(!open());
+
+        // MDM closes from the frame itself.
+        show_begin();
+        show_end();
+        assert!(!open());
+        message_loop();
     }
 
     /// Every step has its label, and the store reads back as the same step.

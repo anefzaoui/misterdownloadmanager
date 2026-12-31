@@ -195,6 +195,15 @@ fn a_command_that_deadlocks_is_reported() {
     freeze_while("visible", "freeze", "Its thread was waiting", false);
 }
 
+/// #2729: a graphics driver that hangs showing the main window's finished frame, after MDM's own
+/// code is done with it, is a freeze like any other: reported, and the window answers again.
+#[cfg(windows)]
+#[test]
+#[ignore = "opens the app's windows (off-screen): needs OpenGL or Direct3D; run with --ignored"]
+fn a_driver_that_hangs_showing_a_frame_is_reported() {
+    freeze_while("visible", "show-stall", "Its thread was waiting", true);
+}
+
 /// #2537: the window thread stuck as the computer goes to sleep is the computer's: the app's
 /// own test says 3 s into a 16 s stall that the computer is going to sleep, 10 s later that it
 /// woke (as Windows' power notifications do). No report: logged (8 s after the sleep was said),
