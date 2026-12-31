@@ -26544,6 +26544,9 @@ mod duplicate_tests {
         std::fs::create_dir_all(&list).unwrap();
         std::fs::write(list.join("list"), "stream hls-English\na.ts").unwrap();
         state("Clip.m4a", page().as_str());
+        // Its state's second file (empty, as a power cut leaves a new one) goes too.
+        let second = mdm_engine::state::alt_of(&state_path(&d.join("Clip.m4a")));
+        std::fs::write(second, b"").unwrap();
         state("Clip.opus", "https://example.com/another");
 
         let items = [

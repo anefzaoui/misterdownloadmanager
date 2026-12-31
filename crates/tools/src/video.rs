@@ -1741,7 +1741,12 @@ impl Looks {
                 && !own.contains(part)
                 && state::ResumeState::load(&state).is_ok_and(|s| s.url == *page)
             {
-                own.extend([part.clone(), state]);
+                own.push(part.clone());
+                // The state's second slot too, when MDM made it.
+                if state::alt_is_ours(&state) {
+                    own.push(state::alt_of(&state));
+                }
+                own.push(state);
             }
         }
         own
