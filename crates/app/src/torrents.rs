@@ -3823,6 +3823,10 @@ mod tests {
     /// whatever the stopped start does late: Stop; Stop, Resume; Stop, Resume, Stop.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_torrent_stopped_while_it_starts_ends_as_last_clicked() {
+        #[cfg(not(windows))]
+        use crate::unix::torrent_file_identity_at as identity_at;
+        #[cfg(windows)]
+        use crate::win32::torrent_file_identity_at as identity_at;
         use futures::FutureExt;
         let data = format!("mdm-torrent-stop-tests-{}", std::process::id());
         mdm_ipc::set_data_dir(std::env::temp_dir().join(data));
@@ -3886,8 +3890,18 @@ mod tests {
             assert_eq!(started, clicks < 3, "{clicks} clicks");
             pair.session.remove(&pair.hash, false).await.unwrap();
             if clicks == 2 {
-                // Complete, started by hand to share: stopped, it leaves the session.
-                std::fs::copy(pair.tmp.path().join("source/a.bin"), &file).unwrap();
+                // Complete, started by hand to share: stopped, it leaves the session. Its bytes
+                // written into the file MDM made, not `std::fs::copy`: on macOS that brings the
+                // source's dates along, the file is then no longer known as MDM's own, and the
+                // start waits for an answer to "Use existing torrent files" (#4050).
+                let made = identity_at(&file).unwrap();
+                let whole = std::fs::read(pair.tmp.path().join("source/a.bin")).unwrap();
+                {
+                    use std::io::Write;
+                    let mut f = std::fs::OpenOptions::new().write(true).open(&file).unwrap();
+                    f.write_all(&whole).unwrap();
+                }
+                assert_eq!(identity_at(&file).unwrap(), made, "still the file MDM made");
                 let run = start();
                 let shared = || {
                     let s = run.snapshot();
