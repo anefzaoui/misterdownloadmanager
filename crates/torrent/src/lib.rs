@@ -527,7 +527,7 @@ impl Meta {
                     }
                 })
                 .collect();
-            let name = name.trim().trim_end_matches('.');
+            let name = name.trim().trim_end_matches(['.', ' ']);
             dir.join(if name.is_empty() {
                 &self.info_hash
             } else {
@@ -2799,6 +2799,35 @@ mod tests {
         }
     }
 
+    /// A torrent's own folder never ends with a dot or a space, however they are mixed: Windows
+    /// makes it without them, and the files opened under the name with them aren't found.
+    #[test]
+    fn a_torrents_folder_ends_with_no_dot_or_space() {
+        let file = |path: &str| FileEntry {
+            path: path.into(),
+            size: 1,
+            padding: false,
+        };
+        let folder = |name: &str| {
+            let meta = Meta {
+                name: name.into(),
+                info_hash: "0123456789abcdef0123456789abcdef01234567".into(),
+                files: vec![file("a.bin"), file("b.bin")],
+                piece_length: 16 * 1024,
+                torrent: Vec::new(),
+                peers: Vec::new(),
+            };
+            let folder = meta.folder_in(Path::new("dl"));
+            folder.file_name().unwrap().to_str().unwrap().to_owned()
+        };
+        assert_eq!(folder("Show ..."), "Show");
+        assert_eq!(folder("Vol. 1 ."), "Vol. 1");
+        assert_eq!(folder(" Show. . "), "Show");
+        assert_eq!(folder("...and a dot. inside"), "...and a dot. inside");
+        // Nothing left of the name: the info hash, as for an empty one.
+        assert_eq!(folder(". . ."), "0123456789abcdef0123456789abcdef01234567");
+    }
+
     /// Discussion #2746: other seeds are the trackers' count (this computer left out once it
     /// has everything) or the peers seen with the whole torrent, whichever is more.
     #[test]
@@ -3282,10 +3311,7 @@ mod tests {
         // Added by hand: asked at once, and the torrent goes on to the end.
         assert_eq!(t.add_peers(&hash, &bytes, &[at, at]).await.unwrap(), 1);
         assert_eq!(t.add_peers(&hash, &bytes, &[at]).await.unwrap(), 0, "known");
-        until("it finishes from the peer added", 30, || {
-            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
-        })
-        .await;
+        finishes(&t, &hash, "from the peer added").await;
         assert_eq!(std::fs::read(out.join("a.bin")).unwrap(), data);
         t.stop().await;
 
@@ -3310,10 +3336,7 @@ mod tests {
         // Lifted: the next add asks it (the peers named for the torrent are kept).
         t.set_banned(&[]);
         t.readd(&hash, &bytes, false).await.unwrap();
-        until("it finishes once the ban is lifted", 30, || {
-            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
-        })
-        .await;
+        finishes(&t, &hash, "once the ban is lifted").await;
         t.stop().await;
 
         // A session started with the ban has it in its blocklist: not asked either.
@@ -3390,6 +3413,98 @@ mod tests {
         );
         t.stop().await;
         seed.stop().await;
+    }
+
+    /// #2155: the web seeds a magnet link names (`ws=`) are used as a .torrent's `url-list` is:
+    /// with the peer its list of files came from gone, it downloads from its web server alone.
+    /// One on the local network isn't used.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_magnets_web_seeds_are_used() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("source");
+        std::fs::create_dir_all(&source).unwrap();
+        let data: Vec<u8> = (0..120_000u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(source.join("a.bin"), &data).unwrap();
+        let bytes = make_torrent(&source).await;
+
+        // The web seed: answers every request with the range asked for.
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let body = data.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let body = body.clone();
+                tokio::spawn(async move {
+                    let mut req = Vec::new();
+                    let mut buf = [0u8; 4096];
+                    while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match s.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => req.extend_from_slice(&buf[..n]),
+                        }
+                    }
+                    let req = String::from_utf8_lossy(&req).to_ascii_lowercase();
+                    let (from, to) = req
+                        .lines()
+                        .find_map(|l| l.strip_prefix("range: bytes=")?.split_once('-'))
+                        .map(|(a, b)| (a.parse::<usize>().unwrap(), b.parse::<usize>().unwrap()))
+                        .unwrap();
+                    let head = format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {from}-{to}/{}\r\n\
+                         Content-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len(),
+                        to + 1 - from
+                    );
+                    let _ = s.write_all(head.as_bytes()).await;
+                    let _ = s.write_all(&body[from..=to]).await;
+                });
+            }
+        });
+
+        let seed = Torrents::start(offline(&tmp.path().join("seed")))
+            .await
+            .unwrap();
+        let hash = seed
+            .add(&bytes, &source, None, Vec::new(), false)
+            .await
+            .unwrap();
+        until("the seed has it all", 15, || {
+            seed.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        let at = seed.listen_addr().unwrap();
+        let t = Torrents::start(offline(&tmp.path().join("leech")))
+            .await
+            .unwrap();
+        let link = format!(
+            "magnet:?xt=urn:btih:{hash}&dn=set&x.pe={at}&ws=http%3A%2F%2F10.0.0.1%2Ff%2F\
+             &ws=http%3A%2F%2F127.0.0.1%3A{port}%2Ff%2F"
+        );
+        let meta = t
+            .metadata(
+                &Source::magnet(&link).unwrap(),
+                Duration::from_secs(20),
+                None,
+            )
+            .await
+            .unwrap();
+        seed.stop().await;
+        let out = tmp.path().join("out");
+        t.add(&meta.torrent, &out, None, Vec::new(), false)
+            .await
+            .unwrap();
+        until("it downloads from the link's web seed", 30, || {
+            t.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+        })
+        .await;
+        assert_eq!(std::fs::read(out.join("a.bin")).unwrap(), data);
+        let used = web_seeds_of(&t.session.get(id(&hash).unwrap()).unwrap());
+        let used: Vec<&str> = used.iter().map(|w| w.url.as_str()).collect();
+        assert_eq!(used, [format!("http://127.0.0.1:{port}/f/")]);
+        t.stop().await;
     }
 
     /// The peers banned by hand join the blocklist the session reads (so they are refused when
@@ -7780,6 +7895,25 @@ mod tests {
         let deadline = std::time::Instant::now() + Duration::from_secs(secs);
         while !done() {
             assert!(std::time::Instant::now() < deadline, "never {what}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    /// Once `t`'s torrent `h` is finished; not in 30 s, it fails with how far it is and its peers.
+    async fn finishes(t: &Torrents, h: &str, what: &str) {
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        loop {
+            let s = t.stats(h);
+            if s.as_ref().is_ok_and(|s| s.phase == Phase::Finished) {
+                return;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "never finished {what}: {s:?}, peers {:?}, in librqbit {:?}",
+                t.peers(h),
+                peer_states(t, h)
+            );
+            // sleep-ok: a pause between polls, under the deadline above
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     }
