@@ -116,6 +116,8 @@ When the same file is on other servers (a project's download mirrors, say), give
 - Mirrors are for files MDM's engine downloads over HTTP or HTTPS with parts (ranges). An FTP download, a form's download, one that goes through the browser-like connection, or a server that can't send parts uses none.
 - The [command line](command-line.md)'s `get` takes them too: `--mirror <address>`, as many as you like.
 
+**Mirrors a server announces.** Some servers name other copies of a file themselves, together with its SHA-256 or SHA-512 checksum (RFC 6249). You do nothing: MDM takes parts from up to four of those copies too, after the same comparison. They must be public `https://` addresses on other servers, and none gets the site's cookies or login. MDM checks the finished file against the announced checksum. If it doesn't match, MDM downloads it once more from its own address alone, and keeps that one with a warning if it doesn't match either. The download's log names the mirrors found, used or left out. This needs an `https://` address that sends the file itself without a redirect, and no proxy. A download with mirrors of your own uses only yours.
+
 ## Resuming
 
 A download resumes where it stopped: after you stop it, after the connection drops, or after Windows or MDM crashes. MDM saves how far each part has got as it goes.

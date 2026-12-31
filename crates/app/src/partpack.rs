@@ -459,7 +459,7 @@ pub fn read(path: &Path) -> Result<Incoming, Refused> {
     let m: Manifest = serde_json::from_value(v).map_err(|_| Refused::NotPackage)?;
     let mut state: ResumeState =
         serde_json::from_value(m.resume).map_err(|_| Refused::NotPackage)?;
-    if state.version != mdm_engine::state::VERSION {
+    if !state.supported_format() {
         return Err(Refused::Newer(m.mdm_version));
     }
     if !crate::listbackup::plain_file_name(&m.file_name) {

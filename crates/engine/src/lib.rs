@@ -8,6 +8,8 @@ pub mod disk;
 pub mod dns;
 pub mod docs;
 pub mod download;
+// Public for the fuzz targets.
+pub mod duplicate;
 pub mod fault;
 pub mod folder;
 pub mod ftp;

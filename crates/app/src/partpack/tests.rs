@@ -155,6 +155,58 @@ fn a_stopped_download_moves_with_its_data_and_segments() {
     assert!(item.own.headers.is_empty() && item.context.cookies.is_none());
 }
 
+#[test]
+fn a_version_2_download_moves_with_its_retry_metadata() {
+    let here = tempfile::tempdir().unwrap();
+    let there = tempfile::tempdir().unwrap();
+    let src = stopped(here.path(), "report.bin", 300_000, &SEGS);
+    let path = state_path(&src.dest);
+    let mut saved: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let complete = here.path().join("complete.bin");
+    std::fs::write(&complete, (0..300_000).map(byte).collect::<Vec<_>>()).unwrap();
+    use mdm_engine::verify::{Algo, Hash, Origin, digest};
+    let hash = Hash {
+        algo: Algo::Sha256,
+        value: digest(&complete, Algo::Sha256).unwrap(),
+        origin: Origin::Server,
+    };
+    let retry = serde_json::json!({
+        "mode": "mixed",
+        "digest": hash
+    });
+    saved["version"] = 2.into();
+    saved["retry"] = retry.clone();
+    std::fs::write(&path, serde_json::to_vec(&saved).unwrap()).unwrap();
+    let package = here.path().join("version-2.mdmpart");
+    exported(&src, false, &package);
+
+    let inc = read(&package).unwrap();
+    assert_eq!(inc.state.version, 2);
+    assert_eq!(inc.held(), 234_000);
+    let dest = take(&inc, there.path(), &Copying::default()).unwrap();
+    let state = ResumeState::load(&state_path(&dest)).unwrap();
+    assert_eq!(state.version, 2);
+    assert_eq!(state.dest, dest);
+    let segments = SEGS.map(|(start, cursor, end)| SavedSegment { start, cursor, end });
+    assert_eq!(state.segments, segments);
+    let saved: Value = serde_json::from_slice(&std::fs::read(state_path(&dest)).unwrap()).unwrap();
+    assert_eq!(saved["retry"], retry);
+
+    let part = std::fs::read(mdm_engine::naming::part_path(&dest)).unwrap();
+    assert_eq!(part.len(), 300_000);
+    for &(start, cursor, _) in &SEGS {
+        for i in start..cursor {
+            assert_eq!(part[i as usize], byte(i), "byte {i}");
+        }
+    }
+    let item = item(&inc, 8, dest);
+    assert_eq!(
+        (item.status, item.downloaded, item.size),
+        (Status::Stopped, 234_000, Some(300_000))
+    );
+    assert!(item.from_package && item.can_start());
+}
+
 /// The person's place is never replaced: the name there already, its part file or its state
 /// make the import take the next numbered name.
 #[test]
@@ -371,6 +423,18 @@ fn a_newer_package_says_which_version_made_it() {
     });
     assert_eq!(got.unwrap_err(), Refused::Newer(Some("9.0.0".into())));
     let got = read_edited(|m, _| m["resume"]["version"] = 2.into());
+    assert!(matches!(got, Err(Refused::Newer(_))));
+}
+
+#[test]
+fn a_version_2_package_with_a_short_digest_is_refused() {
+    let got = read_edited(|m, _| {
+        m["resume"]["version"] = 2.into();
+        m["resume"]["retry"] = serde_json::json!({
+            "mode": "mixed",
+            "digest": {"algo": "Sha256", "value": "00", "origin": "server"}
+        });
+    });
     assert!(matches!(got, Err(Refused::Newer(_))));
 }
 

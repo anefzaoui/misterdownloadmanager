@@ -815,6 +815,8 @@ mod imp {
                 status: resp.status(),
                 headers: resp.headers().clone(),
                 url: url.clone(),
+                // The redirect history is unknown here, so no announced mirrors.
+                direct: false,
                 len: resp.content_length(),
                 from: resp.remote_addr(),
             };

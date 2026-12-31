@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d11fd512899eb8e8ed595caf439a6bb68c3352ec6c4facba992554258ec83c69 # shrinks to links = [("<https://m2\u{b}example/>; rel=duplicate", true)], split = false

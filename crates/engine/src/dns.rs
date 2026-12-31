@@ -289,7 +289,7 @@ pub fn parse_servers(text: &str, default_port: u16) -> Result<Vec<SocketAddr>, S
 }
 
 /// Names a public DNS can't know: they stay with the system's resolver.
-fn local_name(host: &str) -> bool {
+pub(crate) fn local_name(host: &str) -> bool {
     let host = host.trim_end_matches('.');
     !host.contains('.')
         || ["localhost", "local", "lan", "home.arpa", "internal"]
@@ -593,6 +593,7 @@ pub(crate) struct Resolver {
     /// Hosts handed on with their addresses of one IP family only (IPv4 when true): this
     /// client's download was refused by them over the other one (#1660, `Options::family`).
     family: HashMap<String, bool>,
+    public_only: bool,
 }
 
 struct Chosen {
@@ -627,7 +628,15 @@ impl Resolver {
             }),
             limit: connect_timeout.map(lookup_limit),
             family: HashMap::new(),
+            public_only: false,
         }
+    }
+
+    /// Checked after the hosts file and on every DNS answer, so a mirror's name can't lead to a
+    /// local address.
+    pub(crate) fn public_only(mut self) -> Self {
+        self.public_only = true;
+        self
     }
 
     /// This resolver, handing on only the addresses of one IP family for the hosts in `family`
@@ -646,6 +655,7 @@ impl Resolve for Resolver {
         let host = name.as_str().to_ascii_lowercase();
         let fixed = self.hosts.get(&host).cloned();
         let kept = self.family.get(&host).copied();
+        let public_only = self.public_only;
         let port = self.port;
         let dns = self.dns.clone();
         let limit = self.limit;
@@ -694,10 +704,30 @@ impl Resolve for Resolver {
                         }
                     })??,
                 };
+                let ips = if public_only {
+                    ips.into_iter().filter(is_public_destination).collect()
+                } else {
+                    ips
+                };
+                if public_only && ips.is_empty() {
+                    return Err(Box::new(DnsError::Unreachable {
+                        dns: dns.choice.label.clone(),
+                        host: host.clone(),
+                        why: "no globally reachable address".into(),
+                    })
+                        as Box<dyn std::error::Error + Send + Sync>);
+                }
+                if !public_only {
+                    found().lock().unwrap().insert(host.clone(), ips.clone());
+                }
                 // An address of the family the adapter lacks would be connected unbound (#35).
-                found().lock().unwrap().insert(host.clone(), ips.clone());
                 let ips = of_family(kept, reachable(ips, &dns.route)?);
-                let ips = reachable_first(&host, ips, port, &dns.route).await;
+                // No extra probe connections to a host another server named.
+                let ips = if public_only {
+                    ips
+                } else {
+                    reachable_first(&host, ips, port, &dns.route).await
+                };
                 // Port 0: reqwest then uses the URL's port (a non-zero port here would win).
                 let addrs: Addrs = Box::new(ips.into_iter().map(|ip| SocketAddr::new(ip, 0)));
                 Ok(addrs)
@@ -707,6 +737,75 @@ impl Resolve for Resolver {
             found
         })
     }
+}
+
+/// Globally reachable according to the IANA special purpose registries. For IPv6 forms that carry
+/// an IPv4 address, that address has to be public too.
+fn is_public_destination(ip: &IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => public_v4(*ip),
+        IpAddr::V6(ip) => {
+            let value = u128::from(*ip);
+            let mapped = value >> 32 == 0xffff;
+            let nat64 = prefix_v6(value, "64:ff9b::", 96);
+            let six_to_four = prefix_v6(value, "2002::", 16);
+            if mapped || nat64 {
+                return public_v4(std::net::Ipv4Addr::from(value as u32));
+            }
+            if six_to_four {
+                return public_v4(std::net::Ipv4Addr::from((value >> 80) as u32));
+            }
+
+            // Public IPv6 unicast is 2000::/3.
+            (value >> 125 == 1)
+                && !(prefix_v6(value, "2001::", 23) && !globally_reachable_2001(value))
+                && !prefix_v6(value, "2001:2::", 48)
+                && !prefix_v6(value, "2001:db8::", 32)
+                && !prefix_v6(value, "3fff::", 20)
+                && !prefix_v6(value, "5f00::", 16)
+        }
+    }
+}
+
+fn globally_reachable_2001(value: u128) -> bool {
+    [
+        ("2001:1::1", 128),
+        ("2001:1::2", 128),
+        ("2001:1::3", 128),
+        ("2001:3::", 32),
+        ("2001:4:112::", 48),
+        ("2001:20::", 28),
+        ("2001:30::", 28),
+    ]
+    .into_iter()
+    .any(|(network, bits)| prefix_v6(value, network, bits))
+}
+
+fn public_v4(ip: std::net::Ipv4Addr) -> bool {
+    let value = u32::from(ip);
+    let in_prefix = |network: u32, bits: u32| value >> (32 - bits) == network >> (32 - bits);
+    !(in_prefix(0x0000_0000, 8)
+        || in_prefix(0x0a00_0000, 8)
+        || in_prefix(0x6440_0000, 10)
+        || in_prefix(0x7f00_0000, 8)
+        || in_prefix(0xa9fe_0000, 16)
+        || in_prefix(0xac10_0000, 12)
+        || (in_prefix(0xc000_0000, 24) && !matches!(value, 0xc000_0009 | 0xc000_000a))
+        || in_prefix(0xc000_0200, 24)
+        || in_prefix(0xc058_6300, 24)
+        || in_prefix(0xc0a8_0000, 16)
+        || in_prefix(0xc612_0000, 15)
+        || in_prefix(0xc633_6400, 24)
+        || in_prefix(0xcb00_7100, 24)
+        || in_prefix(0xe000_0000, 3))
+}
+
+fn prefix_v6(value: u128, network: &str, bits: u32) -> bool {
+    let network = network
+        .parse::<std::net::Ipv6Addr>()
+        .expect("valid address prefix");
+    let mask = u128::MAX << (128 - bits);
+    value & mask == u128::from(network) & mask
 }
 
 /// `ips` of the family the host is kept to (`kept`: IPv4 when true; #1660, `Resolver::kept_to`);
@@ -844,6 +943,81 @@ async fn race(ips: &[IpAddr], port: u16, route: &Route) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn public_destination_filter_rejects_special_use_addresses() {
+        for ip in [
+            "127.0.0.1",
+            "10.0.0.1",
+            "100.64.0.1",
+            "169.254.169.254",
+            "172.16.0.1",
+            "192.0.2.1",
+            "192.168.1.1",
+            "198.18.0.1",
+            "203.0.113.1",
+            "224.0.0.1",
+            "::",
+            "::1",
+            "::ffff:127.0.0.1",
+            "64:ff9b::a9fe:a9fe",
+            "2002:a9fe:a9fe::1",
+            "fc00::1",
+            "fe80::1",
+            "2001:db8::1",
+            "ff02::1",
+        ] {
+            let ip = ip.parse().unwrap();
+            assert!(!is_public_destination(&ip), "{ip}");
+        }
+        for ip in [
+            "1.1.1.1",
+            "192.0.0.9",
+            "192.31.196.1",
+            "8.8.8.8",
+            "2606:4700:4700::1111",
+            "2001:3::1",
+            "2001:4:112::1",
+        ] {
+            let ip = ip.parse().unwrap();
+            assert!(is_public_destination(&ip), "{ip}");
+        }
+    }
+
+    #[tokio::test]
+    async fn public_only_resolver_filters_fixed_hosts_and_dns_answers() {
+        let fixed: IpAddr = "127.0.0.1".parse().unwrap();
+        let resolver = Resolver::new(
+            &[("mirror.test".into(), vec![fixed])],
+            443,
+            &DnsChoice::default(),
+            &[],
+            &Route::Any,
+            None,
+        )
+        .public_only();
+        let result = resolver
+            .resolve("mirror.test".parse::<Name>().unwrap())
+            .await;
+        assert!(result.is_err());
+
+        let public: IpAddr = "1.1.1.1".parse().unwrap();
+        let resolver = Resolver::new(
+            &[("mirror.test".into(), vec![fixed, public])],
+            443,
+            &DnsChoice::default(),
+            &[],
+            &Route::Any,
+            None,
+        )
+        .public_only();
+        let result = resolver
+            .resolve("mirror.test".parse::<Name>().unwrap())
+            .await
+            .unwrap()
+            .collect::<Vec<_>>();
+        assert_eq!(result, vec![SocketAddr::new(public, 0)]);
+    }
 
     #[tokio::test]
     async fn a_listening_address_wins_over_a_dead_one() {
@@ -1117,6 +1291,185 @@ mod tests {
             assert_eq!(
                 other_family("both.other.test", v6, &v6_only),
                 OtherFamily::Unreachable("Tunnel".into())
+            );
+        }
+    }
+
+    // First and last address of every block in the IANA registries, as of 23 December 2026.
+    const IANA_SPECIAL: &[(&str, &str, &str)] = &[
+        ("0.0.0.0", "False", "0.0.0.0/8"),
+        ("0.255.255.255", "False", "0.0.0.0/8"),
+        ("0.0.0.0", "False", "0.0.0.0/32"),
+        ("10.0.0.0", "False", "10.0.0.0/8"),
+        ("10.255.255.255", "False", "10.0.0.0/8"),
+        ("100.64.0.0", "False", "100.64.0.0/10"),
+        ("100.127.255.255", "False", "100.64.0.0/10"),
+        ("127.0.0.0", "False", "127.0.0.0/8"),
+        ("127.255.255.255", "False", "127.0.0.0/8"),
+        ("169.254.0.0", "False", "169.254.0.0/16"),
+        ("169.254.255.255", "False", "169.254.0.0/16"),
+        ("172.16.0.0", "False", "172.16.0.0/12"),
+        ("172.31.255.255", "False", "172.16.0.0/12"),
+        ("192.0.0.0", "False", "192.0.0.0/24"),
+        ("192.0.0.255", "False", "192.0.0.0/24"),
+        ("192.0.0.0", "False", "192.0.0.0/29"),
+        ("192.0.0.7", "False", "192.0.0.0/29"),
+        ("192.0.0.8", "False", "192.0.0.8/32"),
+        ("192.0.0.9", "True", "192.0.0.9/32"),
+        ("192.0.0.10", "True", "192.0.0.10/32"),
+        ("192.0.0.170", "False", "192.0.0.170/32"),
+        ("192.0.0.171", "False", "192.0.0.171/32"),
+        ("192.0.2.0", "False", "192.0.2.0/24"),
+        ("192.0.2.255", "False", "192.0.2.0/24"),
+        ("192.31.196.0", "True", "192.31.196.0/24"),
+        ("192.31.196.255", "True", "192.31.196.0/24"),
+        ("192.52.193.0", "True", "192.52.193.0/24"),
+        ("192.52.193.255", "True", "192.52.193.0/24"),
+        ("192.88.99.0", "", "192.88.99.0/24"),
+        ("192.88.99.255", "", "192.88.99.0/24"),
+        ("192.88.99.2", "False", "192.88.99.2/32"),
+        ("192.168.0.0", "False", "192.168.0.0/16"),
+        ("192.168.255.255", "False", "192.168.0.0/16"),
+        ("192.175.48.0", "True", "192.175.48.0/24"),
+        ("192.175.48.255", "True", "192.175.48.0/24"),
+        ("198.18.0.0", "False", "198.18.0.0/15"),
+        ("198.19.255.255", "False", "198.18.0.0/15"),
+        ("198.51.100.0", "False", "198.51.100.0/24"),
+        ("198.51.100.255", "False", "198.51.100.0/24"),
+        ("203.0.113.0", "False", "203.0.113.0/24"),
+        ("203.0.113.255", "False", "203.0.113.0/24"),
+        ("240.0.0.0", "False", "240.0.0.0/4"),
+        ("255.255.255.255", "False", "240.0.0.0/4"),
+        ("255.255.255.255", "False", "255.255.255.255/32"),
+        ("::1", "False", "::1/128"),
+        ("::", "False", "::/128"),
+        ("::ffff:0.0.0.0", "False", "::ffff:0:0/96"),
+        ("::ffff:255.255.255.255", "False", "::ffff:0:0/96"),
+        ("64:ff9b::", "True", "64:ff9b::/96"),
+        ("64:ff9b::ffff:ffff", "True", "64:ff9b::/96"),
+        ("64:ff9b:1::", "False", "64:ff9b:1::/48"),
+        (
+            "64:ff9b:1:ffff:ffff:ffff:ffff:ffff",
+            "False",
+            "64:ff9b:1::/48",
+        ),
+        ("100::", "False", "100::/64"),
+        ("100::ffff:ffff:ffff:ffff", "False", "100::/64"),
+        ("100:0:0:1::", "False", "100:0:0:1::/64"),
+        ("100::1:ffff:ffff:ffff:ffff", "False", "100:0:0:1::/64"),
+        ("2001::", "False", "2001::/23"),
+        (
+            "2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "False",
+            "2001::/23",
+        ),
+        ("2001::", "N/A", "2001::/32"),
+        ("2001:0:ffff:ffff:ffff:ffff:ffff:ffff", "N/A", "2001::/32"),
+        ("2001:1::1", "True", "2001:1::1/128"),
+        ("2001:1::2", "True", "2001:1::2/128"),
+        ("2001:1::3", "True", "2001:1::3/128"),
+        ("2001:2::", "False", "2001:2::/48"),
+        ("2001:2:0:ffff:ffff:ffff:ffff:ffff", "False", "2001:2::/48"),
+        ("2001:3::", "True", "2001:3::/32"),
+        (
+            "2001:3:ffff:ffff:ffff:ffff:ffff:ffff",
+            "True",
+            "2001:3::/32",
+        ),
+        ("2001:4:112::", "True", "2001:4:112::/48"),
+        (
+            "2001:4:112:ffff:ffff:ffff:ffff:ffff",
+            "True",
+            "2001:4:112::/48",
+        ),
+        ("2001:10::", "", "2001:10::/28"),
+        ("2001:1f:ffff:ffff:ffff:ffff:ffff:ffff", "", "2001:10::/28"),
+        ("2001:20::", "True", "2001:20::/28"),
+        (
+            "2001:2f:ffff:ffff:ffff:ffff:ffff:ffff",
+            "True",
+            "2001:20::/28",
+        ),
+        ("2001:30::", "True", "2001:30::/28"),
+        (
+            "2001:3f:ffff:ffff:ffff:ffff:ffff:ffff",
+            "True",
+            "2001:30::/28",
+        ),
+        ("2001:db8::", "False", "2001:db8::/32"),
+        (
+            "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+            "False",
+            "2001:db8::/32",
+        ),
+        ("2002::", "N/A", "2002::/16"),
+        (
+            "2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "N/A",
+            "2002::/16",
+        ),
+        ("2620:4f:8000::", "True", "2620:4f:8000::/48"),
+        (
+            "2620:4f:8000:ffff:ffff:ffff:ffff:ffff",
+            "True",
+            "2620:4f:8000::/48",
+        ),
+        ("3fff::", "False", "3fff::/20"),
+        (
+            "3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "False",
+            "3fff::/20",
+        ),
+        ("5f00::", "False", "5f00::/16"),
+        (
+            "5f00:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "False",
+            "5f00::/16",
+        ),
+        ("fc00::", "False", "fc00::/7"),
+        (
+            "fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "False",
+            "fc00::/7",
+        ),
+        ("fe80::", "False", "fe80::/10"),
+        (
+            "febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+            "False",
+            "fe80::/10",
+        ),
+    ];
+
+    #[test]
+    fn an_ipv4_address_carried_in_ipv6_decides_for_it() {
+        for (addr, public) in [
+            ("::ffff:93.184.215.14", true),
+            ("::ffff:10.1.2.3", false),
+            ("64:ff9b::93.184.215.14", true),
+            ("64:ff9b::10.1.2.3", false),
+            ("2002:5db8:d70e::1", true),
+            ("2002:0a01:0203::1", false),
+        ] {
+            let ip: IpAddr = addr.parse().unwrap();
+            assert_eq!(is_public_destination(&ip), public, "{addr}");
+        }
+    }
+
+    #[test]
+    fn the_iana_special_purpose_registries_decide_public_destinations() {
+        for &(addr, reachable, block) in IANA_SPECIAL {
+            let ip: IpAddr = addr.parse().unwrap();
+            let expected = match ip {
+                // The IPv4 address inside decides.
+                IpAddr::V6(v6) if block == "64:ff9b::/96" => {
+                    public_v4(std::net::Ipv4Addr::from(u128::from(v6) as u32))
+                }
+                _ => reachable == "True",
+            };
+            assert_eq!(
+                is_public_destination(&ip),
+                expected,
+                "{addr} in {block} (globally reachable: {reachable:?})"
             );
         }
     }

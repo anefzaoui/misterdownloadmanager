@@ -255,6 +255,7 @@ mod tests {
             status: reqwest::StatusCode::PARTIAL_CONTENT,
             headers: Default::default(),
             url: url.parse().unwrap(),
+            direct: true,
             len: None,
             from: Some((ip, 443).into()),
         };
