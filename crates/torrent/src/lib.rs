@@ -7884,6 +7884,7 @@ mod tests {
                 t.peers(h),
                 peer_states(t, h)
             );
+            // sleep-ok: a pause between polls, under the deadline above
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     }
