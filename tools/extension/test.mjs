@@ -4194,6 +4194,13 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   assert.ok(!/\.grip \{[^}]*visibility: hidden/.test(source) && !/\.pill\.bare \.grip \{ display: none/.test(source), "the grip always shows");
   const skel = /\.chip\.skel \{ width: (calc\([^)]*\)\))/.exec(source);
   assert.ok(skel && source.includes(`min-width: ${skel[1]}; text-align: center;`), "a chip at least as wide as its skeleton");
+  // #2731: and it holds still, on the chip's own colour: a white sheen going over it read as the
+  // button flashing until its quality came.
+  {
+    const rule = /\.chip\.skel \{[^}]*\}/.exec(source)[0];
+    assert.ok(!/animation|transition/.test(rule), "the skeleton doesn't move");
+    assert.ok(!/rgba\(255|#fff|white|background(-color)?:/.test(rule), "no white of its own: the chip's colour, before and after the quality");
+  }
   assert.ok(source.includes("chipFor(look, t) || (!look && video && lookingFor === video ? { skeleton: true } : null)"), "the skeleton once the look-up is set to start");
   assert.ok(source.includes('const keepRight = grip.matches(":hover") || go.matches(":hover") ? rtl : pinned.end;'), "the start kept under the pointer on the grip");
   ok("#2635: only the grip drags the button; its main part's click, tap or key downloads; the grip holds still as the quality arrives");
