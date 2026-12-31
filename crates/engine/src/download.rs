@@ -5466,7 +5466,12 @@ async fn verify_recovery(
         return Ok(None);
     }
     if matches!(retry, RetryState::OriginalOnly { .. }) {
-        return Err(Error::ChecksumMismatch(digest.algo.name()));
+        // Every byte is the original's own now: it ends as a download without mirrors does. The
+        // server's checksum may be wrong, so the file is kept with the warning (#2064); one the
+        // user gave still fails it.
+        let hash = checksum.filter(|h| h.binding()).unwrap_or(digest);
+        verify_part(shared, dest, Some(hash)).await?;
+        return Ok(None);
     }
     shared.event(format!(
         "{} checksum mismatch after using mirrors. Retrying from the original address.",

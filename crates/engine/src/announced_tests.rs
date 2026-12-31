@@ -443,10 +443,11 @@ async fn run(fault: Fault) -> Vec<String> {
         "{seen:?}, {out:?}"
     );
     if fault == Fault::BadBoth {
-        assert!(matches!(out, Err(Error::ChecksumMismatch(_))), "{out:?}");
-        assert!(!path.exists());
-        let state = ResumeState::load(&crate::state::state_path(&path)).unwrap();
-        assert!(matches!(state.retry, Some(RetryState::OriginalOnly { .. })));
+        // The original's own bytes don't match its checksum either: kept, with the warning.
+        let out = out.unwrap();
+        assert_eq!(out.checksum_warning, Some(crate::verify::Algo::Sha256));
+        assert_eq!(std::fs::read(&out.path).unwrap().len(), SIZE);
+        assert!(!crate::state::state_path(&path).exists());
     } else {
         let out = out.unwrap();
         assert!(out.checksum_warning.is_none(), "{seen:?}");
@@ -835,9 +836,29 @@ async fn the_originals_sha512_checks_the_download_and_its_clean_retry() {
     }
 }
 
+/// As without mirrors (#2064): a server that announces a wrong checksum doesn't leave the user
+/// with nothing.
 #[tokio::test]
-async fn another_mismatch_never_publishes_the_file() {
+async fn another_mismatch_keeps_the_originals_file_with_a_warning() {
     run(Fault::BadBoth).await;
+}
+
+#[tokio::test]
+async fn another_mismatch_never_publishes_the_file_when_the_user_gave_the_checksum() {
+    let lab = Lab::start(Fault::BadBoth).await;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("file.bin");
+    let opts = Options {
+        checksum: crate::verify::Hash::parse(&hex::encode(Sha256::digest(&*lab.body))),
+        ..lab.options(Fault::BadBoth)
+    };
+    assert!(opts.checksum.as_ref().is_some_and(|h| h.binding()));
+    let out = finish(Download::start(lab.request(&path), opts), &lab.seen).await;
+    assert!(matches!(out, Err(Error::ChecksumMismatch(_))), "{out:?}");
+    assert_eq!(lab.seen.lock().unwrap().restarts, 1);
+    assert!(!path.exists());
+    let state = ResumeState::load(&crate::state::state_path(&path)).unwrap();
+    assert!(matches!(state.retry, Some(RetryState::OriginalOnly { .. })));
 }
 
 #[tokio::test]
@@ -993,13 +1014,11 @@ async fn a_crash_after_the_rename_still_checks_the_announced_digest() {
                 assert!(!state.exists() && !part.exists());
             }
             AfterRename::CorruptOriginalOnly => {
-                assert!(matches!(out, Err(Error::ChecksumMismatch(_))), "{out:?}");
+                let out = out.unwrap();
+                assert_eq!(out.checksum_warning, Some(crate::verify::Algo::Sha256));
                 assert_eq!(seen.restarts, before.2, "{case:?}: no second retry");
-                assert!(
-                    !path.exists(),
-                    "{case:?}: a mismatched file is not left in its place"
-                );
-                assert!(part.exists() && state.exists());
+                assert!(std::fs::read(out.path).unwrap() == bytes);
+                assert!(!state.exists() && !part.exists());
             }
         }
     }

@@ -351,7 +351,8 @@ right-to-left window.
 - **Tries again by itself** when the network or a busy server makes a download fail
   ([Options → Connection](docs/options.md#connection)).
 - **Mirrors**: give a download other addresses of the same file and parts come from all of them,
-  each checked to be the same file ([how](docs/connections-and-speed.md#mirrors)).
+  each checked to be the same file. Copies a server announces itself are used too
+  ([how](docs/connections-and-speed.md#mirrors)).
 - **Site rules**: a User-Agent, headers, a number of connections, "connect the way a browser
   does", a proxy and a choice about unprotected (http) addresses for every download from a site
   (`*.example.com`)
