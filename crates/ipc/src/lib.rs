@@ -401,6 +401,11 @@ pub struct ExternalSub {
     pub referer: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
+    /// Known only as a file the page's player asked for (the phone's browser, which can't read a
+    /// stream's playlist as the add-on does): left out when the video lists subtitles itself, it
+    /// is one of those. Never sent: set and read in the app.
+    #[serde(skip)]
+    pub asked: bool,
 }
 
 /// A choice made in the browser's quality menu ([`Command::video_pick`]).

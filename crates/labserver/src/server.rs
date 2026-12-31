@@ -472,6 +472,7 @@ impl LabServer {
             .route("/declared", get(pages::declared))
             .route("/formpage", get(pages::formpage))
             .route("/clicknload", get(pages::click_n_load))
+            .route("/captions", get(pages::captions))
             .route("/cookie", get(pages::cookie))
             .route("/jump", get(jump))
             // `/redirect` and `/hop` for tests of what each address on the way was sent.
@@ -1037,6 +1038,8 @@ GET /page?<any of>
     csp=strict     Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self';
                    media-src 'self'; script-src 'self' (+ frame-src 'self' with iframe,
                    + connect-src 'self' and media-src blob: with hls or dash)
+GET /captions          captions only the page's player has: a <track> (de), a file its script
+    asks for (fr); the stream it plays lists none (#2736)
 GET /formpage?size=1M&name=report.zip&token=abc&with=QUERY   three forms posting to /form:
     #form (urlencoded) to /form/SIZE/NAME?seed=5, #multipart to /form/SIZE/multipart-NAME?seed=6,
     #see-other (urlencoded) to /form/SIZE/see-other-NAME?seed=7&see_other=1; each sends

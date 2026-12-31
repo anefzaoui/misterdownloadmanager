@@ -737,9 +737,14 @@ pub fn context_of(ask: &mdm_ipc::VideoLookup, cmd: &mdm_ipc::Command) -> mdm_ipc
     }
 }
 
-/// Append browser-discovered external subtitles (`ext:0`, `ext:1`, ...) into `v.subtitles`.
+/// Append browser-discovered external subtitles (`ext:0`, `ext:1`, ...) into `v.subtitles`; a
+/// file only seen asked for (`ExternalSub::asked`) not when the video lists subtitles itself.
 pub(crate) fn merge_external_subs(v: &mut Video, subs: &[mdm_ipc::ExternalSub]) {
+    let own = v.subtitles.iter().any(|t| !t.code.starts_with("ext:"));
     for (i, sub) in subs.iter().enumerate() {
+        if own && sub.asked {
+            continue;
+        }
         let code = format!("ext:{i}");
         if v.subtitles.iter().any(|t| t.code == code) {
             continue;

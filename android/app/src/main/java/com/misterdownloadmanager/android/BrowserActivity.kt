@@ -1750,9 +1750,14 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
 
     /**
      * The page's video to MDM's Download video window (its qualities), MDM in front: the first
-     * stream the page asked for (a player asks for the master playlist first), else the page.
+     * stream the page asked for (a player asks for the master playlist first), else the page;
+     * with the captions its player shows ([PageCaptions]). One at a time: a second tap while the
+     * page is asked for them, or MDM comes in front, does nothing.
      */
     private fun videoPage(t: BrowserTab) {
+        if (videoAsked) return
+        videoAsked = true
+        // The video as it was at the tap, should the page move on before it answers.
         val stream = t.streams.firstOrNull { offered(it) }
         val json = JSONObject()
             .put("page", t.url)
@@ -1761,9 +1766,16 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             .put("cookies", t.cookies(stream ?: t.url) ?: JSONObject.NULL)
             .put("user_agent", t.userAgent())
             .put("private", t.private)
-        val err = BrowserNative.nativeVideo(json.toString())
-        if (err != null) snackbar(err, null, null) else toMdm()
+        t.captions { captions ->
+            android.os.Handler(mainLooper).postDelayed({ videoAsked = false }, 1000)
+            if (isDestroyed || BrowserTabs.current !== t) return@captions
+            val err = BrowserNative.nativeVideo(json.put("captions", captions).toString())
+            if (err != null) snackbar(err, null, null) else toMdm()
+        }
     }
+
+    /** Video found was tapped, and Download video isn't in front yet. */
+    private var videoAsked = false
 
     /**
      * A page's Click'n'Load: its links to MDM, which asks about the site and shows them in Link
