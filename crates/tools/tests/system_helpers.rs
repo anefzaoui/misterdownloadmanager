@@ -1,10 +1,17 @@
 //! System helpers (#452): discovery, precedence and updates, with a PATH private to a child.
+//!
+//! #2731: a helper found on the system is used only where MDM has no copy of its own for this
+//! system and processor. An ancient yt-dlp on the PATH (a Python 2.7 install's, which refuses the
+//! `--no-exec` every look-up passes) broke every look-up while MDM never fetched its own.
 
 #[cfg(windows)]
 fn main() {
     use std::path::Path;
     use std::process::Command;
 
+    if ancient_ytdlp() {
+        return;
+    }
     const ROOT: &str = "MDM_TEST_SYSTEM_HELPERS";
     if let Some(root) = std::env::var_os(ROOT) {
         check_windows(Path::new(&root));
@@ -17,7 +24,13 @@ fn main() {
     for name in ["empty", "bin"] {
         std::fs::create_dir(root.join(name)).unwrap();
     }
-    for name in ["yt-dlp.exe", "ffmpeg.exe", "gallery-dl.exe"] {
+    // This program is the ancient yt-dlp (`ancient_ytdlp`), copied under that name.
+    std::fs::copy(
+        std::env::current_exe().unwrap(),
+        root.join("bin").join("yt-dlp.exe"),
+    )
+    .unwrap();
+    for name in ["ffmpeg.exe", "gallery-dl.exe"] {
         std::fs::write(root.join("bin").join(name), b"fake executable").unwrap();
     }
     let path = std::env::join_paths(["empty", "bin"].map(|n| root.join(n))).unwrap();
@@ -38,19 +51,8 @@ fn check_windows(root: &std::path::Path) {
         version: "system".into(),
         exe: root.join("bin/yt-dlp.exe"),
     };
-    assert_eq!(
-        mdm_tools::installed(&dir),
-        Some(system.clone()),
-        "find the executable on PATH"
-    );
-    assert_eq!(
-        mdm_tools::ffmpeg::installed(&dir).unwrap().exe,
-        root.join("bin/ffmpeg.exe")
-    );
-    assert_eq!(
-        mdm_tools::gallery::installed(&dir).unwrap().exe,
-        root.join("bin/gallery-dl.exe")
-    );
+    // A fresh MDM: nothing of its own yet, the system's helpers on the PATH.
+    system_only_without_own(&dir, &root.join("bin"));
 
     let _rt = tokio::runtime::Runtime::new().unwrap();
     let _net = mdm_engine::Options {
@@ -77,9 +79,15 @@ fn check_windows(root: &std::path::Path) {
     assert_eq!(mdm_tools::installed(&dir), Some(own.clone()));
     assert!(mdm_tools::refreshable(&dir), "a managed copy is refreshed");
 
-    // Once managed copy is removed, falls back to system copy.
+    ancient_not_taken(&dir, &root.join("bin/yt-dlp.exe"));
+    assert_eq!(mdm_tools::installed(&dir), Some(own.clone()));
+
+    // Once MDM's own copy is gone: as on a fresh MDM.
     std::fs::remove_file(&own.exe).unwrap();
-    assert_eq!(mdm_tools::installed(&dir), Some(system));
+    assert_eq!(
+        mdm_tools::installed(&dir),
+        mdm_tools::ytdlp_asset().is_none().then_some(system)
+    );
 }
 
 #[cfg(unix)]
@@ -101,12 +109,24 @@ fn main() {
         std::fs::create_dir(root.join(name)).unwrap();
     }
     for (name, answer) in [
-        ("yt-dlp", "2026.10.26"),
+        ("yt-dlp", ANCIENT),
         ("ffmpeg", "ffmpeg version 8.0"),
         ("gallery-dl", "1.26.9"),
     ] {
         let program = root.join("package").join(name);
-        std::fs::write(&program, format!("#!/bin/sh\nprintf '%s\\n' '{answer}'\n")).unwrap();
+        // The ancient yt-dlp refuses the options every look-up passes, as `ancient_ytdlp` does.
+        let refuse = if name == "yt-dlp" {
+            format!(
+                "for a; do [ \"$a\" = --no-exec ] && {{ printf '%s\\n' '{USAGE}' '' '{REFUSAL}' >&2; exit 2; }}; done\n"
+            )
+        } else {
+            String::new()
+        };
+        std::fs::write(
+            &program,
+            format!("#!/bin/sh\n{refuse}printf '%s\\n' '{answer}'\n"),
+        )
+        .unwrap();
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         symlink(&program, root.join("bin").join(name)).unwrap();
         symlink(root.join("missing"), root.join("broken").join(name)).unwrap();
@@ -124,6 +144,8 @@ fn main() {
 
 #[cfg(unix)]
 fn check(root: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+
     use mdm_tools::{Installed, chosen::Helper};
 
     let dir = root.join("data");
@@ -131,15 +153,9 @@ fn check(root: &std::path::Path) {
         version: "system".into(),
         exe: root.join("bin/yt-dlp"),
     };
-    assert_eq!(
-        mdm_tools::installed(&dir),
-        Some(system.clone()),
-        "find the executable, including a package-manager symlink"
-    );
-    assert_eq!(
-        mdm_tools::ffmpeg::installed(&dir).unwrap().exe,
-        root.join("bin/ffmpeg")
-    );
+    // A fresh MDM: nothing of its own yet, the system's helpers on the PATH (a package
+    // manager's symlinks, after a broken one and files that don't run).
+    system_only_without_own(&dir, &root.join("bin"));
 
     // The background refresh leaves the system's copy alone, and asks nothing to say so. Only an
     // explicit install goes to the network: a down adapter refuses network setup, so a regression
@@ -186,18 +202,27 @@ fn check(root: &std::path::Path) {
         "a managed copy still takes its ordinary update path"
     );
 
-    let picked =
-        mdm_tools::chosen::choose(&dir, Helper::YtDlp, &root.join("package/yt-dlp")).unwrap();
+    ancient_not_taken(&dir, &root.join("package/yt-dlp"));
+    assert_eq!(mdm_tools::installed(&dir), Some(own.clone()));
+
+    let recent = root.join("package/recent-yt-dlp");
+    std::fs::write(&recent, "#!/bin/sh\necho 2025.06.30\n").unwrap();
+    std::fs::set_permissions(&recent, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let picked = mdm_tools::chosen::choose(&dir, Helper::YtDlp, &recent).unwrap();
     assert_eq!(mdm_tools::installed(&dir), Some(picked.clone()));
     assert_eq!(
         rt.block_on(mdm_tools::install_latest(&dir, &net, None))
             .unwrap(),
         picked
     );
+    updated_in_place(&dir, &recent, &own);
     mdm_tools::chosen::forget(&dir, Helper::YtDlp).unwrap();
     assert_eq!(mdm_tools::installed(&dir), Some(own.clone()));
     std::fs::remove_file(&own.exe).unwrap();
-    assert_eq!(mdm_tools::installed(&dir), Some(system));
+    assert_eq!(
+        mdm_tools::installed(&dir),
+        mdm_tools::ytdlp_asset().is_none().then_some(system)
+    );
 
     gallery_dl(root, &dir, &rt, &net);
 }
@@ -218,7 +243,8 @@ fn gallery_dl(
         version: "system".into(),
         exe: root.join("bin/gallery-dl"),
     };
-    assert_eq!(gallery::installed(dir), Some(system.clone()));
+    let without_own = gallery::asset().is_none();
+    assert_eq!(gallery::installed(dir), without_own.then(|| system.clone()));
     let args: Vec<String> = mdm_tools::proc::gallery_dl(&system, &[], "https://x.test/g")
         .unwrap()
         .get_args()
@@ -260,5 +286,134 @@ fn gallery_dl(
     assert_eq!(gallery::installed(dir), Some(picked));
     mdm_tools::chosen::forget(dir, Helper::GalleryDl).unwrap();
     std::fs::remove_file(&own.exe).unwrap();
-    assert_eq!(gallery::installed(dir), Some(system));
+    assert_eq!(gallery::installed(dir), without_own.then_some(system));
+}
+
+/// A picked yt-dlp, `exe`, whose kept version is too old for MDM: passed over for MDM's `own` while
+/// it still answers so, and used once the person has updated it in place (`yt-dlp -U`), its new
+/// version kept.
+#[cfg(unix)]
+fn updated_in_place(dir: &std::path::Path, exe: &std::path::Path, own: &mdm_tools::Installed) {
+    use std::time::{Duration, SystemTime};
+
+    use mdm_tools::chosen::{Helper, chosen};
+    let kept = dir.join("programs.json");
+    // The program says `version`, its file's time `age` seconds ago.
+    let says = |version: &str, age: u64| {
+        std::fs::write(exe, format!("#!/bin/sh\necho {version}\n")).unwrap();
+        let file = std::fs::File::options().write(true).open(exe).unwrap();
+        file.set_modified(SystemTime::now() - Duration::from_secs(age))
+            .unwrap();
+    };
+    says("2022.11.11", 100);
+    std::fs::write(
+        &kept,
+        serde_json::json!({"yt-dlp": {"version": "2022.11.11", "exe": exe}}).to_string(),
+    )
+    .unwrap();
+    assert_eq!(mdm_tools::installed(dir).as_ref(), Some(own));
+    assert_eq!(
+        chosen(dir, Helper::YtDlp).unwrap().version,
+        "2022.11.11",
+        "the choice stays, for Helpers to say it is too old"
+    );
+
+    says("2026.12.12", 10);
+    let now = mdm_tools::installed(dir).unwrap();
+    assert_eq!((now.version.as_str(), &*now.exe), ("2026.12.12", exe));
+    let text = std::fs::read_to_string(&kept).unwrap();
+    assert!(
+        text.contains("2026.12.12"),
+        "the new version is kept: {text}"
+    );
+}
+
+/// The ancient yt-dlp picked in Helpers ("Use another program..."): refused, saying which release
+/// MDM needs, and nothing chosen.
+fn ancient_not_taken(dir: &std::path::Path, exe: &std::path::Path) {
+    use mdm_tools::chosen::{Helper, choose, chosen};
+    match choose(dir, Helper::YtDlp, exe) {
+        Err(mdm_tools::Error::TooOld {
+            name,
+            version,
+            oldest,
+        }) => assert_eq!(
+            (name, version.as_str(), oldest),
+            ("yt-dlp", ANCIENT, mdm_tools::OLDEST_YTDLP)
+        ),
+        other => panic!("an ancient yt-dlp taken: {other:?}"),
+    }
+    assert_eq!(chosen(dir, Helper::YtDlp), None);
+}
+
+/// What the ancient yt-dlp answers: `--version` as a 2021 release, and a look-up (which passes
+/// `--no-exec`, added in 2022) as optparse refuses an option it doesn't know.
+const ANCIENT: &str = "2021.12.27";
+const USAGE: &str = "Usage: yt-dlp [OPTIONS] URL [URL...]";
+const REFUSAL: &str = "yt-dlp: error: no such option: --no-exec";
+
+/// Run as `yt-dlp.exe` (a copy of this test, Windows): be the ancient yt-dlp. False otherwise.
+#[cfg(windows)]
+fn ancient_ytdlp() -> bool {
+    let me = std::env::current_exe().unwrap();
+    if me.file_stem().and_then(|s| s.to_str()) != Some("yt-dlp") {
+        return false;
+    }
+    if std::env::args().any(|a| a == "--no-exec") {
+        eprintln!("{USAGE}\n\n{REFUSAL}");
+        std::process::exit(2);
+    }
+    println!("{ANCIENT}");
+    true
+}
+
+/// #2731: on a fresh MDM, with the system's yt-dlp, ffmpeg and gallery-dl in `bin` on the PATH,
+/// none of them is used where MDM has a copy of its own for this system and processor (MDM then
+/// offers and keeps its own, as on a computer with none); where it has none, the system's is.
+fn system_only_without_own(dir: &std::path::Path, bin: &std::path::Path) {
+    use mdm_tools::Installed;
+
+    let system = |name: &str| Installed {
+        version: "system".into(),
+        exe: bin.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)),
+    };
+    let used = mdm_tools::installed(dir);
+    if mdm_tools::ytdlp_asset().is_some() {
+        // What a look-up gets from the yt-dlp used, said before the check fails.
+        let says = used.as_ref().map(|i| {
+            let cmd =
+                mdm_tools::proc::ytdlp(&i.exe, &[], &["-J".into()], "https://video.test/watch?v=1")
+                    .unwrap();
+            match mdm_tools::proc::output(cmd, "yt-dlp", std::time::Duration::from_secs(30)) {
+                Ok(_) => "a look-up".to_owned(),
+                Err(e) => e.to_string(),
+            }
+        });
+        assert_eq!(
+            used, None,
+            "MDM has a yt-dlp of its own for this system, yet uses the system's, whose look-ups \
+             say: {says:?}"
+        );
+    } else {
+        assert_eq!(used, Some(system("yt-dlp")), "no yt-dlp of MDM's own here");
+    }
+    let used = mdm_tools::ffmpeg::installed(dir);
+    if mdm_tools::ffmpeg::available() {
+        assert_eq!(used, None, "MDM has an ffmpeg of its own for this system");
+    } else {
+        assert_eq!(used, Some(system("ffmpeg")), "no ffmpeg of MDM's own here");
+    }
+    let used = mdm_tools::gallery::installed(dir);
+    if mdm_tools::gallery::asset().is_some() {
+        assert_eq!(
+            used, None,
+            "MDM has a gallery-dl of its own for this system"
+        );
+    } else {
+        assert_eq!(
+            used,
+            Some(system("gallery-dl")),
+            "no gallery-dl of MDM's own here"
+        );
+    }
 }

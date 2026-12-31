@@ -3,7 +3,10 @@
 [← Back to docs index](README.md)
 
 The same list is in MDM under **Help → Keyboard shortcuts**, and the menus show each command's
-keys beside it. On a Mac, **⌘** (Command) takes the place of **Ctrl**: **⌘N** adds a download.
+keys beside it. On a Mac, **⌘** (Command) takes the place of **Ctrl**: **⌘N** adds a download,
+and the Mac's own **Delete** key (**⌫**) is the **Delete** of this page. MDM shows the other keys
+there by their signs too: **⇧** Shift, **⌥** Option (**Alt** on this page), **↩** Enter, **⇥** Tab,
+**⎋** Esc, **↖** Home, **↘** End, **⇞** Page Up and **⇟** Page Down.
 
 Everything can be done from the keyboard, and MDM works with screen readers (such as
 Narrator and NVDA on Windows): its windows, dialogs and menus tell them what each control is
@@ -16,6 +19,14 @@ in each, the screen reader says the button, category or download the keys are on
 them as the arrows move.
 On Linux, screen readers (Orca) don't read MDM's windows yet; the keyboard works there as
 everywhere.
+
+**Less motion.** On Windows, MDM follows **Animation effects** (**Settings → Accessibility →
+Visual effects**; in Control Panel, **Animate controls and elements inside windows**): turn it
+off and MDM's own motion stops too, so a section folding open and a scroll come at once instead
+of sliding. Turn it back on and they slide again within 2 seconds, without restarting MDM.
+
+![Keyboard shortcuts: every key the main window answers, group by group](images/help/keyboard-shortcuts-window.webp)
+*Help → Keyboard shortcuts: the same list, in MDM.*
 
 ## Adding and finding
 
@@ -33,6 +44,8 @@ everywhere.
 |---|---|
 | **Enter** | Open the selected download (a double-click follows right-click → **On Double click**) |
 | **Alt+Enter** | **Properties** of the selected download |
+| **Alt+P** | Show or hide the [preview pane](download-list.md#the-preview-pane) (in a language whose menu bar uses P, it opens that menu instead) |
+| **Space** | On a Mac: look at the selected finished download in [Quick Look](download-list.md#quick-look); **Space** or **Esc** closes it |
 | **Ctrl+M** or **F2** | Move or rename the selected download |
 | **Shift+F10** or the **Menu** key | Open the selected download's menu |
 | **Delete** | Delete the selected downloads from the list (asks first, unless you turned the question off; their files stay unless you tick the box) |
@@ -66,7 +79,8 @@ a branch, and **Home** / **End** go to the first / last node.
 | **Left** / **Right** | The previous / next button (greyed ones too: a screen reader says they are unavailable) |
 | **Home** / **End** | The first / last button |
 | **Enter** or **Space** | Press the button |
-| **Down**, **Alt+Down** or **F4** | Open the button's menu (**Add Torrent**, **Start Queue**, **Stop Queue**) |
+| **Down**, **Alt+Down** or **F4** | Open the button's menu (**Add Torrent**, **Start Queue**, **Stop Queue**, and the **»** of a narrow window) |
+| **Shift+F10** or the **Menu** key | Open the toolbar's own menu ([choose its buttons and their look](getting-started.md#toolbar)) |
 
 ## Menus and windows
 

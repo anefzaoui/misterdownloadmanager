@@ -267,6 +267,9 @@ pub struct Settings {
     /// Its frame's width, dragged with its splitter.
     pub preview_width: u32,
     pub view: Option<crate::app::View>,
+    /// View → Toolbar (#2741): its buttons, their order and their look (toolbar.rs).
+    #[serde(deserialize_with = "crate::toolbar::or_standard")]
+    pub toolbar: crate::toolbar::Layout,
     /// View → Dark Mode support (IDM 6.37): follow Windows' dark app mode; off = always light.
     pub dark_mode_support: bool,
     /// View → Always dark (#60): dark whatever the system says (a desktop that reports no
@@ -318,6 +321,9 @@ pub struct Settings {
     pub launch_on_startup: bool,
     /// View → Language: a catalog's code (`ar`, `pt-br`…); `None` follows Windows.
     pub language: Option<String>,
+    /// View → Layout direction (#2741): windows laid out as the language is written, or always
+    /// left to right or right to left.
+    pub layout_direction: crate::direction::Layout,
     /// The language has been chosen once (in the installer's wizard or the first start's
     /// picker); until then the first start asks (langpick.rs).
     pub language_asked: bool,
@@ -359,6 +365,11 @@ pub struct Settings {
     /// closing quits). On by default, for existing lists too, in every copy. Only where a tray
     /// shows MDM's icon.
     pub close_to_tray: bool,
+    /// General: "Show the icon in the notification area" (View → Tray icon too). Off: MDM makes
+    /// no icon, and takes the one it has away at once; closing the window still keeps MDM running
+    /// with [`Settings::close_to_tray`] on, and starting MDM again shows the window. On by
+    /// default, for existing lists too.
+    pub tray_icon: bool,
     /// General (macOS): "Hide the Dock icon when closing the main window": hidden to the menu
     /// bar, MDM leaves the Dock too, while the menu bar shows its icon. Off by default (#1125:
     /// the Dock icon is the way back when the menu bar's icon is hidden or off).
@@ -417,8 +428,12 @@ pub struct Settings {
     /// `mdm_ipc::capture::VIDEO_PANEL_SCALES` (80, 100 or 120). The host reads it too.
     pub video_panel_scale: u16,
     /// General: also take the listed types the browser would open itself (a PDF in its viewer,
-    /// an MP3 in its player); holding Alt while clicking leaves one to the browser.
+    /// an MP3 in its player); holding the bypass key while clicking leaves one to the browser.
     pub capture_opened: bool,
+    /// General → Keys: the key held while clicking a link to leave its download to the browser
+    /// instead of MDM: one of `mdm_ipc::capture::BYPASS_KEYS` ("Alt", "Ctrl", "Shift" or
+    /// "Delete"); Alt by default. The browser extension reads it (`bypassKey`).
+    pub capture_bypass_key: String,
     /// File types: files smaller than this (KB) stay with the browser; 0 takes any size.
     pub capture_min_kb: u64,
     /// Options → Regional: how dates and times are written.
@@ -429,7 +444,12 @@ pub struct Settings {
     pub speed_bits: bool,
     /// Save to: a folder per category (category label → folder); missing = the default.
     pub category_dirs: Vec<(String, String)>,
+    /// Save to → "Change folder for … category on last selected", for the categories with no
+    /// answer of their own in `category_change_folder` (every one, in settings saved before it).
     pub change_folder_on_last: bool,
+    /// The same option for the categories it was changed for (category label → on), as IDM keeps
+    /// it for each category ([`Settings::changes_folder`]).
+    pub category_change_folder: Vec<(String, bool)>,
     /// Save to → "Save every download in General's folder" (#1973): new downloads of every
     /// category go to General's folder ([`Settings::save_dir`]); the categories still sort the
     /// list. Off by default, and in settings saved before it.
@@ -451,10 +471,17 @@ pub struct Settings {
     /// taskbar, and doesn't take the focus. Only when `show_progress` is on; a list from before
     /// has neither it nor the choice: it opens normally.
     pub show_progress_minimized: bool,
-    /// The same dialog's "Stack download windows in a corner of the screen" (#3020): progress
-    /// and Download complete windows open in a stack in the bottom corner of the main window's
-    /// screen. Off, they open over the main window as before. On.
-    pub stack_download_windows: bool,
+    /// The same dialog's "Side by side in a corner of the screen" (#3020): progress and Download
+    /// complete windows open beside each other in the bottom corner of the main window's screen.
+    /// Off, they open over each other, a step apart. Off. (Up to 0.6.1 `stack_download_windows`
+    /// said it, on unless turned off: a new name, so that everyone starts with this default
+    /// once; the old one is among [`RETIRED`].)
+    pub download_windows_side_by_side: bool,
+    /// Where the user last moved each kind of download window (#2728: "progress", "complete",
+    /// "group-done"): its top left corner in screen pixels. The next window of that kind opens
+    /// there (inside the screen), side by side or not, after a restart too. A kind not listed opens
+    /// over the main window, or in the corner.
+    pub download_window_places: Vec<(String, [i32; 2])>,
     /// The progress window's details (connections, segments; a torrent's tabs) as Show / Hide
     /// details last left them (#2759 in #2739): the next window opens so, after a restart too.
     /// Shown.
@@ -494,12 +521,22 @@ pub struct Settings {
     pub site_rules: Vec<mdm_ipc::siterules::SiteRule>,
     /// Proxy / Socks: 0 none, 1 system, 2 automatic script, 3 manual.
     pub proxy_from_browser: bool,
+    /// 1, "Use system settings", by default (#2730); a list saved before #2730 with "No
+    /// proxy/socks" and the browser's box ticked (which went through the system's proxy) is read
+    /// as 1 once ([`Settings::proxy_from_before_2730`]).
     pub proxy_mode: u8,
-    /// "No proxy/socks" was chosen on the Proxy / Socks page (#1616): clicked, or the browser
-    /// box unticked while it was on. yt-dlp and gallery-dl then go direct too (`Proxy::Direct`).
-    /// The untouched default, and a list saved before this setting (`proxy_mode: 0` says
-    /// nothing about who set it), keep them on the system's proxy, as before.
+    /// "No proxy/socks" was clicked on the Proxy / Socks page, or the browser box unticked while
+    /// it was on (#1616). Since #2730 "No proxy/socks" is direct for everything whatever it says;
+    /// kept for an older MDM reading the list, which sends yt-dlp and gallery-dl direct only when
+    /// it is on.
     pub proxy_none_chosen: bool,
+    /// Saved by a version where "No proxy/socks" is direct (#2730): a list or a settings text
+    /// without it is switched once ([`Settings::proxy_from_before_2730`]), one with it never
+    /// again, even after 0.6.0 saved the list (an older version keeps the keys it doesn't know,
+    /// #1891) or after an export went back and forth. A new setup has it; a file without it,
+    /// not.
+    #[serde(default)]
+    pub proxy_2730: bool,
     pub proxy_script: String,
     pub proxy_host: String,
     pub proxy_port: String,
@@ -594,6 +631,10 @@ pub struct Settings {
     /// (#2577): until then a finished torrent waits, not shared, and the question comes up. False
     /// in lists saved before it too, so everyone is asked once.
     pub torrent_share_asked: bool,
+    /// Whether MDM asked about Windows Firewall (#1663, firewall.rs): answered Allow or Not now
+    /// (closed unanswered, it asks again at the next torrent). Torrent settings has the same
+    /// choice any time.
+    pub torrent_firewall_asked: bool,
     /// Torrent settings → "Use at most half of my upload speed" (#2577): the upload of all
     /// torrents together stays under half the connection's measured upload speed
     /// (`crate::sharecap`). On by default; the person's own upload limit, when lower, wins.
@@ -622,6 +663,12 @@ pub struct Settings {
     /// normal files instead of opening Add torrent; magnet links and local `.torrent` files stay
     /// in Add torrent.
     pub torrent_save_file: bool,
+    /// Torrent settings → "Leave magnet links to another program" (#2669): off by default. On,
+    /// the browser add-on leaves magnet links to the browser (`CaptureRules::takes_magnets`,
+    /// which reads it under the same name) and MDM stops being what the system opens them with
+    /// (`win32::set_torrent_handlers` / `unix::set_torrent_handlers`); .torrent files stay as
+    /// the switch above has them, as when TORRENT is taken out of File types.
+    pub torrent_no_magnets: bool,
     /// Torrent settings → Network (#40, `torrent_config`): accept incoming connections, map
     /// the port with the router's UPnP, a fixed port (0: any, picked at each start), the DHT,
     /// finding peers on the local network.
@@ -650,9 +697,15 @@ pub struct Settings {
     /// Torrent settings → "Watch this folder for .torrent files" (#2738): empty (the default):
     /// none. Each .torrent new there is added (`torrentwatch.rs`).
     pub torrent_watch_dir: String,
-    /// … "Add them without asking": straight to the Torrents folder, started, instead of Add
+    /// … "Add them without asking": straight away, as Watched folder... says, instead of Add
     /// torrent for each (off by default).
     pub torrent_watch_quiet: bool,
+    /// Watched folder...: where its torrents are saved (empty: the Torrents category's folder).
+    pub torrent_watch_save: String,
+    /// … added without starting them (they wait in the main queue), when added without asking.
+    pub torrent_watch_later: bool,
+    /// … what becomes of the .torrent once added (left where it is by default).
+    pub torrent_watch_after: crate::torrentwatch::After,
     /// Torrent settings → Banned peers (#2738): addresses torrents never connect to (a peer
     /// banned from a torrent's Peers tab lands here); empty by default.
     pub torrent_banned: Vec<String>,
@@ -676,6 +729,13 @@ pub struct Settings {
     pub torrent_stop_ratio: u32,
     pub torrent_stop_minutes_on: bool,
     pub torrent_stop_minutes: u32,
+    /// Torrent settings → stop sharing once so many other peers have the whole torrent (#2746:
+    /// the swarm can live without this computer then; off by default, 2 when turned on).
+    pub torrent_stop_seeds_on: bool,
+    pub torrent_stop_seeds: u32,
+    /// Torrent settings → Encryption (#2654): peer connections encrypted when the peer can
+    /// (Prefer, the default), always (Require: plain peers refused) or never (Off).
+    pub torrent_encryption: mdm_torrent::Encryption,
     /// Help: look for a newer release once a week (D-020; its switch is in Check for updates:
     /// Options → General has no free row in IDM's layout).
     pub update_check: bool,
@@ -769,6 +829,12 @@ pub struct Settings {
     /// Link grabber's window as the user last sized it (#714): its client, width and height in
     /// the layout's points (the same at any interface size). None: its least size.
     pub grabber_size: Option<[u32; 2]>,
+    /// The queue (by name) chosen last, offered first by everything that asks for one (#3611:
+    /// Download later's panel and sheet, Link grabber's Queue row #2678); None, or a queue no
+    /// longer there: the main download queue. Saved under the name it had when only Link
+    /// grabber kept it.
+    #[serde(rename = "grabber_queue")]
+    pub last_queue: Option<String>,
     /// The Scheduler's window as the user last sized it: its client, width and height in the
     /// layout's points. None: IDM's.
     pub scheduler_size: Option<[u32; 2]>,
@@ -809,7 +875,12 @@ pub struct Settings {
 
 /// Setting names no MDM reads any more (each says so where it was replaced): read into nothing,
 /// so the next save drops them and an import never carries them.
-pub const RETIRED: &[&str] = &["delete_files_too", "keep_private_downloads", "ftp_pasv"];
+pub const RETIRED: &[&str] = &[
+    "delete_files_too",
+    "keep_private_downloads",
+    "ftp_pasv",
+    "stack_download_windows",
+];
 
 fn without_retired<'de, D: serde::Deserializer<'de>>(
     d: D,
@@ -881,6 +952,7 @@ impl Default for Settings {
             show_categories: true,
             branches: [true, false, false, false],
             preview_pane: false,
+            toolbar: Default::default(),
             preview_width: crate::preview::DEFAULT_WIDTH,
             view: None,
             dark_mode_support: true,
@@ -899,6 +971,7 @@ impl Default for Settings {
             limits_warn: true,
             launch_on_startup: false,
             language: None,
+            layout_direction: Default::default(),
             language_asked: false,
             helpers_asked: false,
             category_folders_initialized: false,
@@ -911,6 +984,7 @@ impl Default for Settings {
             minimize_to_tray: true,
             tray_panel: true,
             close_to_tray: true,
+            tray_icon: true,
             hide_dock_on_close: false,
             keep_private_downloads: true,
             private_notice_shown: false,
@@ -928,11 +1002,13 @@ impl Default for Settings {
             video_panel_full: false,
             video_panel_scale: 100,
             capture_opened: true,
+            capture_bypass_key: mdm_ipc::capture::BYPASS_KEYS[0].into(),
             capture_min_kb: 0,
             regional: crate::regional::Regional::default(),
             speed_bits: false,
             category_dirs: Vec::new(),
             change_folder_on_last: true,
+            category_change_folder: Vec::new(),
             one_folder: false,
             url_history: Vec::new(),
             folder_history: Vec::new(),
@@ -941,7 +1017,8 @@ impl Default for Settings {
             show_start_dialog: true,
             show_progress: true,
             show_progress_minimized: false,
-            stack_download_windows: true,
+            download_windows_side_by_side: false,
+            download_window_places: Vec::new(),
             progress_details: true,
             only_add_to_queue: false,
             start_immediately: true,
@@ -955,8 +1032,11 @@ impl Default for Settings {
             conn_exceptions: Vec::new(),
             site_rules: Vec::new(),
             proxy_from_browser: true,
-            proxy_mode: 0,
+            // "Use system settings" (#2730): what the untouched "No proxy/socks" with the browser
+            // box ticked always did.
+            proxy_mode: 1,
             proxy_none_chosen: false,
+            proxy_2730: true,
             proxy_script: String::new(),
             proxy_host: String::new(),
             proxy_port: String::new(),
@@ -994,12 +1074,14 @@ impl Default for Settings {
             aria2_pages: false,
             torrent_keep_sharing: true,
             torrent_share_asked: false,
+            torrent_firewall_asked: false,
             torrent_upload_auto: true,
             torrent_upload_measured: Vec::new(),
             torrent_metered_pause: true,
             torrent_associations: None,
             torrent_associations_before: false,
             torrent_save_file: false,
+            torrent_no_magnets: false,
             torrent_incoming: true,
             torrent_upnp: true,
             torrent_port: 0,
@@ -1013,6 +1095,9 @@ impl Default for Settings {
             torrent_extra_trackers: Vec::new(),
             torrent_watch_dir: String::new(),
             torrent_watch_quiet: false,
+            torrent_watch_save: String::new(),
+            torrent_watch_later: false,
+            torrent_watch_after: crate::torrentwatch::After::Keep,
             torrent_banned: Vec::new(),
             torrent_excluded: Vec::new(),
             torrent_create_folder: true,
@@ -1023,6 +1108,9 @@ impl Default for Settings {
             torrent_stop_ratio: 100,
             torrent_stop_minutes_on: false,
             torrent_stop_minutes: 1440,
+            torrent_stop_seeds_on: false,
+            torrent_stop_seeds: 2,
+            torrent_encryption: mdm_torrent::Encryption::Prefer,
             update_check: true,
             update_checked: 0,
             custom_categories: Vec::new(),
@@ -1055,6 +1143,7 @@ impl Default for Settings {
             grabber_hide_pages: true,
             add_url_page_files: false,
             grabber_size: None,
+            last_queue: None,
             scheduler_size: None,
             column_widths: Vec::new(),
             file_info_width: None,
@@ -1395,6 +1484,25 @@ impl Settings {
         crate::model::folder_category(cat, self.one_folder)
     }
 
+    /// Options → Save to → "Change folder for … category on last selected" for the category whose
+    /// folder a download of `cat` takes ([`Self::folder_category`]).
+    pub fn changes_folder(&self, cat: crate::model::Category) -> bool {
+        crate::model::changes_folder(
+            self.folder_category(cat),
+            self.change_folder_on_last,
+            &self.category_change_folder,
+        )
+    }
+
+    /// Set [`Self::changes_folder`] for that category alone.
+    pub fn set_changes_folder(&mut self, cat: crate::model::Category, on: bool) {
+        let key = self.folder_category(cat).key();
+        self.category_change_folder.retain(|(c, _)| *c != *key);
+        if on != self.change_folder_on_last {
+            self.category_change_folder.push((key.into_owned(), on));
+        }
+    }
+
     /// The folder a download of `cat` was saved to becomes the folder its kind of download
     /// takes from now on ([`Self::keep_category_dir`] for [`Self::folder_category`]).
     pub fn keep_save_dir(
@@ -1486,6 +1594,8 @@ impl Settings {
             dht: self.torrent_dht,
             lsd: self.torrent_lsd,
             proxy,
+            // "No proxy/socks": the HTTP trackers too, directly (#2730).
+            direct: self.proxy() == mdm_engine::Proxy::Direct,
             blocklist,
             banned: self.banned_peers(),
             // The chosen network adapter (#35, #143); the session takes it again when it starts.
@@ -1499,6 +1609,12 @@ impl Settings {
             // a magnet) stays on loopback, without the DHT, local discovery or trackers. On every
             // address, it made Windows Firewall ask about each test build.
             offline: cfg!(test),
+            // An off-screen test copy's local swarm (`MDM_LAB_PEERS`), for magnet links' look-ups
+            // too (#2676's checks); empty in every other copy.
+            lab_peers: crate::torrents::lab_peers(),
+            encryption: self.torrent_encryption,
+            // An off-screen test copy fetches from web seeds on loopback too (its test server).
+            local_web_seeds: crate::offscreen(),
             ..mdm_torrent::Config::new(state_dir)
         })
     }
@@ -1514,6 +1630,13 @@ impl Settings {
         };
         let manual = self.manual_proxy().map(|(kind, _, _)| kind);
         match self.proxy_mode {
+            // "No proxy/socks" (#2730): straight to the servers, for everything MDM sends and
+            // runs: the downloads, its own requests, and yt-dlp and gallery-dl kept off the
+            // system's and the environment's proxy (`Proxy::Direct`). Before, with "Use
+            // proxy/socks from a browser's request if there are download errors" ticked, it was
+            // the system's proxy. A download the browser handed over through a proxy of its own
+            // still takes that one (`proxy_for`, #42).
+            0 => Proxy::Direct,
             1 => system(),
             2 => crate::pacfetch::script(&self.proxy_script)
                 .map_or(Proxy::System, |script| Proxy::Pac { script }),
@@ -1529,20 +1652,32 @@ impl Settings {
                     https: kind.is_socks() || self.proxy_https,
                 }
             }
-            // "Use proxy/socks from a browser's request": browsers use Windows' proxy settings,
-            // so with no proxy of our own so do we (none set there: direct, as before).
+            // A manual proxy with no address typed, with "Use proxy/socks from a browser's
+            // request" ticked: browsers use the system's proxy settings, so do we (as before).
             _ if self.proxy_from_browser => system(),
-            // #1616: chosen on purpose, the helpers go direct too; the untouched default leaves
-            // them on the system's proxy.
-            0 if self.proxy_none_chosen => Proxy::Direct,
             _ => Proxy::None,
         }
+    }
+
+    /// A list saved before #2730, once as it is loaded: "No proxy/socks" with "Use proxy/socks
+    /// from a browser's request if there are download errors" ticked went through the system's
+    /// proxy, so it becomes "Use system settings" and goes on as it did (clicked or not). With
+    /// the box unticked it went direct, and stays. Never again once [`Settings::proxy_2730`]
+    /// says a version with #2730 had it. Whether it changed.
+    pub fn proxy_from_before_2730(&mut self) -> bool {
+        let systems = !self.proxy_2730 && self.proxy_mode == 0 && self.proxy_from_browser;
+        if systems {
+            self.proxy_mode = 1;
+        }
+        self.proxy_2730 = true;
+        systems
     }
 
     /// Whether [`Self::proxy`] is the system's settings ("Use system settings", or the
     /// browser's proxy with no proxy of MDM's own): the system's script is then watched for.
     pub fn follows_system(&self) -> bool {
         match self.proxy_mode {
+            0 => false,
             1 => true,
             2 => false,
             3 if self.manual_proxy().is_some() => false,
@@ -1737,6 +1872,9 @@ impl Settings {
                 .torrent_stop_minutes_on
                 .then(|| u64::from(self.torrent_stop_minutes.max(1)) * 60),
             idle_secs: None,
+            seeds: self
+                .torrent_stop_seeds_on
+                .then(|| self.torrent_stop_seeds.max(1)),
         }
     }
 
@@ -1864,8 +2002,8 @@ pub fn dns_choice(
 }
 
 /// The proxy MDM's own downloads go through (its helpers, its updates, a crash report's
-/// symbols): Options → Proxy / Socks, kept in step by the app ([`share_proxy`]); Windows' own
-/// settings in a process without them (the crash monitor).
+/// symbols): Options → Proxy / Socks, kept in step by the app ([`share_proxy`]); the system's
+/// settings in a process that hasn't read them (the crash monitor reads them itself, #2730).
 static OWN_PROXY: std::sync::RwLock<Option<mdm_engine::Proxy>> = std::sync::RwLock::new(None);
 /// The same for Options → Connection → DNS ([`share_dns`]).
 static OWN_DNS: std::sync::RwLock<Option<mdm_engine::DnsChoice>> = std::sync::RwLock::new(None);
@@ -1891,6 +2029,63 @@ pub fn share_dns(dns: mdm_engine::DnsChoice) {
 
 static OWN_ROUTE: std::sync::RwLock<mdm_engine::Route> =
     std::sync::RwLock::new(mdm_engine::Route::Any);
+
+/// Options → General → Keys: the key names as the Options, the errors and the Link grabber show
+/// them, in the order of `mdm_ipc::capture::BYPASS_KEYS` (the Key to hold list offers
+/// [`offered_bypass_key_labels`], without Ctrl on a Mac).
+pub const BYPASS_KEY_LABELS: [&str; 4] = [
+    // i18n: Options → General → Keys: the Alt key (Option on a Mac), held while clicking a link to leave its download to the browser
+    crate::i18n::mark("Alt"),
+    // i18n: Options → General → Keys: the Ctrl key, held while clicking a link to leave its download to the browser
+    crate::i18n::mark("Ctrl"),
+    // i18n: Options → General → Keys: the Shift key, held while clicking a link to leave its download to the browser
+    crate::i18n::mark("Shift"),
+    // i18n: Options → General → Keys: the Delete key (Del on some keyboards), held while clicking a link to leave its download to the browser
+    crate::i18n::mark("Del/Delete"),
+];
+
+/// The key's name as the interface shows it ("Alt", "Ctrl", "Shift" or "Del/Delete"), translated
+/// as the keyboard shows key names; Alt for anything else (Ctrl on a Mac too).
+pub fn bypass_key_label(key: &str) -> &'static str {
+    let at = mdm_ipc::capture::BYPASS_KEYS
+        .iter()
+        .position(|k| *k == mdm_ipc::capture::clean_bypass_key(key))
+        .unwrap_or(0);
+    crate::i18n::t(BYPASS_KEY_LABELS[at])
+}
+
+/// The keys Options → General → Keys lists on this platform, as its list shows them, in the
+/// order of `mdm_ipc::capture::OFFERED_BYPASS_KEYS` (no Ctrl on a Mac, where Ctrl+click is the
+/// context menu).
+pub fn offered_bypass_key_labels() -> Vec<&'static str> {
+    mdm_ipc::capture::OFFERED_BYPASS_KEYS
+        .iter()
+        .map(|k| bypass_key_label(k))
+        .collect()
+}
+
+/// The bypass key the errors' and the Link grabber's advice name (Options → General → Keys),
+/// kept in step by the app ([`share_bypass_key`]); Alt in a process without them.
+static OWN_BYPASS_KEY: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+/// Keep [`bypass_key`] on the settings' bypass key (cheap when it didn't change).
+pub fn share_bypass_key(key: &str) {
+    let key = mdm_ipc::capture::clean_bypass_key(key);
+    let mut slot = OWN_BYPASS_KEY.write().unwrap_or_else(|e| e.into_inner());
+    if slot.as_deref() != Some(key) {
+        *slot = Some(key.to_owned());
+    }
+}
+
+/// The key held while clicking a link to leave its download to the browser, as the settings
+/// saved it (Alt before the app shared it).
+pub fn bypass_key() -> String {
+    OWN_BYPASS_KEY
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .unwrap_or_else(|| mdm_ipc::capture::BYPASS_KEYS[0].to_owned())
+}
 
 /// Keep [`own_net`], yt-dlp and the media-server checks on the chosen network adapter as it is
 /// now (#35; the adapter watch in `netwatch`).
@@ -1929,6 +2124,7 @@ pub fn share_video_settings(s: &Settings) {
     mdm_tools::video::set_chapters(s.video_chapters);
     mdm_tools::video::set_split_chapters(s.video_split_chapters);
     mdm_tools::video::set_cover(s.video_cover);
+    mdm_tools::video::set_interface_language(crate::i18n::code());
     // Shared at every frame: written only when it changed.
     if *SOUND_LANGUAGE.read().unwrap_or_else(|e| e.into_inner()) != s.video_sound_language {
         *SOUND_LANGUAGE.write().unwrap_or_else(|e| e.into_inner()) = s.video_sound_language.clone();
@@ -1989,6 +2185,7 @@ impl Settings {
                 upnp: self.torrent_upnp,
                 listen: self.torrent_incoming,
                 utp: self.torrent_utp,
+                encryption: self.torrent_encryption,
             },
             // The same switch, address and cache as the app's (#1776).
             public_trackers: self
@@ -2205,21 +2402,33 @@ mod tests {
         assert!(again.show_progress && again.show_progress_minimized);
     }
 
-    /// #3020: download windows stack in a corner unless turned off; a settings file from before
-    /// has no word on it (on), and off is saved as off.
+    /// Download windows open over each other unless side by side is chosen. A settings file from
+    /// before has another name for it, on or off: everyone starts with the new default once, the
+    /// old name is gone with the next save (0.6.1, opening that file, then has its own default),
+    /// and what is chosen from then on stays.
     #[test]
-    fn download_windows_stack_until_turned_off() {
+    fn download_windows_open_over_each_other_until_side_by_side_is_chosen() {
         use super::Settings;
-        assert!(Settings::default().stack_download_windows);
-        let old: Settings =
-            serde_json::from_value(serde_json::json!({ "show_progress": true })).unwrap();
-        assert!(old.stack_download_windows);
+        assert!(!Settings::default().download_windows_side_by_side);
+        for old in [
+            serde_json::json!({ "show_progress": true }),
+            serde_json::json!({ "stack_download_windows": true }),
+            serde_json::json!({ "stack_download_windows": false }),
+        ] {
+            let read: Settings = serde_json::from_value(old.clone()).unwrap();
+            assert!(!read.download_windows_side_by_side, "{old}");
+            let saved = serde_json::to_value(&read).unwrap();
+            assert!(saved.get("stack_download_windows").is_none(), "{old}");
+        }
         let s = Settings {
-            stack_download_windows: false,
+            download_windows_side_by_side: true,
             ..Settings::default()
         };
-        let again: Settings = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
-        assert!(!again.stack_download_windows);
+        let mut saved = serde_json::to_value(&s).unwrap();
+        // Saved in between by 0.6.1, which keeps the name it doesn't know and writes its own.
+        saved["stack_download_windows"] = true.into();
+        let again: Settings = serde_json::from_value(saved).unwrap();
+        assert!(again.download_windows_side_by_side);
     }
 
     /// #668: the User-Agent for links added by hand is the default browser's unless one is set.
@@ -2307,6 +2516,28 @@ mod tests {
         assert_eq!(s.category_dir(Category::Video, downloads), chosen);
         assert_ne!(s.category_dir(Category::Music, downloads), chosen);
         assert!(!s.keep_category_dir(Category::Video, chosen, downloads));
+    }
+
+    /// #3271: "Change folder for … category on last selected" is each category's own; settings
+    /// saved before it keep their one answer for every category, and with one folder for every
+    /// download it is General's.
+    #[test]
+    fn changing_the_folder_on_last_selected_is_each_categorys_own() {
+        use crate::model::Category;
+        let mut s: super::Settings =
+            serde_json::from_str(r#"{"change_folder_on_last":false}"#).unwrap();
+        assert!(!s.changes_folder(Category::Music) && !s.changes_folder(Category::Video));
+        s.set_changes_folder(Category::Music, true);
+        assert!(s.changes_folder(Category::Music));
+        assert!(!s.changes_folder(Category::Video));
+        let s2: super::Settings =
+            serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert!(s2.changes_folder(Category::Music) && !s2.changes_folder(Category::Video));
+        s.one_folder = true;
+        assert!(!s.changes_folder(Category::Music), "General's");
+        s.one_folder = false;
+        s.set_changes_folder(Category::Music, false);
+        assert!(s.category_change_folder.is_empty());
     }
 
     /// #1973: one folder for every download sends every category's new downloads to General's
@@ -2591,6 +2822,31 @@ mod tests {
         assert!(r.takes_torrents());
         assert_eq!(r.auto_types, d.auto_types);
         assert_eq!(r.capture_min_kb, d.capture_min_kb);
+        // Options → General → Keys: the key held while clicking a link to leave it to the browser.
+        assert_eq!(r.bypass_key(), "Alt");
+        let ctrl = Settings {
+            capture_bypass_key: "Ctrl".into(),
+            ..Settings::default()
+        };
+        assert_eq!(
+            read(&ctrl).bypass_key(),
+            if cfg!(target_os = "macos") {
+                "Alt"
+            } else {
+                "Ctrl"
+            },
+            "Ctrl is not offered on a Mac, where Ctrl+click is the context menu"
+        );
+        let del = Settings {
+            capture_bypass_key: "Del".into(),
+            ..Settings::default()
+        };
+        assert_eq!(read(&del).bypass_key(), "Delete", "the key's other label");
+        let cmd = Settings {
+            capture_bypass_key: "Cmd".into(),
+            ..Settings::default()
+        };
+        assert_eq!(read(&cmd).bypass_key(), "Alt", "the old choice is gone");
         for on in [false, true] {
             let s = Settings {
                 torrent_associations: Some(on),
@@ -2615,19 +2871,47 @@ mod tests {
         assert!(!r.takes_magnets());
     }
 
-    /// #1616: "No proxy/socks" chosen on purpose is told apart from the untouched default: only
-    /// the choice keeps yt-dlp and gallery-dl direct (`Proxy::Direct`). A list from before (no
-    /// such key) reads as before, and the choice is kept across a save.
+    /// #2730: "No proxy/socks" is direct for everything (`Proxy::Direct`: the downloads, MDM's own
+    /// requests, and yt-dlp and gallery-dl kept off the system's and the environment's proxy),
+    /// with "Use proxy/socks from a browser's request if there are download errors" ticked or
+    /// not, clicked or not; the system's script isn't watched for. Before, with the box ticked
+    /// (the default) it was the system's proxy. The default is "Use system settings".
+    #[test]
+    fn no_proxy_is_direct_and_the_default_is_the_systems_settings() {
+        use mdm_engine::Proxy;
+        let new = Settings::default();
+        assert_eq!(new.proxy_mode, 1, "the default: Use system settings");
+        assert_eq!(new.proxy(), Proxy::System);
+        assert!(new.follows_system());
+        for from_browser in [true, false] {
+            for chosen in [true, false] {
+                let s = Settings {
+                    proxy_mode: 0,
+                    proxy_from_browser: from_browser,
+                    proxy_none_chosen: chosen,
+                    ..Settings::default()
+                };
+                assert_eq!(
+                    s.proxy(),
+                    Proxy::Direct,
+                    "box {from_browser}, chosen {chosen}"
+                );
+                assert!(!s.follows_system(), "box {from_browser}, chosen {chosen}");
+            }
+        }
+    }
+
+    /// #1616, #2730: "No proxy/socks" is direct, chosen by a click or not (a list saved before
+    /// #1616 with the box unticked too: its helpers now go direct as well), and the choice is
+    /// kept across a save. Another mode is that mode's proxy; a manual one with no address typed
+    /// is none (the system's with the browser box ticked), as before.
     #[test]
     fn no_proxy_chosen_is_told_apart_from_the_default() {
         use mdm_engine::Proxy;
         let read = |json: serde_json::Value| serde_json::from_value::<Settings>(json).unwrap();
-        // The untouched default: the browser box ticked, so the system's settings, as before.
-        assert_eq!(Settings::default().proxy(), Proxy::System);
-        // A list saved before #1616 with the box unticked: no proxy, the helpers as before.
         let old = read(serde_json::json!({"proxy_mode": 0, "proxy_from_browser": false}));
         assert!(!old.proxy_none_chosen);
-        assert_eq!(old.proxy(), Proxy::None);
+        assert_eq!(old.proxy(), Proxy::Direct);
         let chosen = read(serde_json::json!({
             "proxy_mode": 0,
             "proxy_from_browser": false,
@@ -2638,16 +2922,13 @@ mod tests {
         let saved = serde_json::to_value(&chosen).unwrap();
         assert_eq!(saved["proxy_none_chosen"], true);
         assert_eq!(read(saved).proxy(), Proxy::Direct);
-        // The browser box ticked: the browser's (Windows') proxy, as before, chosen or not.
         let mut s = chosen.clone();
-        s.proxy_from_browser = true;
-        assert_eq!(s.proxy(), Proxy::System);
-        // Another mode: that mode's proxy; a manual one with no address typed: none, as before.
-        s.proxy_from_browser = false;
         s.proxy_mode = 1;
         assert_eq!(s.proxy(), Proxy::System);
         s.proxy_mode = 3;
         assert_eq!(s.proxy(), Proxy::None);
+        s.proxy_from_browser = true;
+        assert_eq!(s.proxy(), Proxy::System);
     }
 
     /// #1581: private-window downloads are kept in the list by default, for a new list and for
@@ -3154,13 +3435,17 @@ mod tests {
         assert_eq!(old.video_cookies(), None);
         assert_eq!(Settings::default().video_cookies(), None);
         assert_eq!(old.connections_for(&url("https://fast.org/a")), 32);
-        // IDM's default: no proxy, but "use the browser's proxy" ticked — the browser's is
-        // Windows' (none set there: direct).
+        // The default (#2730): Use system settings, its automatic configuration script
+        // followed too (#1448).
+        assert_eq!(s.proxy_mode, 1);
         assert_eq!(s.proxy(), mdm_engine::Proxy::System);
-        // #1448: the system's settings are followed, its automatic configuration script too.
         assert!(s.follows_system());
+        // No proxy/socks: direct, the browser's box ticked or not, and no script followed.
+        s.proxy_mode = 0;
+        assert_eq!(s.proxy(), mdm_engine::Proxy::Direct);
+        assert!(!s.follows_system());
         s.proxy_from_browser = false;
-        assert_eq!(s.proxy(), mdm_engine::Proxy::None);
+        assert_eq!(s.proxy(), mdm_engine::Proxy::Direct);
         assert!(!s.follows_system());
         s.proxy_mode = 1;
         assert!(s.follows_system());
@@ -3430,6 +3715,16 @@ pub(crate) mod sealed {
             let s: crate::settings::Settings =
                 serde_json::from_value(serde_json::json!({ "close_to_tray": false })).unwrap();
             assert!(!s.close_to_tray);
+        }
+
+        #[test]
+        fn the_tray_icon_shows_unless_turned_off() {
+            let s: crate::settings::Settings =
+                serde_json::from_value(serde_json::json!({})).unwrap();
+            assert!(s.tray_icon, "a list from before the option keeps its icon");
+            let off: crate::settings::Settings =
+                serde_json::from_value(serde_json::json!({ "tray_icon": false })).unwrap();
+            assert!(!off.tray_icon);
         }
 
         #[test]

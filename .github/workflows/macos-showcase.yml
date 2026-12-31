@@ -154,7 +154,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/dmg" "$RUNNER_TEMP/https"
           gh release download "$tag" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/https" -p "*-symbols-macos-$ARCH.zip"
           if [ "$SOURCE" = release ]; then
-            gh release download "$tag" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/dmg" -p "*-macos-$ARCH-experimental.dmg"
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/dmg" -p "*-macos-$ARCH*.dmg"
           fi
           zip=$(ls "$RUNNER_TEMP/https"/*-symbols-*.zip)
           echo "HTTPS_URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$(basename "$zip")" >> "$GITHUB_ENV"
@@ -170,7 +170,7 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          dmg=$(ls "$RUNNER_TEMP"/dmg/*-macos-"$ARCH"-*.dmg)
+          dmg=$(ls "$RUNNER_TEMP"/dmg/*-macos-"$ARCH"*.dmg)
           bash tools/lab/macos/dmg-check.sh "$dmg" "$RUNNER_TEMP/out" "${HTTPS_URL:-}" "${HTTPS_SHA:-}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

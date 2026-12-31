@@ -138,7 +138,8 @@ export function assembledChangelog(root = ROOT) {
 }
 // The Play edition refuses YouTube and its video hosts (crates/remote/src/edition.rs).
 // Its bundled yt-dlp changes are omitted from the store notes as well.
-const PLAY_EXCLUDED = /\b(?:youtube|youtu\.be|googlevideo\.com|(?:built[- ]in|bundled)\s+yt-dlp)\b/i;
+// Click'n'Load isn't in it (crates/app/src/edition.rs).
+const PLAY_EXCLUDED = /\b(?:youtube|youtu\.be|googlevideo\.com|click'n'load|(?:built[- ]in|bundled)\s+yt-dlp)\b/i;
 
 /** The lines of CHANGELOG.md's section for `version`, and which heading it was. */
 export function changelogSection(text, version) {
@@ -168,15 +169,20 @@ export function entryTitle(entry) {
   return title.replace(/[:.]\s*$/, "");
 }
 
-/** The section's top-level entries (`- ` at the start of a line, with their wrapped lines). */
+/** The section's top-level entries (`- ` at the start of a line, with their wrapped lines).
+ * A release's `### Highlights` (a summary of the entries below it, for its GitHub page) is left
+ * out: its lines would repeat the entries. */
 export function entries(sectionLines) {
   const out = [];
   let android = false;
+  let highlights = false;
   for (const line of sectionLines) {
     if (/^###\s/.test(line)) {
       android = /android/i.test(line);
+      highlights = /^###\s+highlights\s*$/i.test(line);
       continue;
     }
+    if (highlights) continue;
     if (/^- /.test(line)) out.push({ text: line.slice(2), android });
     else if (/^\s+\S/.test(line) && out.length) out.at(-1).text += ` ${line.trim()}`;
   }

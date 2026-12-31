@@ -5,7 +5,7 @@
 //!
 //! ```json
 //! { "mdm_list_backup": 1, "mdm_version": "0.6.0", "saved": "Dec 11 23:10:00 2026",
-//!   "list_version": 2, "items": [...], "queues": [...], "categories": [...],
+//!   "list_version": 3, "items": [...], "queues": [...], "categories": [...],
 //!   "settings": { "mdm_settings": 1, ... } }
 //! ```
 //!
@@ -886,7 +886,7 @@ impl ImportWindow {
 
     /// The window's lines: what the file is, then what Import does with `plan`.
     pub fn lines(&self, plan: &Plan) -> Vec<String> {
-        use crate::i18n::{fmt, isolate, ltr, t, tn};
+        use crate::i18n::{file_name, fmt, ltr, t, tn};
         let name = self
             .file
             .file_name()
@@ -902,7 +902,7 @@ impl ImportWindow {
         let mut out = vec![fmt(
             &holds,
             &[
-                ("file", &isolate(&name)),
+                ("file", &file_name(&name)),
                 (
                     "version",
                     &ltr(self.incoming.version.as_deref().unwrap_or("?")),
@@ -1057,7 +1057,7 @@ pub fn saved_text(path: &Path, n: usize) -> String {
         // Its name, as Options' settings export says it: the person chose its place just now.
         &[(
             "file",
-            &crate::i18n::isolate(
+            &crate::i18n::file_name(
                 &path
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
@@ -1246,6 +1246,19 @@ mod tests {
         assert!(signed.login.is_none() && signed.context.cookies.is_none());
     }
 
+    /// A person's own backup keeps the page a purchase was started from whole, its key too:
+    /// without it the restored download can't be given a fresh address (#2730). A package made to
+    /// be handed on leaves it out (`partpack`).
+    #[test]
+    fn a_backup_keeps_the_page_of_a_purchase_whole() {
+        let (mut items, queues, settings) = home();
+        let page = "https://maker.itch.io/ui-pack/download/buyers-own";
+        items[0].page = Some(page.into());
+        let back = read(&export(&items, &queues, &settings)).unwrap();
+        let row = back.items.iter().find(|i| i.id == items[0].id).unwrap();
+        assert_eq!(row.page.as_deref(), Some(page));
+    }
+
     #[test]
     fn every_row_comes_back_intact_into_an_empty_list() {
         let (items, _, settings) = home();
@@ -1387,6 +1400,35 @@ mod tests {
             read(&v.to_string()).err().unwrap(),
             Refused::Newer("99.0.0".into())
         );
+    }
+
+    /// #2730: a backup 0.6.0 saved (list format 2, its settings without `proxy_2730`) with "No
+    /// proxy/socks" and the browser's box ticked, which went through the system's proxy: its
+    /// settings come into Options' import review as "Use system settings". This version's
+    /// backup brings "No proxy/socks" back as it is.
+    #[test]
+    fn an_old_backups_no_proxy_comes_in_as_the_systems_settings() {
+        let (items, queues, mut settings) = home();
+        settings.proxy_mode = 0;
+        settings.proxy_from_browser = true;
+        let mut v: Value = serde_json::from_str(&export(&items, &queues, &settings)).unwrap();
+        let mode = |v: &Value| {
+            let inc = read(&v.to_string()).unwrap();
+            let s = crate::settingsio::read(inc.settings.as_deref().unwrap()).unwrap();
+            let here = crate::settingsio::Here {
+                exists: |_| true,
+                theme: |_| true,
+            };
+            crate::settingsio::review(&Settings::default(), &s, &here)
+                .settings
+                .proxy_mode
+        };
+        assert_eq!(mode(&v), 0, "this version's backup");
+        v["list_version"] = Value::from(2);
+        v["mdm_version"] = Value::from("0.6.0");
+        v["settings"]["mdm_version"] = Value::from("0.6.0");
+        v["settings"].as_object_mut().unwrap().remove("proxy_2730");
+        assert_eq!(mode(&v), 1, "0.6.0's backup");
     }
 
     #[test]

@@ -215,6 +215,110 @@ class AndroidExported(unittest.TestCase):
         self.assertEqual([f.text for f in find("android-exported", files, allow=allow)], [".Hook", ".Files"])
 
 
+class AndroidDownloadTarget(unittest.TestCase):
+    WEB = """      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <data android:scheme="https" />
+      </intent-filter>
+"""
+    TYPED = """      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <data android:scheme="https" />
+        <data android:mimeType="*/*" />
+      </intent-filter>
+"""
+
+    def manifest(self, main: str, alias: str = "") -> dict[str, str]:
+        text = (f'<manifest><application>\n    <activity android:name=".MainActivity">\n{main}'
+                f'    </activity>\n')
+        if alias:
+            text += (f'    <activity-alias android:name=".DownloadLink" android:targetActivity=".MainActivity">\n'
+                     f'{alias}    </activity-alias>\n')
+        return {"android/app/src/main/AndroidManifest.xml": text + "</application></manifest>\n"}
+
+    def test_browser_activity_with_typed_filter_fires(self):
+        got = find("android-download-target", self.manifest(self.WEB + self.TYPED))
+        self.assertEqual([f.text for f in got], [".MainActivity"])
+
+    def test_typed_filter_on_an_alias_is_quiet(self):
+        self.assertEqual(find("android-download-target", self.manifest(self.WEB, self.TYPED)), [])
+        self.assertEqual(find("android-download-target", self.manifest(self.TYPED)), [])
+
+
+class AndroidAliasLibName(unittest.TestCase):
+    LIB = '      <meta-data android:name="android.app.lib_name" android:value="mdm" />\n'
+
+    def manifest(self, alias_body: str) -> dict[str, str]:
+        text = ('<manifest><application>\n'
+                f'    <activity android:name=".MainActivity">\n{self.LIB}    </activity>\n'
+                '    <activity-alias android:name=".DownloadLink" android:targetActivity=".MainActivity">\n'
+                f'{alias_body}    </activity-alias>\n'
+                '    <activity-alias android:name=".Other" android:targetActivity=".Plain">\n'
+                '    </activity-alias>\n'
+                '</application></manifest>\n')
+        return {"android/app/src/main/AndroidManifest.xml": text}
+
+    def test_alias_without_lib_name_fires(self):
+        got = find("android-alias-lib-name", self.manifest(""))
+        self.assertEqual([f.text for f in got], [".DownloadLink"])
+
+    def test_alias_with_lib_name_is_quiet(self):
+        self.assertEqual(find("android-alias-lib-name", self.manifest(self.LIB)), [])
+
+    def test_alias_before_an_activity_is_still_an_alias(self):
+        text = ('<manifest><application>\n'
+                f'    <activity android:name=".MainActivity">\n{self.LIB}    </activity>\n'
+                '    <activity-alias android:name=".DownloadLink" android:targetActivity=".MainActivity">\n'
+                '    </activity-alias>\n'
+                '    <activity android:name=".Later">\n      <intent-filter />\n    </activity>\n'
+                '</application></manifest>\n')
+        got = find("android-alias-lib-name", {"android/app/src/main/AndroidManifest.xml": text})
+        self.assertEqual([f.text for f in got], [".DownloadLink"])
+
+
+class RoadmapCut(unittest.TestCase):
+    def test_entry_stopping_at_in(self):
+        text = "- \u2705 A thing ([#1](u), in\n- \u2705 Another ([#2](u), in\n  [#9](u))\n"
+        self.assertEqual([f.line for f in find("roadmap-cut", {"ROADMAP.md": text})], [1])
+
+    def test_last_line_and_plain_in(self):
+        self.assertTrue(find("roadmap-cut", {"ROADMAP.md": "- A ([#1](u), in\n"}))
+        self.assertEqual(find("roadmap-cut", {"ROADMAP.md": "- what they pull in\n- B\n"}), [])
+
+
+class RoadmapFiles(unittest.TestCase):
+    LINK = "([#9](https://github.com/anefzaoui/misterdownloadmanager/issues/9))"
+    PAGE = f"# Roadmap\n\n## Done since 0.1.0\n\n- \u2705 Old {LINK}\n\n## Planned\n\n### Downloads\n\n- \U0001f4cb Mirrors {LINK}\n"
+
+    def test_good_files_and_the_readme_pass(self):
+        files = {"ROADMAP.md": self.PAGE, "roadmap/README.md": "# How\n",
+                 "roadmap/a.md": f"### Done\n\nReplaces: Mirrors\n\n- Mirrors {self.LINK}\n"}
+        self.assertEqual(find("roadmap", files), [])
+        self.assertEqual(find("roadmap-item", files, {"roadmap/a.md": {1}}), [])
+
+    def test_bad_files_say_what_to_write(self):
+        files = {"roadmap/cut.md": f"### Done\n\n- A thing {self.LINK[:-1]}, in\n",
+                 "roadmap/deep/x.md": "x\n",
+                 "roadmap/head.md": f"### Finished\n\n- A thing {self.LINK}\n",
+                 "roadmap/link.md": "### Done\n\n- A thing\n"}
+        got = {f.path: (f.line, f.what) for f in find("roadmap", files)}
+        for path, line, says in (("roadmap/cut.md", 3, "cut short"), ("roadmap/deep/x.md", 0, "sit directly in"),
+                                 ("roadmap/head.md", 1, "one of `### Done`"),
+                                 ("roadmap/link.md", 3, "no link to an issue")):
+            with self.subTest(path):
+                self.assertEqual(got[path][0], line)
+                self.assertIn(says, got[path][1])
+
+    def test_an_item_it_cant_replace_fails_only_the_change_that_adds_it(self):
+        files = {"ROADMAP.md": self.PAGE,
+                 "roadmap/a.md": f"### Done\n\nReplaces: Gone\n\n- A {self.LINK}\n",
+                 "roadmap/b.md": f"### Done\n\nReplaces: Mirrors\n\n- B {self.LINK}\n",
+                 "roadmap/c.md": f"### Done\n\nReplaces: Mirrors\n\n- C {self.LINK}\n"}
+        got = find("roadmap-item", files, {"roadmap/a.md": {3}, "roadmap/c.md": {3}})
+        self.assertEqual([(f.path, f.line) for f in got], [("roadmap/a.md", 3), ("roadmap/c.md", 3)])
+        self.assertEqual(find("roadmap-item", files, {"crates/x.rs": {1}}), [])
+
+
 class ConflictMarker(unittest.TestCase):
     def test_fires(self):
         text = f"a\n{OURS}\nb\n{'=' * 7}\nc\n{THEIRS}\n"
@@ -304,6 +408,36 @@ class DebugCode(unittest.TestCase):
     def test_marker(self):
         src = "fn f() {\n    // debug-code-ok: the command line's answer, on its terminal\n    println!(\"ok\");\n}\n"
         self.assertEqual(self.lines({"crates/a/src/x.rs": src}), [])
+
+
+class TestApp(unittest.TestCase):
+    def lines(self, src: str) -> list[int]:
+        return [f.line for f in find("test-app", {"crates/app/src/x.rs": src})]
+
+    def test_fires_on_an_app_or_a_runtime_that_never_ends(self):
+        for src in ("fn app() -> std::mem::ManuallyDrop<App> {",
+                    "fn app() -> ManuallyDrop<crate::app::App> {",
+                    "    std::mem::ManuallyDrop::new(App::assemble(",
+                    "    ManuallyDrop::new(\n        App::assemble(",
+                    "    std::mem::forget(app);",
+                    "    let rt = Box::leak(Box::new(\n        tokio::runtime::Builder::new_current_thread()",
+                    "    Box::leak(Box::new(tokio::runtime::Builder::new_multi_thread()",
+                    "    Box::leak(Box::new(Runtime::new().unwrap()));"):
+            with self.subTest(src=src):
+                self.assertEqual(self.lines(src), [1])
+
+    def test_one_that_ends_and_other_leaks_pass(self):
+        src = ("fn app() -> TestApp {\n    TestApp::new(TestRuntime::idle(), loaded, start)\n}\n"
+               "// never a ManuallyDrop<App>\n"
+               "let gate: &'static Mutex<()> = Box::leak(Box::new(Mutex::new(())));\n"
+               "let job = ManuallyDrop::new(job);\nstd::mem::forget(unasked);\n"
+               "let rt = tokio::runtime::Runtime::new().unwrap();\n")
+        self.assertEqual(self.lines(src), [])
+
+    def test_marker(self):
+        src = ("// test-app-ok: its look-up threads outlive the test\n"
+               "Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));\n")
+        self.assertEqual(self.lines(src), [])
 
 
 class PrivatePath(unittest.TestCase):
@@ -510,6 +644,113 @@ class EnglishRow(unittest.TestCase):
     def test_accelerator_does_not_hide_a_copy(self):
         new = {("menu", "&Open the folder"): ("Open the &folder", False)}
         self.assertEqual(len(reviewed_guard.english_rows("fr.tsv", {}, new, [])), 1)
+
+
+class UnusedPatch(unittest.TestCase):
+    FORK = "https://example.test/fork.git"
+    REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+
+    def lock(self, *packages, unused=()):
+        """A Cargo.lock's text: `packages` as (name, version, source or None: a folder's)."""
+        def entry(head, name, version, source):
+            line = f'source = "{source}"\n' if source else ""
+            return f'[[{head}]]\nname = "{name}"\nversion = "{version}"\n{line}\n'
+        return ("version = 4\n\n" + "".join(entry("package", *p) for p in packages)
+                + "".join(entry("patch.unused", *p) for p in unused))
+
+    def found(self, manifest, lock, folder=""):
+        tree = L.Tree(files={folder + "Cargo.toml": manifest, folder + "Cargo.lock": lock})
+        return [(f.path, f.line, f.what) for f in L.check_unused_patch(tree)]
+
+    def forked(self, rev):
+        return f"git+{self.FORK}?rev={rev}#{rev}"
+
+    def test_an_update_past_the_patch_fails(self):
+        manifest = ('[dependencies]\nviews = "0.35"\n\n[patch.crates-io]\n'
+                    f'views = {{ git = "{self.FORK}", rev = "abc" }}\n')
+        lock = self.lock(("views", "0.35.3", self.REGISTRY),
+                         unused=[("views", "0.35.2", self.forked("abc"))])
+        self.assertEqual(self.found(manifest, lock, "fuzz/"), [
+            ("fuzz/Cargo.toml", 5, "`views` patches views, but fuzz/Cargo.lock uses 0.35.3 from "
+             + self.REGISTRY)])
+        used = self.lock(("views", "0.35.2", self.forked("abc")))
+        self.assertEqual(self.found(manifest, used), [])
+
+    def test_a_published_copy_beside_the_patched_one_fails(self):
+        manifest = f'[patch.crates-io]\nviews = {{ git = "{self.FORK}", rev = "abc" }}\n'
+        lock = self.lock(("views", "0.35.2", self.forked("abc")),
+                         ("views", "0.36.0", self.REGISTRY))
+        self.assertEqual([w for *_, w in self.found(manifest, lock)], [
+            "beside the patched views, Cargo.lock also uses 0.36.0 from " + self.REGISTRY])
+
+    def test_another_commit_or_no_crate_at_all_fails(self):
+        manifest = f'[patch.crates-io]\nviews = {{ git = "{self.FORK}", rev = "abc" }}\n'
+        other = self.lock(("views", "0.35.2", self.forked("def")))
+        self.assertIn(f"uses 0.35.2 from git+{self.FORK}?rev=def",
+                      self.found(manifest, other)[0][2])
+        self.assertIn("uses no such crate", self.found(manifest, self.lock())[0][2])
+
+    def test_two_versions_a_folder_a_branch_and_no_patch_pass(self):
+        manifest = ("[patch.crates-io]\n"
+                    f'link = {{ git = "{self.FORK}", rev = "a1" }}\n'
+                    f'link-2 = {{ git = "{self.FORK}", rev = "b2", package = "link" }}\n'
+                    'dumper = { path = "third_party/dumper" }\n'
+                    f'winit = {{ git = "{self.FORK}", branch = "fix" }}\n')
+        lock = self.lock(("link", "0.2.1", self.forked("a1")), ("link", "0.101.0", self.forked("b2")),
+                         ("dumper", "0.11.0", None),
+                         ("winit", "0.30.13", f"git+{self.FORK}?branch=fix#c3"),
+                         ("serde", "1.0.0", self.REGISTRY))
+        self.assertEqual(self.found(manifest, lock), [])
+        self.assertEqual(self.found("[package]\n", lock), [])
+
+
+class HeaderText(unittest.TestCase):
+    def found(self, code, path="crates/engine/src/a.rs", **more):
+        tree = L.Tree(files={path: code, **{k.replace("__", "/") + ".rs": v
+                                            for k, v in more.items()}})
+        return [(f.line, f.what.split("`")[1]) for f in L.check_header_text(tree)]
+
+    def test_text_made_a_header_fails(self):
+        self.assertEqual(self.found(
+            "fn f() {\n"
+            "    let a = HeaderValue::from_str(cookie).ok();\n"
+            "    let b = header::HeaderValue::try_from(v.trim())?;\n"
+            "    let c = text.parse::<reqwest::header::HeaderValue>();\n"
+            "    let d = list.map(HeaderValue::from_str);\n"
+            "    client.get(url).bearer_auth(key);\n"
+            "    builder.user_agent(&opts.user_agent);\n"
+            "    let e = HeaderValue::from_str(\n        &format!(\"{a} (x\"),\n    ).unwrap();\n"
+            "}\n"), [
+                (2, "HeaderValue::from_str"), (3, "HeaderValue::try_from"), (4, "parse"),
+                (5, "HeaderValue::from_str"), (6, ".bearer_auth"), (7, ".user_agent"),
+                (8, "HeaderValue::from_str")])
+
+    def test_bytes_own_ascii_values_and_tests_pass(self):
+        self.assertEqual(self.found(
+            "/// `HeaderValue::from_str` refuses them.\n"
+            "fn f() {\n"
+            "    let a = HeaderValue::from_bytes(cookie.as_bytes());\n"
+            "    let b = header_value(cookie);\n"
+            "    let c = HeaderValue::from_str(&format!(\"bytes={from}-\")).expect(\"ascii\");\n"
+            "    let d = HeaderValue::from_str(\n        &range(1),\n    )\n    .expect(\"ascii\");\n"
+            "    builder.user_agent(opts.user_agent.as_bytes());\n"
+            "    builder.user_agent(concat!(\"MDM/\", env!(\"CARGO_PKG_VERSION\")));\n"
+            "    self.user_agent(ui, o);\n"
+            "}\n"
+            "#[cfg(test)]\nmod tests {\n    fn g() { HeaderValue::from_str(v).unwrap(); }\n}\n"),
+            [])
+        bad = "fn f() { HeaderValue::from_str(v).unwrap(); }\n"
+        self.assertEqual(self.found(bad, "crates/engine/tests/a.rs"), [])
+        self.assertEqual(self.found("#[cfg(test)]\nmod made;\n", "crates/engine/src/lib.rs",
+                                    crates__engine__src__made=bad), [])
+
+    def test_the_places_that_lost_letters_are_seen(self):
+        """As they stood before mdm_engine::header_value."""
+        for line in ("if let Some(v) = v.and_then(|v| HeaderValue::from_str(v).ok()) {}",
+                     "let Ok(if_range) = HeaderValue::from_str(validator) else { return Ok(None) };",
+                     "HeaderValue::from_str(&value),",
+                     "map.insert(REFERER, HeaderValue::try_from(r.trim())?);"):
+            self.assertEqual(len(self.found(f"fn f() {{\n{line}\n}}\n")), 1, line)
 
 
 class Repository(unittest.TestCase):

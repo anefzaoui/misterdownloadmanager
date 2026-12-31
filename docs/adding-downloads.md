@@ -14,12 +14,14 @@ There are several ways to give MDM something to download. Most of them end in th
 
 MDM takes `http://`, `https://`, `ftp://`, `ftps://`, `ftpes://` and `magnet:` addresses. Anything else gets **Invalid address**.
 
+A torrent's info hash on its own works too: 40 hex digits (`0123456789abcdef0123456789abcdef01234567`) or 32 Base32 letters. MDM reads it as the magnet link with that hash.
+
 A `thunder://`, `flashget://` or `qqdl://` link is one of those addresses wrapped in base64, as download pages made for Thunder (Xunlei), FlashGet and QQ's downloader write them. MDM unwraps it and downloads from the address inside, here, from the clipboard and in **Link grabber**; the download is listed under that address. A link that wraps anything else, or that can't be read, gets **Invalid address** too.
 
 ![Enter new address to download, with the Address box, Use authorization and OK](images/help/add-url.webp)
 *The numbers are the steps above: 3 the address, 4 a login if the server needs one, 5 OK.*
 
-**Add the page's files instead of the page**, under the sign-in, is for a web page that links to files (`https://example.com/downloads/`): MDM reads the page and opens **Link grabber** with the files it links to, all ticked, so you pick the ones you want before any becomes a download. A page without files, or an address that isn't a web page, is added as any address is, and a message says so. MDM keeps the box as you left it. See [Link grabber](link-grabber.md#where-links-come-from).
+**Add the page's files instead of the page**, under the sign-in, is for a web page that links to files (`https://example.com/downloads/`): MDM reads the page and opens **Link grabber** with the files it links to, all ticked, so you pick the ones you want before any becomes a download. While the page is read, Add URL stays open and says so. A page without files, or an address that isn't a web page, is not added: Add URL says so, and you can untick the box to add the address itself. A sign-in typed in Add URL goes with the page's files on the same site (the same `https://` or `http://`, host and port). MDM keeps the box as you left it. See [Link grabber](link-grabber.md#where-links-come-from).
 
 If the address is a video's page (YouTube, Vimeo, TikTok and others), the video window opens instead. See [Video downloads](video.md). A magnet link opens **Add torrent**; see [Torrents](torrents.md).
 
@@ -163,7 +165,7 @@ Each link opens a **Download File Info** of its own, so several can be open side
 
 ## Download Later
 
-**Download Later** puts the download in a queue instead of starting it. By default MDM asks which one: pick the queue under **Add to queue**, and tick **Start the queue now** if you want it to run straight away. **Cancel** leaves the download in the list, in no queue.
+**Download Later** puts the download in a queue instead of starting it. By default MDM asks which one: pick the queue under **Add to queue** (the one you chose last comes first, also after a restart), and tick **Start the queue now** if you want it to run straight away. **Cancel** leaves the download in the list, in no queue.
 
 To skip that question and always use the **Main download queue**, turn off **Options → Downloads → Show queue selection panel on pressing "Download Later" button**.
 
@@ -171,9 +173,11 @@ More about queues in [Queues and the Scheduler](queues-and-scheduler.md).
 
 ## From the clipboard
 
-With **Options → General → Offer to download links copied to the clipboard** ticked (it is, unless you turned it off), when you copy a link to a file type in **Options → File types** (ZIP, EXE, MP4, PDF and many more), **Download File Info** opens with it filled in, ready for **Start Download**. Links to other pages are left alone. With **Options → Downloads → Show start download dialog** off, the download starts at once instead. Only links copied while MDM runs are taken, never one that was already there, and never a link already in the download list, finished or not: copying it again (to share it, say) brings nothing up. To download it again, paste it into **Add URL**: **Options → Downloads → If a duplicate download link is added** decides what happens, as for any duplicate.
+With **Options → General → Offer to download links copied to the clipboard** ticked (it is, unless you turned it off), when you copy a link to a file type in **Options → File types** (ZIP, EXE, MP4, PDF and many more), **Download File Info** opens with it filled in, ready for **Start Download**. Links to other pages are left alone. With **Options → Downloads → Show start download dialog** off, the download starts at once instead. Copying a link on a site or at an address that **Options → File types** leaves to the browser brings nothing up. Only links copied while MDM runs are taken, never one that was already there, and never a link already in the download list, finished or not: copying it again (to share it, say) brings nothing up. To download it again, paste it into **Add URL**: **Options → Downloads → If a duplicate download link is added** decides what happens, as for any duplicate.
 
-Copied several links at once, a list or a whole forum post? Choose **Tasks → Add batch download from clipboard** (**Ctrl+B**, also in the tray icon's menu). MDM reads the clipboard then, and only then, and finds every download link in the text: `http`, `https`, `ftp` and magnet links, one per line or among other words, in Markdown (`[name](link)`) or between `<` and `>`. Each one is listed once in **Link grabber**, ticked and sorted into packages: pick a folder for each package, then **Start** or **Add to queue**. Downloads added together end with one **Downloads complete** summary. Magnet links are added as torrents with all their files once their files are known. `thunder://`, `flashget://` and `qqdl://` links count as the address wrapped in them, here and for a single copied link. A copied address with a number in its name, such as `https://example.com/show/ep01.mp4`, opens **Batch download** instead (below). If the clipboard holds no text, or no link, MDM says so.
+Copy a torrent's info hash with its name, such as `Info hash: 0123456789abcdef0123456789abcdef01234567`, `btih:...` or `urn:btih:...`, and **Add torrent** opens with it. A hash copied without its name brings nothing up, because a Git commit's id and a file's SHA-1 look just the same: open **Add URL**, which has it filled in, and click **OK**. A hash of a torrent already in the list isn't offered. Neither is any hash while **Leave magnet links to another program** is ticked or a debrid account takes your torrents.
+
+Copied several links at once, a list or a whole forum post? Choose **Tasks → Add batch download from clipboard** (**Ctrl+B**, also in the tray icon's menu). MDM reads the clipboard then, and only then, and finds every download link in the text: `http`, `https`, `ftp` and magnet links, one per line or among other words, in Markdown (`[name](link)`) or between `<` and `>`. Each one is listed once in **Link grabber**, ticked and sorted into packages: pick a folder for each package, then **Start** or **Add to queue**. Downloads added together end with one **Downloads complete** summary. Magnet links are added as torrents with all their files once their files are known. `thunder://`, `flashget://` and `qqdl://` links count as the address wrapped in them, here and for a single copied link. A copied address with a number in its name, such as `https://example.com/show/ep01.mp4`, opens Link grabber's **Batch download** tab instead (below). Choose the queue they go to under the list. If the clipboard holds no text, or no link, MDM says so.
 
 ## Drag and drop
 
@@ -186,15 +190,16 @@ You can also drop magnet links, `.torrent` files and internet shortcuts on it: W
 
 For files whose names differ only by a number or a letter, such as `photo001.jpg` to `photo150.jpg`:
 
-1. Choose **Tasks → Add batch download**. Copied one address with a number in its file name, such as `https://example.com/show/ep01.mp4`? **Tasks → Add batch download from clipboard** (**Ctrl+B**) puts the asterisk where the number was, sets **From** and **Wildcard size** from it (`ep*.mp4`, from 1, size 2) and waits in **To** for the last number.
+1. Choose **Tasks → Add batch download**: Link grabber opens on its **Batch download** tab. Copied one address with a number in its file name, such as `https://example.com/show/ep01.mp4`? **Tasks → Add batch download from clipboard** (**Ctrl+B**) puts the asterisk where the number was, sets **From** and **Wildcard size** from it (`ep*.mp4`, from 1, size 2) and waits in **To** for the last number.
 2. In **Address**, write the address with one asterisk where the number or letter changes: `https://example.com/photo*.jpg`.
 3. Under **Replace asterisk to**, choose **Numbers** or **Letters**, then **From** and **To**.
 4. For numbers, set **Wildcard size** to the number of digits. With 3, the files are `photo001.jpg`, `photo002.jpg` and so on.
 5. If the server needs a login, tick **Use authorization**.
 6. Check **First file**, **Second file** and **Last file**.
-7. Left empty, **Save to** puts each file in its category's folder (**Options → Save to**), or in General's folder when every download goes to one folder there. To put every file of the batch in one folder, type it there or choose it with **...**. Then click **OK**.
+7. Left empty, **Save to** puts each file in its category's folder (**Options → Save to**), or in General's folder when every download goes to one folder there. To put every file of the batch in one folder, type it there or choose it with **...**.
+8. Choose the queue under the tabs, then click **Add to queue** (or **Start** to start that queue now). **Add to list** puts the addresses in the **Links** tab instead, to have them looked up and tick the ones you want ([Batch download, in the same window](link-grabber.md#batch-download-in-the-same-window)).
 
-The downloads go to a queue. As with Download Later, MDM asks which queue unless you turn off **Options → Downloads → Show queue selection panel on closing batch download dialogs**.
+The queue row shows while **Options → Downloads → Show queue selection panel on closing batch download dialogs** is on (the default); turned off, the downloads go to the **Main download queue**. On a phone, Batch download keeps its own page and asks which queue after **OK**, as before.
 
 ![Batch download: an address with an asterisk, what replaces it, the first, second and last file, and the folder they go to](images/help/batch.webp)
 *One asterisk in the address, then numbers or letters from–to.*

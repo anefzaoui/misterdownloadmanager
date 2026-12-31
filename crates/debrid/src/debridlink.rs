@@ -19,7 +19,7 @@ use serde_json::Value;
 use url::Url;
 
 use crate::torrents::{RemoteFile, Status};
-use crate::{Fault, Http, ServiceKind};
+use crate::{Fault, Http, Keyed, ServiceKind};
 
 /// Where Debrid-Link answers (tests: the lab server's `/dl/api/v2/`).
 pub const BASE: &str = "https://debrid-link.com/api/v2/";
@@ -118,7 +118,7 @@ pub(crate) struct User {
 }
 
 pub(crate) async fn user(http: &Http, key: &str) -> Result<User, Fault> {
-    value(call(http, http.get(&url(http, "account/infos")).bearer_auth(key)).await?)
+    value(call(http, http.get(&url(http, "account/infos")).bearer(key)).await?)
 }
 
 #[derive(Debug, Deserialize)]
@@ -166,7 +166,7 @@ pub(crate) async fn add(http: &Http, key: &str, link: &Url) -> Result<Option<Lin
             &url(http, "downloader/add"),
             &serde_json::json!({ "url": link.as_str() }),
         )
-        .bearer_auth(key),
+        .bearer(key),
     )
     .await?;
     match v {
@@ -180,7 +180,7 @@ pub(crate) async fn add(http: &Http, key: &str, link: &Url) -> Result<Option<Lin
 pub(crate) async fn link(http: &Http, key: &str, id: &str) -> Result<Link, Fault> {
     let mut u = url(http, "downloader/list");
     u.query_pairs_mut().append_pair("ids", crate::plain_id(id)?);
-    let list: Vec<Link> = value(call(http, http.get(&u).bearer_auth(key)).await?)?;
+    let list: Vec<Link> = value(call(http, http.get(&u).bearer(key)).await?)?;
     list.into_iter()
         .find(|l| l.id == id)
         .ok_or(Fault::Service(mdm_engine::ServiceFault::FileUnavailable))
@@ -199,7 +199,7 @@ pub(crate) async fn add_magnet(http: &Http, key: &str, magnet: &str) -> Result<S
                 &url(http, "seedbox/add"),
                 &serde_json::json!({ "url": magnet, "wait": false }),
             )
-            .bearer_auth(key),
+            .bearer(key),
         )
         .await?,
     )?;
@@ -284,6 +284,7 @@ pub(crate) fn torrent_state(t: Torrent) -> Status {
             name: t.name,
             files,
             partial: false,
+            some_left: false,
         };
     }
     Status::Working {
@@ -299,7 +300,7 @@ pub(crate) async fn torrent_status(http: &Http, key: &str, id: &str) -> Result<S
     u.query_pairs_mut()
         .append_pair("ids", crate::plain_id(id)?)
         .append_pair("structureType", "tree");
-    let list: Vec<Torrent> = value(call(http, http.get(&u).bearer_auth(key)).await?)?;
+    let list: Vec<Torrent> = value(call(http, http.get(&u).bearer(key)).await?)?;
     Ok(match list.into_iter().find(|t| t.id == id) {
         Some(t) => torrent_state(t),
         None => Status::Failed(mdm_engine::ServiceFault::TorrentUnavailable),
@@ -309,9 +310,7 @@ pub(crate) async fn torrent_status(http: &Http, key: &str, id: &str) -> Result<S
 /// `DELETE seedbox/{id}/remove`.
 pub(crate) async fn torrent_delete(http: &Http, key: &str, id: &str) -> Result<(), Fault> {
     let u = url(http, &format!("seedbox/{}/remove", crate::plain_id(id)?));
-    call(http, http.delete(&u).bearer_auth(key))
-        .await
-        .map(|_| ())
+    call(http, http.delete(&u).bearer(key)).await.map(|_| ())
 }
 
 #[cfg(test)]

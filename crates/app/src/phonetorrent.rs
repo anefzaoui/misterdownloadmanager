@@ -46,7 +46,7 @@ impl App {
         let Some(item) = self.items.iter().find(|i| i.id == p.id) else {
             return true;
         };
-        let name = crate::i18n::isolate(&item.file_name);
+        let name = crate::i18n::file_name(&item.file_name);
         // Finished: every byte of its chosen files is in (it may be sharing them now).
         let finished = item.status == model::Status::Complete
             || item.size.is_some_and(|s| s > 0 && item.downloaded >= s);
@@ -161,7 +161,7 @@ impl App {
                                 "down",
                                 crate::i18n::t("Transfer rate"),
                                 "",
-                                &crate::i18n::ltr(&crate::app::phone::phone_rate(s.down_speed)),
+                                &crate::i18n::ltr(&crate::app::phone::phone_rate(item.rate())),
                             );
                             field(
                                 ui,
@@ -170,20 +170,20 @@ impl App {
                                 "",
                                 &crate::i18n::ltr(&crate::app::phone::phone_rate(s.up_speed)),
                             );
-                            let peers = crate::i18n::fmt(
-                                crate::i18n::t("{live} connected, {known} known"),
-                                &[
-                                    ("live", &crate::i18n::integer(s.peers_live as u64)),
-                                    ("known", &crate::i18n::integer(s.peers_seen as u64)),
-                                ],
+                            field(
+                                ui,
+                                "peers",
+                                crate::i18n::t("Peers"),
+                                &crate::swarm::peers_text(s),
+                                "",
                             );
-                            field(ui, "peers", crate::i18n::t("Peers"), &peers, "");
+                            let total = item.torrent.as_ref().map_or(0, |t| t.uploaded);
                             field(
                                 ui,
                                 "sent",
                                 crate::i18n::t("Uploaded"),
+                                &crate::swarm::sent_text(total, Some(s)),
                                 "",
-                                &crate::i18n::ltr(&model::size(s.uploaded)),
                             );
                             if let Some(e) = &s.error {
                                 let r = Row::new(crate::i18n::t("Error"))
@@ -192,6 +192,12 @@ impl App {
                                     .danger();
                                 let _ = kit::row(ui, egui::Id::unique("phone-torrent-error"), &r);
                             }
+                        }
+                        // The others with the whole torrent, as the desktop's Seeds column (#2738).
+                        let seeds = crate::swarm::seeds_text(item);
+                        if !seeds.is_empty() {
+                            let seeds = crate::i18n::ltr(&seeds);
+                            field(ui, "seeds", crate::i18n::t("Other seeds"), "", &seeds);
                         }
                         // What it gave back, and where it is: as the desktop's General tab.
                         let spec = item.torrent.as_ref();
@@ -337,7 +343,7 @@ impl App {
                             if f.padding {
                                 continue;
                             }
-                            let fname = crate::i18n::isolate(&f.path.to_string_lossy());
+                            let fname = crate::i18n::file_name(&f.path.to_string_lossy());
                             let pct = if f.size > 0 {
                                 crate::i18n::percent(*done as f64 / f.size as f64, 0)
                             } else {
@@ -353,7 +359,7 @@ impl App {
                         }
                     }
                     2 => {
-                        if d.peers.is_empty() {
+                        if d.peers.is_empty() && d.web_seeds.is_empty() {
                             let w = ui.available_width();
                             let (r, _) =
                                 ui.allocate_exact_size(egui::vec2(w, 240.0), egui::Sense::hover());
@@ -366,16 +372,24 @@ impl App {
                                 None,
                             );
                         }
+                        crate::swarm::load_countries(ui.ctx(), &d.peers);
                         for (k, q) in d.peers.iter().enumerate() {
                             let addr = crate::i18n::ltr(&q.addr);
-                            let sum = format!(
-                                "{} · ↓ {} · ↑ {}",
-                                q.client.clone().unwrap_or_default(),
-                                crate::i18n::ltr(&model::size(q.fetched)),
-                                crate::i18n::ltr(&model::size(q.uploaded))
-                            );
+                            let sum = crate::swarm::phone_line(q);
                             let r = Row::new(&addr).summary(&sum);
                             let _ = kit::row(ui, egui::Id::unique(("phone-torrent-peer", k)), &r);
+                        }
+                        // Its web seeds (#2155), as the desktop's Peers tab has them.
+                        for (k, w) in d.web_seeds.iter().enumerate() {
+                            let url = crate::i18n::ltr(&w.url);
+                            let sum = format!(
+                                "{} · ↓ {}",
+                                crate::torrents::web_seed_text(w),
+                                crate::i18n::ltr(&model::size(w.fetched)),
+                            );
+                            let r = Row::new(&url).summary(&sum).icon(Ico::Link);
+                            let _ =
+                                kit::row(ui, egui::Id::unique(("phone-torrent-web-seed", k)), &r);
                         }
                         // Add peers... (#2738): the desktop's window, sized for the phone. A
                         // ban is typed in Settings → Torrents → Banned peers here.

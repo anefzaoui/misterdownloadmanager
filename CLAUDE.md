@@ -22,9 +22,11 @@ craft-libs), laid out the way Internet Download Manager users expect. Start by r
 4. Fix root causes, keep data contracts aligned between producers and consumers, and verify the
    whole system end to end after each change. How: the `verify` skill (`.claude/skills/verify`); what to
    check by what a diff touches: [REVIEW.md](REVIEW.md). Every PR says `Verified:` and `Not verified:`.
-5. Every PR updates [ROADMAP.md](ROADMAP.md): move its item to done (or add it), keep the
-   statuses true. Public file: no security details beyond CHANGELOG's wording, no private notes.
-   Its changelog entry is a file of its own, `changes/<branch>.md` (CONTRIBUTING.md, "Changelog
+5. Every PR brings its roadmap line as a file of its own, `roadmap/<branch>.md`
+   ([roadmap/README.md](roadmap/README.md)), never an edit of [ROADMAP.md](ROADMAP.md), so two PRs
+   don't collide; it moves its item to done (`Replaces:`) or adds it, and keeps the statuses true.
+   Public file: no security details beyond CHANGELOG's wording, no private notes.
+   Its changelog entry is a file too, `changes/<branch>.md` (CONTRIBUTING.md, "Changelog
    entries"), never an edit of CHANGELOG.md, whose released sections only a release writes.
 6. Every PR that changes anything people can see (one pixel counts) shows it in screenshots in its
    description, as many as it takes, in detail, and is not merged without them: each changed
@@ -57,7 +59,7 @@ craft-libs), laid out the way Internet Download Manager users expect. Start by r
   product truth in [PRODUCT.md](PRODUCT.md), the visual system in DESIGN.md, the site's
   direction contract in `.impeccable/surfaces/`; its hook checks every website edit.
 - `tools/installer/build-linux.sh` / `build-macos.sh` — the Linux (AppImage, tar.gz, .deb, .rpm)
-  and the experimental macOS (.dmg) downloads; run by `release.yml` on GitHub's runners.
+  and the macOS (.dmg) downloads; run by `release.yml` on GitHub's runners.
 - Windows: if `cargo` isn't on PATH in an old shell, prefix
   `$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"`.
 

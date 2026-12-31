@@ -32,6 +32,8 @@ A `.torrent` file fetched from a web address goes through the same checks as one
 
 Trackers, the DHT and other peers tell MDM where a torrent's peers are. MDM follows the same rule for them as for trackers: it only connects to a peer on the internet. An address on your own computer or your local network is left alone, whoever names it, so a list of peers can't point MDM at your router or another device at home.
 
+The **Peers** tab shows the country each peer's address is in. It comes from a table that is part of MDM ([IP to Country Lite by DB-IP](https://db-ip.com), CC BY 4.0), read on your computer: no peer's address is sent anywhere to look it up. A VPN or a proxy a peer uses shows its own country.
+
 Peers on your local network are still found: with **Find peers on the local network** on, each one announces itself there, and MDM connects to those.
 
 A peer you add yourself (a torrent's **Peers** tab → **Add peers...**) is connected to wherever it is: you typed it. The peers a magnet link names (`x.pe`) follow the rule above. A peer you ban (**Ban this peer**) is never connected to again; it is listed in **Torrent settings** → **Banned peers...** ([how](torrents.md#adding-and-banning-peers)).
@@ -61,7 +63,7 @@ To route *everything* through another network, use a VPN for the whole computer.
 
 ## A network adapter
 
-**Options → Proxy / Socks → Network adapter** holds MDM's connections to one adapter, usually a VPN's ([Options](options.md#proxy--socks)). The torrent engine binds every socket to it: peers (TCP, uTP, and through a SOCKS proxy), HTTP and UDP trackers, the DHT and the listening port. On Linux and macOS it binds the adapter itself. On Windows it binds the adapter's address (its IPv4 one when it has one), and Windows sends a packet only through the adapter that has its source address. UPnP and local peer discovery are turned off then, because they talk to the local network rather than through the adapter.
+**Options → Proxy / Socks → Network adapter** holds MDM's connections to one adapter, usually a VPN's ([Options](options-proxy.md#network-adapter)). The torrent engine binds every socket to it: peers (TCP, uTP, and through a SOCKS proxy), HTTP and UDP trackers, the DHT and the listening port. On Linux and macOS it binds the adapter itself. On Windows it binds the adapter's address (its IPv4 one when it has one), and Windows sends a packet only through the adapter that has its source address. UPnP and local peer discovery are turned off then, because they talk to the local network rather than through the adapter.
 
 It works as a kill switch. When the adapter disconnects, running torrents stop with "… is not connected; it goes on when it is back", and they start again through the adapter when it is. Until MDM notices (within a second), the engine's sockets are still bound to an address that is gone, so nothing can leave another way. A torrent added while the adapter isn't connected doesn't start, and says why. Tracker names are still looked up by the system's DNS.
 
