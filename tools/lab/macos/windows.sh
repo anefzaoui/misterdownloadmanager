@@ -228,8 +228,12 @@ wn_many() {
   mdm_start "$OUT/mdm-stdout-many.log" || { check FAIL "windows: MDM started for ten dialogs"; return; }
   wn_front_app
   for i in options about find columns scheduler addurl statistics video-page rss extension; do mdm /show "$i"; sleep 1; done
-  sleep 1.5
-  before=$(mine | grep -vx "$MAIN")
+  # Until they are all there: an Intel runner had seven of them after 11 s.
+  for i in $(seq 30); do
+    before=$(mine | grep -vx "$MAIN")
+    [ "$(echo "$before" | wc -l)" -ge 10 ] && break
+    sleep 0.5
+  done
   wn_is "$(echo "$before" | wc -l | tr -d ' ')" 10 "ten dialogs opened"
   read -r x y w h < <(bounds "$MAIN")
   mt click "$((x + 60))" "$((y + h - 12))"; sleep 1.5
