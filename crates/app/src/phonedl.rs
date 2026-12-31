@@ -883,6 +883,8 @@ fn plain_command(cmd: Cmd, label: &str) -> (Ico, String) {
         Cmd::VerifyChecksum => own(Ico::Shield, crate::i18n::t("Verify checksum")),
         Cmd::Extract => own(Ico::Download, crate::i18n::t("Extract")),
         Cmd::TestArchive => own(Ico::Check, crate::i18n::t("Test archive")),
+        // i18n: verb: scan the downloaded file with the configured external antivirus scanner
+        Cmd::CheckVirus => own(Ico::Shield, crate::i18n::t("Check for viruses")),
         // i18n: the phone's selection menu: take the download out of its queue
         Cmd::RemoveFromQueue => own(Ico::Minus, crate::i18n::t("Remove from its queue")),
         Cmd::TorrentFiles => own(Ico::File, crate::i18n::t("Torrent files")),

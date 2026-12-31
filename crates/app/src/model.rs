@@ -723,6 +723,21 @@ pub fn category_folder(cat: Category, downloads: &Path, dirs: &[(String, String)
         .unwrap_or_else(|| cat.folder(&base))
 }
 
+/// The scan of a finished file with the user's virus scanner (#2739, `viruscheck`). Kept as a
+/// value, worded only when shown: the language may change between.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum VirusCheck {
+    Checking,
+    /// The scanner ended with this code; what it means is the scanner's own.
+    Exited(i32),
+    /// It couldn't start, or ran out of time.
+    Failed,
+    /// MDM closed before it ended.
+    Interrupted,
+    /// The download is a folder (a torrent's): not handed over.
+    Folder,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Status {
     /// Added with "Download Later", never started.
@@ -1041,6 +1056,9 @@ pub struct Item {
     /// again, or Verify checksum... finds it matches.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checksum_warning: Option<mdm_engine::verify::Algo>,
+    /// Its last scan with the user's virus scanner since it completed (#2739).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub virus_check: Option<VirusCheck>,
     /// Its archive's damaged parts were just downloaded again (#1661): the test that follows is
     /// the last, never a second re-fetch. Memory only.
     #[serde(skip)]
@@ -2188,6 +2206,7 @@ impl Item {
             test_progress: None,
             damaged: false,
             checksum_warning: None,
+            virus_check: None,
             refetched: false,
             move_from: None,
             list_bytes: 0,
@@ -2543,6 +2562,7 @@ impl Item {
                 // in its row, its log and Download complete. Each completion says it anew.
                 if status == Status::Complete {
                     self.checksum_warning = s.checksum_warning;
+                    self.virus_check = None;
                     if let Some(warning) = self.checksum_warning_text(false) {
                         self.note(warning);
                     }
@@ -2960,6 +2980,25 @@ impl Item {
         }
     }
 
+    /// The Status column's text of its scan with the user's virus scanner (#2739).
+    fn virus_check_text(&self) -> Option<String> {
+        Some(match self.virus_check? {
+            // i18n: status in the list while the external antivirus scanner checks a finished file
+            VirusCheck::Checking => crate::i18n::t("Checking for viruses...").into(),
+            VirusCheck::Exited(code) => crate::i18n::fmt(
+                // i18n: status in the list after the external antivirus scanner exited; {code} is the exit code
+                crate::i18n::t("Complete (scan exit {code})"),
+                &[("code", &code.to_string())],
+            ),
+            // i18n: status in the list when the external antivirus scanner failed to launch or timed out
+            VirusCheck::Failed => crate::i18n::t("Complete (scan failed)").into(),
+            // i18n: status in the list when MDM closed before the external antivirus scanner finished
+            VirusCheck::Interrupted => crate::i18n::t("Complete (scan stopped)").into(),
+            // i18n: status in the list of a finished torrent with several files: it is a folder, which MDM doesn't hand to the external antivirus scanner
+            VirusCheck::Folder => crate::i18n::t("Complete (not scanned)").into(),
+        })
+    }
+
     pub fn status_text(&self) -> String {
         if self.move_from.is_some() {
             // i18n: a download's status: its unfinished file is being moved to another folder
@@ -2998,7 +3037,9 @@ impl Item {
         }
         match self.status {
             // i18n: a download's status (state it is in, not a command): finished
-            Status::Complete => crate::i18n::t("Complete").into(),
+            Status::Complete => self
+                .virus_check_text()
+                .unwrap_or_else(|| crate::i18n::t("Complete").into()),
             // i18n: a download's status (state it is in, not a command): it failed
             Status::Error => crate::i18n::t("Error").into(),
             // Where IDM leaves the cell blank (nothing yet, or no size to take a share of), it

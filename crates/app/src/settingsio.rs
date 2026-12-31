@@ -839,6 +839,9 @@ impl Risk {
 /// the order the review shows them (their names: settingsnames.rs).
 const RISKY: &[(&str, Risk)] = &[
     ("seven_zip_path", Risk::Runs),
+    ("virus_check", Risk::Runs),
+    ("virus_check_path", Risk::Runs),
+    ("virus_check_args", Risk::Runs),
     ("ytdlp_config", Risk::Runs),
     ("category_dirs", Risk::Folders),
     ("custom_categories", Risk::Folders),

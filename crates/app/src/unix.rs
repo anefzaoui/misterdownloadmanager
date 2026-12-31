@@ -6519,6 +6519,20 @@ pub fn end_process(pid: u32) -> bool {
     unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) == 0 }
 }
 
+/// SIGKILL to the process group that the program `leader` leads (it was started in one of its
+/// own): it and what it started end at once.
+#[cfg(not(target_os = "android"))]
+#[allow(unsafe_code)]
+pub fn kill_group(leader: u32) {
+    // Never 0 (MDM's own group) or 1 ("every process MDM may signal").
+    if let Ok(group) = libc::pid_t::try_from(leader)
+        && group > 1
+    {
+        // SAFETY: a signal to a group, no memory involved; a group already gone is an error.
+        unsafe { libc::kill(-group, libc::SIGKILL) };
+    }
+}
+
 /// The crash test's segmentation fault (MDM_CRASH_TEST=1, `/show crash-test:crash`).
 #[allow(unsafe_code)]
 pub fn crash_now() {

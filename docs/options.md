@@ -71,7 +71,7 @@ Which windows a download opens, when it starts, what a duplicate link does, and 
 - [A server that changes the file's date breaks resuming](options-downloads.md#ignore-modification-time)
 - [Quit MDM when everything is downloaded](options-downloads.md#exit-when-done)
 - [When the same link is added twice](options-downloads.md#duplicates)
-- [Virus checking (greyed)](options-downloads.md#virus-checking)
+- [Virus checking](options-downloads.md#virus-checking)
 - [Change the User-Agent MDM sends](options-downloads.md#user-agent)
 
 ## Connection

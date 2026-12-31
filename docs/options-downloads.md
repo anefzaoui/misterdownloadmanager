@@ -77,9 +77,19 @@ The windows you open yourself, links you click in the browser and the **Turn off
 ![Options, Downloads: If a duplicate download link is added, and its choice](images/help/downloads-duplicates.webp)
 *What a link already in the list does.*
 
-## Virus checking (greyed) {#virus-checking}
+## Check finished files with your antivirus {#virus-checking}
 
-**Virus checking settings → Edit...** is greyed. MDM doesn't run a virus scanner after a download. Your system's own protection still checks the files: with **Mark downloaded files as coming from the internet** on ([Save to](options-save-to.md#mark-of-the-web)), Windows checks a program with SmartScreen before it first runs, as it does for a browser's downloads.
+**Virus checking settings** runs a virus scanner of yours on each finished download. Off by default. Tick it, or press **Edit...**, and give:
+
+- **Path**: the scanner's program, one that runs from the command line (such as ClamAV's `clamscan`).
+- **Arguments**: what it is started with. `%path%` stands for the downloaded file and has to be there. Put quotes around an argument with spaces; MDM uses no shell.
+- **Timeout (s)**: how long one check may take, 5 to 3600 seconds. After that MDM ends the scanner and what it started.
+
+The list's **Status** column then says **Complete (scan exit 0)**, with the code the scanner ended with. What a code means is the scanner's own: `clamscan` ends with 0 when it found nothing and 1 when it found a virus. MDM never deletes or moves the file itself. **Complete (scan failed)** means that the scanner didn't start or took too long; **Complete (scan stopped)** that MDM closed before it was done.
+
+Right-click a finished download → **Check for viruses** checks it again, while the option is on. A torrent with several files is a folder and isn't handed to the scanner: its row says **Complete (not scanned)**.
+
+Without a scanner here, your system's own protection still checks the files: with **Mark downloaded files as coming from the internet** on ([Save to](options-save-to.md#mark-of-the-web)), Windows checks a program with SmartScreen before it first runs, as it does for a browser's downloads. MDM for Android has no such option.
 
 ## Change the User-Agent MDM sends {#user-agent}
 
