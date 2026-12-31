@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "இடைநிறுத்தப்பட்டது: பதிவிறக்கங்கள் உலாவியிலேயே இருக்கும்"
   },
+  "status_site_paused": {
+    "message": "இந்தத் தளத்தில் இடைநிறுத்தப்பட்டது: அதன் பதிவிறக்கங்கள் உலாவியிலேயே இருக்கும்"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager நிறுவப்படவில்லை, அல்லது அதன் உலாவி ஒருங்கிணைப்பு அமைக்கப்படவில்லை"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$ இல் இடைநிறுத்து",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "இதை அணைக்கும் வரை அல்லது உலாவியை மூடும் வரை அதன் பதிவிறக்கங்கள் உலாவிக்குச் செல்லும்"
   },
   "popup_open": {
     "message": "Mister Download Managerஐத் திறக்கவும்"
@@ -171,7 +186,25 @@
     "message": "இந்த தளத்தைப் படிக்க நீட்டிப்புக்கு அனுமதி இல்லை (உலாவியின் தள அணுகல்)."
   },
   "popup_alt": {
-    "message": "ஒரு இணைப்பைக் கிளிக் செய்யும்போது Alt ஐ அழுத்திப் பிடித்தால், உலாவி அதைப் பதிவிறக்கும்."
+    "message": "ஒரு இணைப்பைக் கிளிக் செய்யும்போது $key$ ஐ அழுத்திப் பிடித்தால், உலாவி அதைப் பதிவிறக்கும்.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "இந்தப் பக்கத்தில் உள்ள ஊடகங்கள்"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "இங்கிருந்து ஒரு பகுதியைப் பதிவிறக்கவும்..."
   },
+  "video_subs_only": {
+    "message": "துணைத்தலைப்புகள் மட்டும்"
+  },
+  "video_thumb_only": {
+    "message": "சிறுபடம் மட்டும்"
+  },
   "video_failed": {
     "message": "Mister Download Manager நிறுவப்படவில்லை அல்லது தொடங்கவில்லை"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "முழுத்திரையில் பதிவிறக்க பொத்தானை மறை"
+  },
+  "popup_video_miniplayer": {
+    "message": "YouTube இன் சிறு பிளேயர் மீது பதிவிறக்க பொத்தானைக் காட்டு"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "பக்கம் முழுத்திரையில் இருக்கும்போது, அதன் வீடியோக்கள் பதிவிறக்க வீடியோ பொத்தானைக் காட்டாது"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "ஆடியோ மட்டும்"
   },
+  "video_filter_silent": {
+    "message": "வீடியோ மட்டும், ஒலி இல்லாமல்"
+  },
   "video_filter_kind": {
     "message": "காட்டு"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "ஏதுமில்லை"
+  },
+  "popup_video_qualities": {
+    "message": "இந்தப் பக்கத்தில் உள்ள வீடியோ"
   }
 }

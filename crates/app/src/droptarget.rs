@@ -106,14 +106,15 @@ impl DropTarget {
         );
     }
 
-    pub fn show(&mut self, ctx: &egui::Context, icon: &egui::ImageSource<'static>) -> Vec<Event> {
+    pub fn show(&mut self, ctx: &egui::Context) -> Vec<Event> {
         let mut events: Vec<Event> = self
             .drops
             .poll(ctx, TITLE)
             .into_iter()
             .map(Event::Drop)
             .collect();
-        // Off-screen test copies: MDM_TEST_DROP=<link> is dropped on the box once, through its
+        // Off-screen test copies: MDM_TEST_DROP=<link> (or `files:<path>|<path>`, files as
+        // Explorer drags them, #2684) is dropped on the box once, through its
         // OLE drop target, as a browser drops one (#208's checks: it still takes links as a
         // popup window). Taken at the next poll, as a real drop is.
         #[cfg(windows)]
@@ -143,7 +144,7 @@ impl DropTarget {
             let p = ui.painter();
             // Something dragged over it: the shared highlight and accent, in the mode.
             crate::chrome::floating_frame(p, rect, over);
-            egui::Image::new(icon.clone()).paint_at(
+            crate::logo::paint(
                 ui,
                 egui::Rect::from_center_size(rect.center(), vec2(40.0, 40.0)),
             );

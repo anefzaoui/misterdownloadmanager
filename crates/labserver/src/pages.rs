@@ -1,6 +1,6 @@
 //! Web pages for the browser extension's tests (tools/extension/e2e.mjs): `/page` (links, videos,
 //! audio, adaptive streams; optionally under a strict Content-Security-Policy), `/formpage`
-//! (forms that post to `/form`), `/cookie` (sets cookies) and their `/assets`; and `/declared`, a
+//! (forms that post to `/form`), `/clicknload` (Click'n'Load buttons), `/cookie` (sets cookies) and their `/assets`; and `/declared`, a
 //! page that declares one video and hides another (#1076, the video look-up's tests). Styles and scripts
 //! are files, never inline, so the pages work under `csp=strict`.
 
@@ -15,6 +15,8 @@ use crate::faults::parse_flag;
 const PAGE_CSS: &str = include_str!("../assets/page.css");
 const STREAM_JS: &str = include_str!("../assets/stream.js");
 const FEED_JS: &str = include_str!("../assets/feed.js");
+/// A 1280x720 WebP picture, made for the lab: `/pictured`'s thumbnail.
+const PICTURE: &[u8] = include_bytes!("../assets/picture.webp");
 
 /// What `video=1` (and a page that asks for nothing else) plays.
 const DEFAULT_VIDEO: &str = "/gen/1M/clip.mp4?inline=1";
@@ -149,7 +151,7 @@ const GALLERY: &str = concat!(
 );
 
 /// `/page?title=TEXT&link=PATH&files=N&pathlen=L&images=1&video=PATH|1&w=&h=&muted_loop=1&iframe=1&shadow=1&several=N&audio=PATH|1&
-/// hls=1&dash=1&drm=1&hls2=1&dash2=1&hlsg=SITE&csp=strict`: a web page with what the browser
+/// hls=1&hlssubs=1&dash=1&drm=1&hls2=1&dash2=1&hlsg=SITE&csp=strict`: a web page with what the browser
 /// extension acts on (see `HELP`).
 pub(crate) async fn page(RawQuery(q): RawQuery, headers: HeaderMap) -> Response {
     let pairs = pairs(q);
@@ -173,6 +175,7 @@ pub(crate) async fn page(RawQuery(q): RawQuery, headers: HeaderMap) -> Response 
     // A player for each stream asked for, in this order.
     let mut streams: Vec<(&str, &str)> = [
         ("hls", "/hls/master.m3u8"),
+        ("hlssubs", "/hls/subs.m3u8"),
         ("dash", "/dash/manifest.mpd"),
         ("drm", "/dash/protected.mpd"),
         ("hls2", "/hls2/playlist?id=lab"),
@@ -410,6 +413,13 @@ pub(crate) async fn declared(RawQuery(q): RawQuery) -> Response {
     html(body)
 }
 
+/// `/clicknload`: a link site's page with Click'n'Load buttons (a form, a script's `submit`,
+/// `fetch`, `XMLHttpRequest`, and one whose links can't be read), for the phone's browser
+/// (tools/android/smoke.sh). Its encrypted links were made with OpenSSL.
+pub(crate) async fn click_n_load() -> Response {
+    html(include_str!("../assets/clicknload.html").to_owned())
+}
+
 /// `/formpage?size=1M&name=report.zip&token=abc&with=QUERY`: three forms that post to `/form`
 /// (urlencoded, multipart, and urlencoded answered with 303).
 pub(crate) async fn formpage(RawQuery(q): RawQuery) -> Response {
@@ -566,6 +576,62 @@ pub(crate) async fn feed() -> Response {
     html(body)
 }
 
+/// `/ytmini`: a watch page marked up as YouTube marks its player, as far as the video button reads
+/// it (#2652): the player (`#movie_player`, `html5-video-player`) in the page, and an empty
+/// miniplayer element (`ytd-miniplayer`) in a corner. `mini(true)` moves the player into it,
+/// marked `ytp-player-minimized`, as YouTube does when one browses on; `mini(false)` opens it back
+/// into the full player (`<body data-mini>` says which). It plays the lab's own clip: nothing of
+/// YouTube's.
+pub(crate) async fn ytmini() -> Response {
+    let mut body = head("labserver miniplayer");
+    body += "<style>ytd-app,ytd-watch-flexy,ytd-miniplayer{display:block}\
+             #player-container{width:640px;height:360px;margin:40px}\
+             ytd-miniplayer{position:fixed;right:16px;bottom:16px;width:400px;height:225px}\
+             ytd-miniplayer[hidden]{display:none}#mini-container{width:100%;height:100%}\
+             .html5-video-player,.html5-video-container,video{display:block;width:100%;height:100%}</style>\
+             <ytd-app><ytd-watch-flexy><div id=player-container>\
+             <div id=movie_player class=html5-video-player><div class=html5-video-container>";
+    body += &video_tag("player", DEFAULT_VIDEO, (640, 360), false);
+    body += "</div></div></div></ytd-watch-flexy>\
+             <ytd-miniplayer hidden><div id=mini-container></div></ytd-miniplayer></ytd-app>\
+             <script>function mini(on){const p=document.getElementById('movie_player');\
+             document.getElementById(on?'mini-container':'player-container').append(p);\
+             p.classList.toggle('ytp-player-minimized',on);\
+             document.querySelector('ytd-miniplayer').hidden=!on;\
+             document.body.dataset.mini=String(on);return on}\
+             document.body.dataset.mini='false'</script>";
+    html(body)
+}
+
+/// `/pictured?pic=no`: a video's page as a video site writes it (#3524): the page names its video
+/// and its picture (`og:video`, `og:image`: `/assets/picture.webp`, whole addresses, as sites
+/// give them), and its player plays from a MediaSource (blob:), so the video is looked up by the
+/// page's address. `pic=no` leaves the picture out.
+pub(crate) async fn pictured(RawQuery(q): RawQuery, headers: HeaderMap) -> Response {
+    let picture = !pairs(q).iter().any(|(k, v)| k == "pic" && v == "no");
+    let host = headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or("127.0.0.1");
+    let named = |property: &str, content: &str| {
+        format!(
+            "<meta property=\"{property}\" content=\"{}\">",
+            esc(content)
+        )
+    };
+    let mut body = head("The Pictured Film");
+    body += &named("og:title", "The Pictured Film");
+    body += &named("og:video", &format!("http://{host}{DECLARED_FILM}"));
+    body += &named("og:video:type", "video/mp4");
+    if picture {
+        body += &named("og:image", &format!("http://{host}/assets/picture.webp"));
+    }
+    body += "<video id=player width=640 height=360 controls></video>\
+             <script>document.getElementById('player').src=\
+             URL.createObjectURL(new MediaSource())</script>";
+    html(body)
+}
+
 /// `/feed/post/{n}`: a feed's post's own page, without its video (yt-dlp finds none there).
 pub(crate) async fn feed_post(Path(n): Path<u32>) -> Response {
     let mut body = head(&format!("post {n}"));
@@ -573,8 +639,11 @@ pub(crate) async fn feed_post(Path(n): Path<u32>) -> Response {
     html(body)
 }
 
-/// `/assets/{file}`: the pages' stylesheet and the players' scripts.
+/// `/assets/{file}`: the pages' stylesheet, the players' scripts and `/pictured`'s picture.
 pub(crate) async fn asset(Path(file): Path<String>) -> Response {
+    if file == "picture.webp" {
+        return ([(header::CONTENT_TYPE, "image/webp")], PICTURE).into_response();
+    }
     let (ty, text) = match file.as_str() {
         "page.css" => ("text/css; charset=utf-8", PAGE_CSS),
         "stream.js" => ("text/javascript; charset=utf-8", STREAM_JS),

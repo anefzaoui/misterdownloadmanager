@@ -23,17 +23,24 @@ const MAX_LINE: usize = 256 * 1024;
 pub const PAGE: u64 = 50;
 
 /// One video of the list.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Entry {
-    /// Its place in the list, from 1.
+    /// Its place in the list, from 1 (0: a video on its own, which has no number).
     pub index: u64,
-    /// The video's own page (what a download looks up).
+    /// The video's own page (what a download looks up); the list's page with the video's id
+    /// ([`in_list`]) when it has no page of its own.
     pub url: String,
     pub title: String,
     /// Seconds, when the site says.
     pub duration: Option<f64>,
     /// Private, deleted or otherwise not downloadable, by what the site lists.
     pub unavailable: bool,
+    /// The video's id on its site, when the list says.
+    pub id: Option<String>,
+    /// Its channel or uploader, when the list says (a channel's page: the channel's own).
+    pub channel: Option<String>,
+    /// Its upload date, `2026-12-06`, when the list says (YouTube's lists don't).
+    pub date: Option<String>,
 }
 
 /// Where a listing is.
@@ -50,6 +57,10 @@ pub struct Progress {
     /// More were there than [`MAX_ENTRIES`]: the listing stopped there.
     pub capped: bool,
     pub error: Option<String>,
+    /// yt-dlp's last warning, when it ended by itself without an error (#2731): a list that came
+    /// short ("Incomplete data received. Giving up after 3 retries", "unavailable videos are
+    /// hidden") says why there, and nowhere else.
+    pub warning: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -57,12 +68,51 @@ struct RawEntry {
     id: Option<String>,
     url: Option<String>,
     webpage_url: Option<String>,
+    playlist_webpage_url: Option<String>,
     title: Option<String>,
+    thumbnail: Option<String>,
     duration: Option<f64>,
     playlist_index: Option<u64>,
     playlist_count: Option<u64>,
     playlist_title: Option<String>,
     availability: Option<String>,
+    channel: Option<String>,
+    uploader: Option<String>,
+    playlist_channel: Option<String>,
+    playlist_uploader: Option<String>,
+    upload_date: Option<String>,
+    release_date: Option<String>,
+    timestamp: Option<f64>,
+    release_timestamp: Option<f64>,
+}
+
+/// A date as yt-dlp writes it (`20261206`), as a file name shows it: `2026-12-06`.
+fn day(raw: &str) -> Option<String> {
+    let d = raw.trim();
+    (d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| format!("{}-{}-{}", &d[..4], &d[4..6], &d[6..]))
+}
+
+/// The day (UTC) of a Unix time, `2026-12-06` (days to a civil date, Howard Hinnant's method).
+fn day_of(secs: f64) -> Option<String> {
+    if !secs.is_finite() || !(0.0..1.0e11).contains(&secs) {
+        return None;
+    }
+    let z = (secs as i64).div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    Some(format!("{y:04}-{m:02}-{d:02}"))
+}
+
+/// A text the site sent, trimmed; none when empty.
+fn said(s: Option<String>) -> Option<String> {
+    s.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty())
 }
 
 /// Titles YouTube gives the entries it won't show.
@@ -79,6 +129,92 @@ pub fn clock(secs: f64) -> String {
     }
 }
 
+/// What an address's fragment starts with when it names one video of the page's list, and what
+/// comes between that video's id and its mark ([`mark_of`]).
+const ITEM: &str = "mdm-item=";
+const MARK: &str = "&mdm-mark=";
+
+/// One video of a page's list, as [`in_list`] names it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Item {
+    id: String,
+    mark: String,
+}
+
+/// What tells a video from the others of its page, whatever its place there: `p` and its
+/// picture's path (no server or query: they change from one look-up to the next), or `t` and its
+/// title when it has no picture. Its id alone isn't enough, nor its title: yt-dlp counts a Steam
+/// page's trailers (`105600-2`, "Terraria video 2"), so one added at the top moves them all.
+/// Shortened to a checksum.
+fn mark_of(picture: Option<&str>, title: Option<&str>) -> String {
+    use sha2::{Digest, Sha256};
+    let path = picture
+        .and_then(|p| url::Url::parse(p).ok())
+        .map(|p| p.path().to_owned())
+        .filter(|p| p.len() > 1);
+    let (kind, of) = match path {
+        Some(path) => ('p', path),
+        None => ('t', title.unwrap_or_default().to_owned()),
+    };
+    format!("{kind}{}", hex::encode(&Sha256::digest(of.as_bytes())[..8]))
+}
+
+/// The address of the video `id` of a page that is itself its list (#2731: a Steam store page's
+/// trailers, a post's several videos): yt-dlp gives each of them the page's own address, so each
+/// one's download read the whole list again and saved its first video. Which one goes in the
+/// fragment, which no site is sent; [`one_of_list`] reads it.
+fn in_list(page: &str, id: &str, mark: &str) -> String {
+    let id = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
+    let page = page.split('#').next().unwrap_or(page);
+    format!("{page}#{ITEM}{id}{MARK}{mark}")
+}
+
+/// `url` without the video it names ([`in_list`]), and that video.
+pub(crate) fn item_of(url: &str) -> (&str, Option<Item>) {
+    let Some((page, named)) = url
+        .split_once('#')
+        .and_then(|(page, f)| Some((page, f.strip_prefix(ITEM)?)))
+    else {
+        return (url, None);
+    };
+    let (id, mark) = named.split_once(MARK).unwrap_or((named, ""));
+    let id = percent_encoding::percent_decode_str(id)
+        .decode_utf8_lossy()
+        .into_owned();
+    let mark = mark.to_owned();
+    (page, Some(Item { id, mark }))
+}
+
+/// The video `item` in yt-dlp's answer `info` for its page: the one entry with its mark, wherever
+/// it is now; with its id too where several share the mark, or the mark is only a title. An
+/// error, never another video, when none is or when several are.
+pub(crate) fn one_of_list(
+    mut info: serde_json::Value,
+    item: &Item,
+) -> Result<serde_json::Value, String> {
+    let mut videos = match info.get_mut("entries").map(serde_json::Value::take) {
+        Some(serde_json::Value::Array(entries)) => entries,
+        _ => vec![info],
+    };
+    let said = |v: &serde_json::Value, key: &str| {
+        let text = v.get(key).and_then(|t| t.as_str());
+        text.map(str::to_owned)
+    };
+    // Listed without a picture: its title counts, even if the page's answer has one now.
+    let titled = item.mark.starts_with('t');
+    videos.retain(|v| {
+        let picture = said(v, "thumbnail").filter(|_| !titled);
+        mark_of(picture.as_deref(), said(v, "title").as_deref()) == item.mark
+    });
+    if videos.len() > 1 || titled {
+        videos.retain(|v| said(v, "id").as_deref() == Some(item.id.as_str()));
+    }
+    match (videos.pop(), videos.is_empty()) {
+        (Some(video), true) => Ok(video),
+        _ => Err("The page's videos have changed, and this one can't be found among them for certain. Add the page again and choose it there.".into()),
+    }
+}
+
 /// One line of `--flat-playlist -j`: the entry, and what it says of the list.
 fn parse_line(line: &[u8], fallback_index: u64) -> Option<(Entry, Option<u64>, Option<String>)> {
     let raw: RawEntry = serde_json::from_slice(line).ok()?;
@@ -86,12 +222,33 @@ fn parse_line(line: &[u8], fallback_index: u64) -> Option<(Entry, Option<u64>, O
         .webpage_url
         .or(raw.url)
         .filter(|u| u.starts_with("http://") || u.starts_with("https://"))?;
-    let title = raw
-        .title
-        .map(|t| t.trim().to_owned())
-        .filter(|t| !t.is_empty())
-        .or(raw.id)
+    let id = said(raw.id);
+    let url = match &id {
+        Some(id) if raw.playlist_webpage_url.as_ref() == Some(&url) => in_list(
+            &url,
+            id,
+            &mark_of(raw.thumbnail.as_deref(), raw.title.as_deref()),
+        ),
+        _ => url,
+    };
+    let title = said(raw.title)
+        .or_else(|| id.clone())
         .unwrap_or_else(|| url.clone());
+    // The video's own channel; on a channel's page (whose entries don't say) the channel's.
+    let channel = said(raw.channel)
+        .or(said(raw.uploader))
+        .or(said(raw.playlist_channel))
+        .or(said(raw.playlist_uploader));
+    let date = [raw.upload_date, raw.release_date]
+        .into_iter()
+        .flatten()
+        .find_map(|d| day(&d))
+        .or_else(|| {
+            [raw.timestamp, raw.release_timestamp]
+                .into_iter()
+                .flatten()
+                .find_map(day_of)
+        });
     let unavailable = GONE.contains(&title.as_str())
         || matches!(
             raw.availability.as_deref(),
@@ -104,10 +261,130 @@ fn parse_line(line: &[u8], fallback_index: u64) -> Option<(Entry, Option<u64>, O
             title,
             duration: raw.duration.filter(|d| d.is_finite() && *d >= 0.0),
             unavailable,
+            id,
+            channel,
+            date,
         },
         raw.playlist_count,
         raw.playlist_title,
     ))
+}
+
+/// One video's page as yt-dlp looks it up (`-J`), as the entry a name template is filled from
+/// ([`fill`]): its place 0 until it is given one.
+pub fn entry_of_page(json: &[u8]) -> Option<Entry> {
+    let (entry, ..) = parse_line(json, 0)?;
+    Some(Entry { index: 0, ..entry })
+}
+
+/// The file name template a playlist's videos are named with at first (#2653): the title alone,
+/// as before templates.
+pub const TEMPLATE: &str = "{title}";
+
+/// The fields a template takes, as they are typed in it: the video's number in the list, its
+/// title, channel (or uploader), upload date and id.
+pub const FIELDS: [&str; 5] = ["{number}", "{title}", "{channel}", "{date}", "{id}"];
+
+/// How many digits the numbers of a list of `size` get, so that its files sort in order: as many
+/// as its size has, at least two (`01`…`09` for six, `001`…`120` for 120).
+pub fn number_width(size: u64) -> usize {
+    size.max(1).to_string().len().max(2)
+}
+
+/// A piece of a template: its own text, or a field with what it gives for one video (none: the
+/// list doesn't say).
+enum Piece<'a> {
+    Text(&'a str),
+    Field(Option<String>),
+}
+
+/// Text of the template's own that is only punctuation and spaces (`[`, `) `, ` - `).
+fn only_marks(s: &str) -> bool {
+    !s.chars().any(char::is_alphanumeric)
+}
+
+/// `template` filled for `entry`, its number `width` digits wide ([`number_width`]). A field the
+/// list doesn't give is left out with the text that joins it to its neighbour (`{channel} -
+/// {title}` without a channel: the title alone), and with the brackets around it (`{title}
+/// [{id}]`). A `{word}` that isn't a field stays as typed. Never empty: the title then. The result
+/// is not yet a file name: it goes through the usual cleaning ([`mdm_engine::naming::sanitize`]).
+pub fn fill(template: &str, entry: &Entry, width: usize) -> String {
+    let mut pieces = Vec::new();
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let Some(len) = rest[open..].find('}') else {
+            break;
+        };
+        let name = rest[open + 1..open + len].to_ascii_lowercase();
+        let value = match name.as_str() {
+            "number" => Some((entry.index > 0).then(|| format!("{:0width$}", entry.index))),
+            "title" => Some(Some(entry.title.clone())),
+            "channel" => Some(entry.channel.clone()),
+            "date" => Some(entry.date.clone()),
+            "id" => Some(entry.id.clone()),
+            _ => None,
+        };
+        match value {
+            Some(v) => {
+                if open > 0 {
+                    pieces.push(Piece::Text(&rest[..open]));
+                }
+                pieces.push(Piece::Field(v.filter(|v| !v.trim().is_empty())));
+                rest = &rest[open + len + 1..];
+            }
+            None => {
+                // Not a field: kept as text, up to and with its `}`.
+                pieces.push(Piece::Text(&rest[..open + len + 1]));
+                rest = &rest[open + len + 1..];
+            }
+        }
+    }
+    if !rest.is_empty() {
+        pieces.push(Piece::Text(rest));
+    }
+    let field = |i: usize| matches!(pieces.get(i), Some(Piece::Field(_)));
+    let any_field = |r: std::ops::Range<usize>| r.into_iter().any(field);
+    let mut dropped = vec![false; pieces.len()];
+    for i in 0..pieces.len() {
+        if !matches!(pieces[i], Piece::Field(None)) {
+            continue;
+        }
+        dropped[i] = true;
+        // The text joining it to a field before it, else to the one after it.
+        let left = i
+            .checked_sub(1)
+            .filter(|&l| !dropped[l] && matches!(pieces[l], Piece::Text(_)) && any_field(0..l));
+        let right = (i + 1 < pieces.len()).then_some(i + 1).filter(|&r| {
+            !dropped[r] && matches!(pieces[r], Piece::Text(_)) && any_field(r + 1..pieces.len())
+        });
+        if let Some(j) = left.or(right) {
+            dropped[j] = true;
+        }
+        // Brackets around it at the template's start or end (`[{id}] …`, `… ({date})`).
+        for j in [i.checked_sub(1), Some(i + 1)].into_iter().flatten() {
+            if let Some(Piece::Text(t)) = pieces.get(j)
+                && only_marks(t)
+                && (!any_field(0..j) || !any_field(j + 1..pieces.len()))
+            {
+                dropped[j] = true;
+            }
+        }
+    }
+    let mut out = String::new();
+    for (p, gone) in pieces.iter().zip(&dropped) {
+        match p {
+            _ if *gone => {}
+            Piece::Text(t) => out.push_str(t),
+            Piece::Field(Some(v)) => out.push_str(v),
+            Piece::Field(None) => {}
+        }
+    }
+    let out = out.trim();
+    if only_marks(out) {
+        entry.title.clone()
+    } else {
+        out.to_owned()
+    }
 }
 
 #[derive(Default)]
@@ -142,7 +419,6 @@ impl Listing {
             "-j",
             "--playlist-items",
             &range,
-            "--no-warnings",
         ]
         .map(String::from)
         .to_vec();
@@ -174,21 +450,27 @@ impl Listing {
                 {
                     s.kill();
                 }
-                // Polled with the lock free in between, so `cancel` never waits on it.
-                let failure = loop {
+                // Polled with the lock free in between, so `cancel` never waits on it. Its
+                // failure, else its last warning (#2731: yt-dlp that gives up on a list's next
+                // page only warns, and ends as if the list were whole).
+                let (failure, warning) = loop {
                     let mut slot = child.lock().unwrap_or_else(|e| e.into_inner());
                     let Some(s) = slot.as_mut() else {
-                        break None;
+                        break (None, None);
                     };
                     match s.child.try_wait() {
                         // Its last words read outside the lock (`failure` may wait for them).
                         Ok(Some(st)) => {
                             let ended = slot.take().expect("checked");
                             drop(slot);
-                            break (!st.success()).then(|| ended.failure().to_string());
+                            break if st.success() {
+                                (None, ended.last_warning())
+                            } else {
+                                (Some(ended.failure().to_string()), None)
+                            };
                         }
                         Ok(None) => {}
-                        Err(_) => break None,
+                        Err(_) => break (None, None),
                     }
                     drop(slot);
                     std::thread::sleep(std::time::Duration::from_millis(100));
@@ -199,6 +481,7 @@ impl Listing {
                 // the window says where it stopped. Stopped by us (capped, cancelled): no error.
                 if !sh.progress.capped {
                     sh.progress.error = failure;
+                    sh.progress.warning = warning;
                 }
                 sh.progress.done = true;
             });
@@ -281,6 +564,95 @@ mod tests {
         assert_eq!(clock(7.0), "0:07");
     }
 
+    /// #2731: a Steam store page's trailers, as yt-dlp lists them: videos whose address is the
+    /// page's own, their ids and titles only counted. Each download takes its own from the page's
+    /// list, wherever it is by then, or none.
+    #[test]
+    fn videos_of_one_page_are_told_apart() {
+        let page = "https://store.example.test/app/105600/";
+        // The video whose picture is `picture`, listed at `place`; its picture's server and query
+        // are the look-up's own.
+        let entry = |place: u32, picture: &str, look: u32| {
+            serde_json::json!({"id": format!("105600-{place}"), "title": format!("A game video {place}"),
+                "thumbnail": format!("https://cdn{look}.example.test/apps/{picture}/movie.jpg?t={look}"),
+                "webpage_url": page, "playlist_webpage_url": page, "playlist_index": place})
+        };
+        let address =
+            |e: &serde_json::Value| parse_line(e.to_string().as_bytes(), 1).unwrap().0.url;
+        let list = |entries: &[serde_json::Value]| serde_json::json!({"_type": "playlist", "entries": entries});
+        let take = |url: &str, info: serde_json::Value| {
+            url::Url::parse(url).unwrap();
+            let (asked, item) = item_of(url);
+            assert_eq!(asked, page, "the site is asked for its page");
+            one_of_list(info, &item.unwrap())
+        };
+        let listed = ["a", "b", "c"].iter().zip(1..).map(|(p, i)| entry(i, p, 1));
+        let urls: Vec<String> = listed.map(|e| address(&e)).collect();
+        assert!(urls[1].starts_with(&format!("{page}#mdm-item=105600%2D2&mdm-mark=p")));
+        let same = list(&[entry(1, "a", 2), entry(2, "b", 2), entry(3, "c", 2)]);
+        // One added at the top: every id and title now names another video.
+        let moved = list(&[
+            entry(1, "new", 3),
+            entry(2, "a", 3),
+            entry(3, "b", 3),
+            entry(4, "c", 3),
+        ]);
+        for (i, url) in urls.iter().enumerate() {
+            assert_eq!(
+                take(url, same.clone()).unwrap(),
+                entry(i as u32 + 1, ["a", "b", "c"][i], 2)
+            );
+            assert_eq!(
+                take(url, moved.clone()).unwrap(),
+                entry(i as u32 + 2, ["a", "b", "c"][i], 3)
+            );
+        }
+        // Gone, another in its place, or the page one other video now: none.
+        for info in [
+            list(&[entry(1, "a", 2), entry(2, "c", 2)]),
+            list(&[]),
+            entry(2, "new", 2),
+        ] {
+            let e = take(&urls[1], info).unwrap_err();
+            assert!(e.contains("Add the page again"), "{e}");
+        }
+        assert_eq!(
+            take(&urls[1], entry(1, "b", 2)).unwrap(),
+            entry(1, "b", 2),
+            "the only one left"
+        );
+
+        // No pictures: the id and the title together; the same picture for all: the id.
+        let plain = |id: &str, title: &str| serde_json::json!({"id": id, "title": title, "webpage_url": page, "playlist_webpage_url": page});
+        let two = address(&plain("a b/#&2", "Two"));
+        let now = list(&[plain("1", "One"), plain("a b/#&2", "Two")]);
+        assert_eq!(take(&two, now).unwrap(), plain("a b/#&2", "Two"));
+        let mut pictured = plain("a b/#&2", "Two");
+        pictured["thumbnail"] = "https://cdn.example.test/two.jpg".into();
+        assert_eq!(take(&two, list(&[pictured.clone()])).unwrap(), pictured);
+        assert!(
+            take(&two, list(&[plain("a b/#&2", "One")])).is_err(),
+            "its title changed"
+        );
+        assert!(
+            take(&two, list(&[plain("3", "Two")])).is_err(),
+            "its id changed"
+        );
+        let shared = list(&[entry(1, "all", 2), entry(2, "all", 2)]);
+        assert_eq!(
+            take(&address(&entry(2, "all", 1)), shared).unwrap(),
+            entry(2, "all", 2)
+        );
+        // The same twice: neither for certain.
+        let twice = list(&[plain("a b/#&2", "Two"), plain("a b/#&2", "Two")]);
+        assert!(take(&two, twice).is_err());
+
+        // Any other address, with a fragment of the site's own or none, is as it was.
+        for url in ["https://site.test/v/1", "https://site.test/v/1#t=30"] {
+            assert_eq!(item_of(url), (url, None));
+        }
+    }
+
     #[test]
     fn an_entry_and_what_it_says_of_its_list() {
         let (e, total, title) = parse_line(LINE.as_bytes(), 1).unwrap();
@@ -300,6 +672,99 @@ mod tests {
         assert_eq!(p.index, 9, "no index of its own: the one after the last");
         assert!(parse_line(b"not json", 1).is_none());
         assert!(parse_line(br#"{"url": "file:///etc/passwd", "title": "x"}"#, 1).is_none());
+    }
+
+    /// #2653: what a list says of each video's channel and date, as a template uses them. A
+    /// channel's page says its channel only for the list; a date comes as yt-dlp's `20261206` or
+    /// as a time.
+    #[test]
+    fn channel_and_date_from_the_list() {
+        let (e, _, _) = parse_line(LINE.as_bytes(), 1).unwrap();
+        assert_eq!(e.id.as_deref(), Some("Zezt6EsG9WE"));
+        assert_eq!((e.channel, e.date), (None, None), "this line says neither");
+        let own = r#"{"url": "https://v.example/1", "title": "A", "channel": "Lab", "playlist_channel": "List owner", "upload_date": "20261206"}"#;
+        let (e, _, _) = parse_line(own.as_bytes(), 1).unwrap();
+        assert_eq!(e.channel.as_deref(), Some("Lab"));
+        assert_eq!(e.date.as_deref(), Some("2026-12-06"));
+        let listed = r#"{"url": "https://v.example/2", "title": "B", "channel": " ", "playlist_uploader": "Lab", "timestamp": 1765065600}"#;
+        let (e, _, _) = parse_line(listed.as_bytes(), 1).unwrap();
+        assert_eq!(e.channel.as_deref(), Some("Lab"), "the channel page's own");
+        assert_eq!(e.date.as_deref(), Some("2025-12-07"));
+        let odd = r#"{"url": "https://v.example/3", "title": "C", "upload_date": "2026", "timestamp": -5}"#;
+        let (e, _, _) = parse_line(odd.as_bytes(), 1).unwrap();
+        assert_eq!(e.date, None, "no date rather than a wrong one");
+        assert_eq!(day_of(0.0).as_deref(), Some("1970-01-01"));
+        assert_eq!(day_of(951_782_400.0).as_deref(), Some("2000-02-29"));
+    }
+
+    fn video(index: u64, title: &str) -> Entry {
+        Entry {
+            index,
+            url: format!("https://v.example/{index}"),
+            title: title.into(),
+            id: Some(format!("id{index}")),
+            channel: Some("Lab channel".into()),
+            date: Some("2026-12-06".into()),
+            ..Default::default()
+        }
+    }
+
+    /// #2653: the template filled for a video, numbered with leading zeros to the list's size;
+    /// the default is the title alone, as before.
+    #[test]
+    fn a_template_filled_for_a_video() {
+        let e = video(7, "Moon base");
+        assert_eq!(fill(TEMPLATE, &e, 2), "Moon base");
+        assert_eq!(
+            fill("{number} - {title}", &e, number_width(6)),
+            "07 - Moon base"
+        );
+        assert_eq!(
+            fill("{number} - {title}", &e, number_width(120)),
+            "007 - Moon base"
+        );
+        assert_eq!(number_width(5000), 4);
+        assert_eq!(
+            fill("{channel} - {date} - {title} [{id}]", &e, 2),
+            "Lab channel - 2026-12-06 - Moon base [id7]"
+        );
+        assert_eq!(
+            fill("{Number}. {TITLE}", &e, 3),
+            "007. Moon base",
+            "any case"
+        );
+        assert_eq!(
+            fill("{title} {size} {", &e, 2),
+            "Moon base {size} {",
+            "not a field: kept as typed"
+        );
+        assert_eq!(fill("Talk {number}", &e, 2), "Talk 07");
+    }
+
+    /// #2653: a field the list doesn't give is left out with its separator and its brackets;
+    /// a template left with nothing gives the title.
+    #[test]
+    fn a_missing_field_is_left_out_with_its_separator() {
+        let e = Entry {
+            index: 3,
+            title: "Moon base".into(),
+            ..Default::default()
+        };
+        let cases = [
+            ("{channel} - {date} - {title}", "Moon base"),
+            ("{number} - {channel} - {title}", "03 - Moon base"),
+            ("{title} - {channel}", "Moon base"),
+            ("{title} ({date})", "Moon base"),
+            ("[{id}] {title}", "Moon base"),
+            ("{date}_{number}_{title}", "03_Moon base"),
+            ("{channel}", "Moon base"),
+            ("{id} - ", "Moon base"),
+            ("", "Moon base"),
+            (" - ", "Moon base"),
+        ];
+        for (template, want) in cases {
+            assert_eq!(fill(template, &e, 2), want, "{template:?}");
+        }
     }
 
     /// `text` read as yt-dlp's output is ([`proc::Output`]).

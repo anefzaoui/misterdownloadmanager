@@ -49,6 +49,12 @@ The tray menu also has **Add new download**, **Add batch download**, **Add batch
 clipboard**, the **Speed Limiter**, the
 **Scheduler**, the main download queue and **Options**.
 
+## No icon, if you'd rather
+
+The version after 0.6.1 can run without its icon: untick **View → Tray icon**, or **Show the icon in
+the notification area** in **Options → General**. Closing the window still keeps MDM running if you
+chose that, with nothing to click: start MDM again and its window is back.
+
 ## Never over your game or your slides
 
 While a full-screen game, a film or a presentation is on, or the screen is locked,
@@ -81,6 +87,15 @@ Click the tray icon and it lists every running download with its speed and time 
 **Pause** and **Cancel** on each.
 
 <!-- slot tray/F47: shot tray-panel.webp, light and dark (the Downloads in progress panel, with downloads running in it; the first capture showed it empty and is not used). Alt: "The main window with the Downloads in progress panel open over it" -->
+
+## Mini mode: your downloads in a small window
+
+**View → Mini mode**, or **Mini mode** in the tray menu, opens a small window that lists the
+running downloads with their progress, speed and time left, and **Pause**, **Resume** and
+**Cancel** on each. It stays open while the main window waits in the notification area, on top
+of other windows unless you untick **Stay on top** in its menu, and opens again where you left
+it, at its size. **Open Mister Download Manager** at its bottom brings the main window back
+([how](getting-started.md#mini-mode)).
 
 ## One summary, not twenty pop-ups
 

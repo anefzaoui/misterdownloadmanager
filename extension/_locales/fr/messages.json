@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "En pause : les téléchargements restent dans le navigateur"
   },
+  "status_site_paused": {
+    "message": "En pause sur ce site : ses téléchargements restent dans le navigateur"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager n’est pas installé, ou son intégration au navigateur n’est pas configurée"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Mettre en pause sur $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Ses téléchargements vont au navigateur jusqu’à ce que vous désactiviez ceci ou fermiez le navigateur"
   },
   "popup_open": {
     "message": "Ouvrir Mister Download Manager"
@@ -171,7 +186,25 @@
     "message": "L’extension n’est pas autorisée à lire ce site (accès au site du navigateur)."
   },
   "popup_alt": {
-    "message": "Maintenez la touche Alt enfoncée en cliquant sur un lien pour laisser le navigateur le télécharger."
+    "message": "Maintenez la touche $key$ enfoncée en cliquant sur un lien pour laisser le navigateur le télécharger.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "Contenu multimédia sur cette page"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "Télécharger une partie à partir d’ici..."
   },
+  "video_subs_only": {
+    "message": "Sous-titres uniquement"
+  },
+  "video_thumb_only": {
+    "message": "Miniature uniquement"
+  },
   "video_failed": {
     "message": "Mister Download Manager n’est pas installé ou n’a pas démarré"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "Masquer le bouton de téléchargement en plein écran"
+  },
+  "popup_video_miniplayer": {
+    "message": "Afficher le bouton de téléchargement sur le mini-lecteur de YouTube"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "Lorsque la page est en plein écran, ses vidéos n’affichent pas de bouton Télécharger la vidéo"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "Audio uniquement"
   },
+  "video_filter_silent": {
+    "message": "Vidéo uniquement, sans son"
+  },
   "video_filter_kind": {
     "message": "Afficher"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "Aucun"
+  },
+  "popup_video_qualities": {
+    "message": "Vidéo sur cette page"
   }
 }

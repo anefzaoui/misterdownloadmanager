@@ -210,7 +210,9 @@ mod tests {
             up_speed: 0.0,
             file_done: vec![done],
             peers_live: 1,
+            seeds_live: 0,
             peers_seen: 1,
+            other_seeds: 0,
             error: None,
         }
     }

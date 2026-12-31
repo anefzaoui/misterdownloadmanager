@@ -16,26 +16,35 @@ fix. Exceptions are a `<rule>-ok: <reason>` comment on the line or the line abov
 `tools/ci/lint_allowlist.txt`.
 
 - `tools/ci/pr_body.py` (the PR description workflow, run from the base branch's copy): the
-  description has `Verified:` and `Not verified:` lines; a change users see moves ROADMAP.md or
-  says `Roadmap: none (<why>)`; a changelog entry (a file in `changes/`) likewise, as a warning;
+  description has `Verified:` and `Not verified:` lines; a change users see adds its
+  roadmap line (a file in `roadmap/`, or an edit of ROADMAP.md) or says `Roadmap: none (<why>)`; a changelog entry (a file in `changes/`) likewise, as a warning;
   the description holds no local private path (`pr-private-path`); an agent's PR (Claude Code's
   footer) names issues with `Refs #N`, never `Fixes/Closes/Resolves #N` (`pr-refs`). A fork's PR
-  is warned only.
+  is warned only, except for `pr-screenshots` and `pr-feature-issue`, which fail for forks too.
+  It runs at once on every pull request, forks included (`pull_request_target`, through
+  `tools/ci/pr_gate.py`, reading the pull request through the API only); an outside author's
+  pull request that fails `pr-screenshots` is made a draft, labelled `needs-screenshots` and
+  gets one comment listing what to capture.
 - `tools/ci/lint_rules.py` (the `checks` job): a fixed sleep added to test code (`sleep`); a
   Windows API call outside `win32.rs` or a libc call outside `unix.rs` in the app
   (`platform-calls`); `allow(unsafe_code)` outside the files that own it (`unsafe-code`); a test
   or tool server listening beyond 127.0.0.1 (`loopback`); a script or test starting MDM without
   `MDM_DATA_DIR` (`data-dir`); a delete by a relative path or a wildcard (`delete-path`); a
   PowerShell function named after a built-in alias (`ps-alias`); a secret-shaped string
-  (`secret`); an exported Android component not on the list (`android-exported`); a
+  (`secret`); an exported Android component not on the list (`android-exported`); an
+  activity that opens web pages and also takes typed file links, which browsers then never offer
+  as a download app (`android-download-target`); an `<activity-alias>` of a native activity
+  without its `android.app.lib_name`, which then loads no library (`android-alias-lib-name`); a
   merge-conflict marker (`conflict-marker`); a changelog fragment in `changes/` that isn't one
   section's heading and one entry, or an entry written in CHANGELOG.md's `[Unreleased]`
-  (`changelog`); a translation whose placeholders differ from its
+  (`changelog`); a roadmap line in `roadmap/` with a wrong heading, no issue link or its end
+  missing (`roadmap`), or one a pull request adds that replaces no item of ROADMAP.md, several,
+  or one another file replaces (`roadmap-item`); a translation whose placeholders differ from its
   English (`translation-placeholders`: `i18n/*.tsv`, `extension/_locales`); `dbg!`, `todo!`,
   `unimplemented!`, or a `println!`/`eprintln!` outside a program's entry point in a crate that
   logs through tracing, in the crates' non-test code (`debug-code`); a local private path in a
   tracked file (`private-path`); a dead link to another page, heading or picture inside the docs
-  and the website (`doc-links`); a CHANGELOG line or changelog fragment that names an attack
+  and the website (`doc-links`); a CHANGELOG line, or a file of `changes/` or `roadmap/`, that names an attack
   (`security-wording`, a warning only); a new `format!` in the app that joins translated text
   to another value, unisolated, which turns in a right-to-left language (`bidi-join`).
 - The Docs workflow (`.github/workflows/docs.yml`, for changes to the docs and the website):
@@ -58,9 +67,13 @@ What is left to judge:
 
 - [ ] It was run the way a user runs it, as the verify skill says, and its `Verified:` and
       `Not verified:` lines say truly what was and wasn't.
-- [ ] Its ROADMAP.md line and its changelog entry (`changes/<branch>.md`) say what changed for
+- [ ] Its roadmap line (`roadmap/<branch>.md`) and its changelog entry (`changes/<branch>.md`) say what changed for
       users, in public-safe words, and a `Roadmap: none` or `Changelog: none` reason holds.
-- [ ] Every visible change has screenshots (light, dark, de, ar).
+- [ ] Every visible change has screenshots (light, dark, de, ar). CI enforces the floor (`pr-screenshots`
+      in `tools/ci/pr_body.py`: a changed window, page, add-on popup, Android screen or `i18n/en.tsv`
+      needs an embedded image or `Screenshots: none (<why>)`; an outside author's new feature links
+      its issue, `pr-feature-issue`); the review checks the pictures show
+      each changed state and the reason holds.
 - [ ] The review and the merge are for the same commit (merge with that commit's SHA).
 - **Triggered by:** a new feature or a new thing users can do.
   - [ ] It has its own issue (an existing one reused, never a duplicate), linked from the PR.
@@ -111,6 +124,7 @@ What is left to judge:
         compared with `main`, and CI compiles the result before the merge. A branch that still
         wrote its line in CHANGELOG.md's `[Unreleased]` keeps both sides there, then
         `python tools/release/changelog.py adopt` moves the line into `changes/`.
+        ROADMAP.md conflicts only for branches that edit it; a new line is a file in `roadmap/`.
 
 ## Tests
 
@@ -126,7 +140,7 @@ What is left to judge:
   `paths` / `paths-ignore`.
   - [ ] A website-only change still runs none of the app's CI (the Windows, Linux and macOS
         builds): what only the site uses lives under `tools/website/` or is in `ci.yml`'s
-        `paths-ignore` and `pages.yml`'s `paths` (`tools/security/tests/test_ci_paths.py` checks
+        `paths-ignore`, `TEXT_ONLY` in `tools/ci/affected.py` (the same list) and `pages.yml`'s `paths` (`tools/security/tests/test_ci_paths.py` checks
         the build's imports).
 - **Triggered by:** a diff where a crate reads a new file from outside its own folder
   (`include_str!`, `include_bytes!`, `build.rs`, a test opening a file), adds a folder or a kind

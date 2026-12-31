@@ -39,7 +39,8 @@ folder in **Download File Info**. Downloads already in the list stay where they 
 The pane on the left has four branches. **All Downloads** holds everything, **Unfinished** what
 isn't complete yet and **Finished** what is, each by category. **Queues** lists each queue. The
 top branches show how many downloads they hold, and right-click → **Browse** opens a category's
-folder.
+folder. Drag finished downloads out of the list onto a folder, the desktop or another app, one or
+several at once, on Windows, Linux and macOS.
 
 ![The Categories pane: All Downloads with a category per file type, Unfinished, Finished and Queues](images/help/list-categories.webp)
 *All Downloads, Unfinished, Finished and Queues, each by category.*
@@ -53,10 +54,19 @@ The list's **Save To** column shows the folder each download is saved in, so a f
 somewhere else is easy to spot. Click its title, or choose **View → Arrange files → By Save
 Path**, to sort the list by folder. An optional **Download duration** column (hidden by default)
 shows how long each download was actively running (`MM:SS` or `HH:MM:SS`, excluding pauses and
-torrent seeding) and sorts by clicking its title. Like every column, right-click any column title
+torrent seeding) and sorts by clicking its title. The version after 0.6.1 adds
+**No.**, also hidden by default: it numbers the downloads shown 1, 2, 3 from the top, whatever the
+sorting, category or filter. It also adds **Seeds**, hidden by default too: how many others have
+a whole torrent, which says whether it can be downloaded to the end. Like every column, right-click any column title
 to show or hide it, and drag it where you want it. **Columns...** in that menu (or **View →
 Customize URL List...**) opens a window to choose them all and their order at once, from the
 keyboard too.
+
+## A toolbar with your buttons
+
+The version after 0.6.1 lets you choose the toolbar's buttons and their order: **View → Toolbar →
+Customize...**. Icons are large or small, with their text under them, beside them or not at all, and
+you can hide the whole toolbar. **Reset** in that window brings the standard one back.
 
 ## Make your own
 
@@ -92,4 +102,5 @@ it came from. More file types are sorted for you too.
 **Downloads → Statistics...** sums up how much you downloaded, how fast, from which sites and
 categories, and how reliably, for today, the last 7 or 30 days, this year or all time, with a
 chart of the data per day. Removing downloads from the list keeps their statistics, and they stay
-on your computer: MDM never sends them anywhere.
+on your computer: MDM never sends them anywhere. **Reset statistics...** empties them, and
+unticking **Options → General → Keep download statistics** stops MDM from keeping them.

@@ -15,6 +15,9 @@
 //!   in the download list): Space ticks or unticks them all; with the Priority column on
 //!   ([`FileTreeView::priorities`], #2738) the right-click menu (or the Menu key, Shift+F10)
 //!   gives them Maximum, High, Normal or Skip, a folder every file in it.
+//! - With renames on ([`FileTreeView::renames`], #2738): Rename... in that menu, and F2, on one
+//!   file or folder; the window takes the row asked for ([`FileTreeView::take_rename`]) and
+//!   asks for the new name.
 //!
 //! Changes to what is chosen, and to priorities, are the model's ([`FileTree::take_changed`],
 //! [`FileTree::take_priorities_changed`]).
@@ -24,7 +27,7 @@ use std::collections::HashSet;
 use egui::{Pos2, Rect, Ui, pos2, vec2};
 
 use crate::chrome::{MenuEntry, MenuKind, PopupResult};
-use crate::phonefiletree::{FilePriority, FileTree, Tri, priority_label};
+use crate::phonefiletree::{FilePriority, FileTree, Tri, excluded_label, priority_label};
 use crate::winui::{self, ButtonKind, r, text};
 
 const ROW: f32 = 17.0;
@@ -50,6 +53,10 @@ pub struct FileTreeView {
     pub double_click_opens: bool,
     /// The Priority column and the right-click menu that sets it (#2738).
     pub priorities: bool,
+    /// Rename... in the right-click menu, and F2 (#2738).
+    pub renames: bool,
+    /// The row Rename was asked for on ([`Self::take_rename`]).
+    rename: Option<u32>,
     /// The picked rows (nodes), each kept while it shows; none: the focused row.
     marked: HashSet<u32>,
     /// Where a Shift-click's run starts.
@@ -66,6 +73,8 @@ impl FileTreeView {
             id: id.into(),
             double_click_opens: false,
             priorities: false,
+            renames: false,
+            rename: None,
             marked: HashSet::new(),
             anchor: None,
             menu: None,
@@ -274,12 +283,10 @@ impl FileTreeView {
                     // After its arrow, box and icon.
                     0 => (
                         6.0 + 16.0 * f32::from(tree.depth(m)) + 35.0 + crate::fileicons::INDENT,
-                        crate::i18n::isolate(tree.name(m)),
+                        crate::i18n::file_name(tree.name(m)),
                     ),
                     1 => (8.0, crate::dialogs::dialog_size(tree.counts(m).1)),
-                    c if priorities && c == prio_col => {
-                        (8.0, priority_label(tree.priority(m)).to_string())
-                    }
+                    c if priorities && c == prio_col => (8.0, tree.priority_text(m).to_string()),
                     _ => (
                         8.0,
                         match (extra, tree.file(m)) {
@@ -385,7 +392,7 @@ impl FileTreeView {
                 let (_, bytes, _, _) = tree.counts(m);
                 let size = crate::dialogs::dialog_size(bytes);
                 look.name = if show_priorities {
-                    format!("{name}, {size}, {}", priority_label(tree.priority(m)))
+                    format!("{name}, {size}, {}", tree.priority_text(m))
                 } else {
                     format!("{name}, {size}")
                 };
@@ -413,7 +420,7 @@ impl FileTreeView {
                         look.ink
                     };
                     let (clip, right) = cell(prio_col);
-                    winui::text_right(&clip, right, top + 12.0, priority_label(prio), ink);
+                    winui::text_right(&clip, right, top + 12.0, tree.priority_text(m), ink);
                 }
                 if let Some(c) = extra
                     && let Some(i) = file
@@ -436,7 +443,7 @@ impl FileTreeView {
                 );
                 let left = glyph.x + 19.0 + crate::fileicons::INDENT;
                 // A name keeps its own direction (cut inside its isolate), whole on hover.
-                let shown = crate::i18n::isolate(name);
+                let shown = crate::i18n::file_name(name);
                 let max = cols.first().map_or(row.right(), |c| c.1) - 3.0;
                 winui::fit(
                     ui,
@@ -516,24 +523,49 @@ impl FileTreeView {
             }
         }
         let picked = self.picked(&rows);
+        // F2 renames the focused row, as in a file manager.
+        if self.renames
+            && ev.focused
+            && self.menu.is_none()
+            && let Some(s) = self.rows.selected.filter(|s| *s < rows.len())
+            && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F2))
+        {
+            self.rename = Some(rows[s]);
+        }
         if let Some(at) = self.menu {
             let current = self.tree.priority_of(&picked);
             let any = !picked.is_empty();
-            let entries: Vec<MenuEntry<FilePriority>> = FilePriority::ALL
+            let mut entries: Vec<MenuEntry<Pick>> = FilePriority::ALL
                 .iter()
-                .map(|&p| MenuEntry::Radio(menu_label(p), p, any, current == Some(p)))
+                .map(|&p| {
+                    MenuEntry::Radio(menu_label(p), Pick::Priority(p), any, current == Some(p))
+                })
                 .collect();
+            if self.renames {
+                entries.push(MenuEntry::Sep);
+                entries.push(MenuEntry::Item(
+                    // i18n: a torrent's files, right-click menu: rename the highlighted file or folder (on the disk too); F2
+                    crate::i18n::mark("&Rename..."),
+                    Pick::Rename,
+                    picked.len() == 1,
+                    false,
+                ));
+            }
             match crate::chrome::popup(
                 ui.ctx(),
                 MenuKind::Context,
                 "file-tree-menu",
                 at,
                 &entries,
-                &|_| None,
+                &|c| (*c == Pick::Rename).then_some("F2"),
             ) {
                 PopupResult::Open | PopupResult::Neighbor(_) => {}
-                PopupResult::Chosen(p) => {
+                PopupResult::Chosen(Pick::Priority(p)) => {
                     self.tree.set_priority(&picked, p);
+                    self.menu = None;
+                }
+                PopupResult::Chosen(Pick::Rename) => {
+                    self.rename = picked.first().copied();
                     self.menu = None;
                 }
                 PopupResult::Dismissed => self.menu = None,
@@ -585,6 +617,11 @@ impl FileTreeView {
         open_file
     }
 
+    /// The row (node) Rename was asked for on, once.
+    pub fn take_rename(&mut self) -> Option<u32> {
+        self.rename.take()
+    }
+
     /// The picked rows in the list's order.
     fn picked(&self, rows: &[u32]) -> Vec<u32> {
         rows.iter()
@@ -592,6 +629,13 @@ impl FileTreeView {
             .filter(|m| self.marked.contains(m))
             .collect()
     }
+}
+
+/// What the right-click menu does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pick {
+    Priority(FilePriority),
+    Rename,
 }
 
 /// A priority in the right-click menu, its mnemonic marked.
@@ -619,8 +663,9 @@ fn priority_width(p: &egui::Painter) -> f32 {
     ];
     let widest = values
         .into_iter()
-        .map(|v| winui::text_width(p, priority_label(v)))
-        .chain([winui::text_width(p, crate::i18n::t("Priority"))])
+        .map(priority_label)
+        .chain([excluded_label(), crate::i18n::t("Priority")])
+        .map(|s| winui::text_width(p, s))
         .fold(0.0, f32::max);
     widest + 14.0
 }

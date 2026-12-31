@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Em pausa: os downloads permanecem no navegador"
   },
+  "status_site_paused": {
+    "message": "Em pausa neste site: as transferências permanecem no navegador"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager não está instalado ou a sua integração com o navegador não está configurada"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Pausar em $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "As transferências vão para o navegador até desativar isto ou fechar o navegador"
   },
   "popup_open": {
     "message": "Abrir Mister Download Manager"
@@ -171,7 +186,25 @@
     "message": "A extensão não tem permissão para ler este site (acesso ao site do navegador)."
   },
   "popup_alt": {
-    "message": "Mantenha Alt premido enquanto clica num link para deixar o navegador descarregá-lo."
+    "message": "Mantenha $key$ premido enquanto clica num link para deixar o navegador descarregá-lo.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "Multimédia nesta página"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "Transferir uma parte a partir daqui..."
   },
+  "video_subs_only": {
+    "message": "Apenas legendas"
+  },
+  "video_thumb_only": {
+    "message": "Apenas miniatura"
+  },
   "video_failed": {
     "message": "Mister Download Manager não está instalado ou não iniciou"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "Ocultar o botão de transferência em ecrã inteiro"
+  },
+  "popup_video_miniplayer": {
+    "message": "Mostrar o botão de transferência sobre o minileitor do YouTube"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "Enquanto a página estiver em ecrã inteiro, os vídeos não mostram o botão Transferir vídeo"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "Só áudio"
   },
+  "video_filter_silent": {
+    "message": "Só vídeo, sem som"
+  },
   "video_filter_kind": {
     "message": "Mostrar"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "Nenhum"
+  },
+  "popup_video_qualities": {
+    "message": "Vídeo nesta página"
   }
 }

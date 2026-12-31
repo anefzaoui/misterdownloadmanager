@@ -8,19 +8,20 @@
 
 ## Where links come from
 
-- **The browser.** Right-click a page for **Download all links with Mister Download Manager**, or select part of it for **Download selected links with Mister Download Manager**. The page's referrer and cookies go with each link. Both also send the pictures located on the page (or in the selection), hidden at first (see **Hide images located on this web page** below).
+- **The browser.** Right-click a page for **Download all links with Mister Download Manager**, or select part of it for **Download selected links with Mister Download Manager**. The page's referrer and cookies go with each link. Both also send the pictures located on the page (or in the selection), hidden at first (see **Hide images located on this web page** below). A selection without a link brings the addresses written in it as text.
 - **A page's images.** The browser add-on's toolbar button, **This page → Find images**, sends the pictures of a page at the largest size it lists, those you kept by size and type ([Images on this page](browser-integration.md#images-on-this-page)).
 - **Tasks → Import → From text file** and **From IDM export file**. An `.ef2` file brings each download's referrer and cookies, and its file name when the list gives one (a `filename:` line; only the name, never a folder).
 - Several links, or a `.txt` or `.ef2` list, dropped on the download list.
 - **The clipboard.** **Tasks → Add batch download from clipboard** (**Ctrl+B**, also in the tray icon's menu) reads the copied text when you choose it and lists every download link in it: `http`, `https`, `ftp` and magnet links, in a list, a forum post, Markdown or HTML, each once. A `thunder://`, `flashget://` or `qqdl://` link is listed as the address wrapped in it, so the same file linked wrapped and plain is one row; this holds for pasted text and imported lists too.
 - **Pasting.** Choose **Tasks → Link grabber...** and press **Ctrl+V**: every download link in the copied text is added.
 - **A web page's address.** Paste or copy the address of a page (`https://example.com/downloads`) and MDM reads the page and lists the links on it, as the browser's **Download all links** does, in a package named after the page. The page itself is left unticked. This works for addresses that came on their own (pasted, copied, typed, in a list), not for the links found on a page, so MDM never wanders off through a site. MDM reads only what the page itself holds: links a page's scripts add after it loads come only through the browser.
+- **A web page's files, from Add URL.** In **Add URL**, tick **Add the page's files instead of the page** and paste a page's address: MDM reads the page and lists here only the files it links to (`http`, `https` and `ftp` links whose address names a file, and magnet links; not the page itself, not other pages), all ticked, in a package named after the page. Pick the ones you want (**Check all**, **Uncheck all**, a click, **Shift**+click, **Ctrl**+click, then **Space**; see [A long list](#a-long-list)); only the ticked files are added. Add URL stays open while the page is read. A page without files, or an address that isn't a web page, is not added: Add URL says so, and you can untick the box to add the address itself. A sign-in typed in Add URL goes with the page's files on the same site (the same `https://` or `http://`, host and port). An address that names a file (`…/setup.exe`) is added as it is, unread. The box stays as you left it.
 - **A folder.** Paste or copy the address of an `ftp://` folder (`ftp://ftp.example.org/pub/`) or of the page a web server makes of a folder ("Index of /pub/"), and MDM lists every file in it and in its subfolders, each folder's files in a package of their own. See [Folders](#folders).
 - **A Hugging Face model or dataset, a GitHub release.** Paste the address of a model or dataset on Hugging Face, of a folder in one, or of a release on GitHub, in **Add URL** or here, and MDM lists every file in it, with its size and folder. See [Models, datasets and releases](#models-datasets-and-releases).
 - **A Google Drive folder.** Paste a shared folder's link (`https://drive.google.com/drive/folders/…`) in **Add URL** or here, or right-click it in the browser and choose **Download with Mister Download Manager**, and MDM lists every file in it and in its subfolders. See [Google Drive folders](#google-drive-folders).
 - **Click'n'Load** buttons on link sites, once you turn it on. See [Click'n'Load](#clicknload).
 
-A magnet link shows as **Magnet link** and isn't looked up: once you click **Start** or **Add to queue**, MDM finds the torrent's files and adds it with all of them, in the package's folder (or the **Torrents** folder when the package has none).
+Magnet links are listed with the web links, from every one of these: a page's links in the browser, a page MDM reads, Add URL's page files, a pasted or copied text, a list. A magnet link shows as **Magnet link** and isn't looked up: once you click **Start** or **Add to queue**, MDM finds the torrent's files and adds it with all of them, in the package's folder (or the **Torrents** folder when the package has none), in the queue you chose. The same torrent is listed once, however its magnet links differ (its name, its trackers): MDM tells them apart by the torrent's hash.
 
 Links that come while the window is open join the ones already there. A link that is already in the window isn't added twice. A link that is already in your download list goes under **Already in the list**, unticked.
 
@@ -85,6 +86,8 @@ Paste a shared folder's link, the one Drive's **Share → Copy link** gives (`ht
 
 Many link sites have a **Click'n'Load** button that sends their links straight to a download manager on your computer, as JDownloader's documentation for web sites describes. Turn it on in **Options → Archives and Link grabber → Accept Click'n'Load from web pages** (off by default). MDM then listens on port 9666 of this computer only, and the links a page sends open in Link grabber, with the page's package name and archive password.
 
+On a phone, the version of MDM after 0.6.1 takes these buttons in its own browser: see [Click'n'Load on Android](android-browser.md#clicknload).
+
 Any web page can send links there, not only the link site you are on, so MDM is careful with them:
 
 - **The first time a site sends links, MDM asks**: **Allow** (that site's links go to Link grabber from now on), **Block** (they never do), or **Not now** (these links are dropped, and the site is asked again next time). The site is the one your browser names, never what the page claims. When the browser names none (a page that hides where it is, or one inside a sandboxed frame), the window says **An unknown site**: it is asked about every time, and its answer is never kept. Turning Click'n'Load off forgets the answers.
@@ -130,9 +133,19 @@ The box under the list edits the package you selected:
 
 ## Adding the links
 
-- **Start** adds the ticked links to the **Main download queue** and starts the queue. It downloads as many files at once as the queue allows.
-- **Add to queue** adds them to the **Main download queue** without starting them, as IDM's import does.
+- **Queue** (left of the buttons) is the queue the downloads go to: the **Main download queue** at first, then the one you chose last, here or with **Download Later**. Web links and magnet links go to the same queue. It shows while **Options → Downloads → Show queue selection panel on closing batch download dialogs** is on (the default); turned off, everything goes to the **Main download queue**.
+- **Start** adds the ticked links to that queue and starts the queue. It downloads as many files at once as the queue allows.
+- **Add to queue** adds them to that queue without starting them, as IDM's import does.
 - **Cancel** closes the window and adds nothing.
+
+## Batch download, in the same window
+
+Link grabber has two tabs. **Links** is the list above; **Batch download** makes numbered addresses from one address with an asterisk (`https://example.com/photo*.jpg`, numbers or letters from–to, a login if the server needs one, a folder), as described in [Batch download](adding-downloads.md#batch-download-many-numbered-files). **Tasks → Add batch download** opens Link grabber on that tab, and so does **Tasks → Add batch download from clipboard** when the copied text is one numbered address; copied links open the **Links** tab.
+
+On the **Batch download** tab:
+
+- **Add to queue** and **Start** add every address the pattern makes to the queue chosen under the tabs, as Batch download's **OK** did.
+- **Add to list** puts them in the **Links** tab instead, as one package (named after the pattern, saved to the folder you chose): there they are looked up like any link, a missing number shows as not found and comes unticked, and you tick the ones you want before adding them with the other links.
 
 ## Extracting archives
 
@@ -195,5 +208,5 @@ A finished archive can still be broken: a server sent wrong bytes, or a proxy on
 ## Next steps
 
 - [Adding downloads →](adding-downloads.md)
-- [Options → Archives →](options.md#archives)
+- [Options → Archives →](options-archives.md)
 - [Browser integration →](browser-integration.md)

@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Sat på pause: downloads forbliver i browseren"
   },
+  "status_site_paused": {
+    "message": "Sat på pause på dette websted: dets downloads forbliver i browseren"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager er ikke installeret, eller dens browserintegration er ikke konfigureret"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Sæt på pause på $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Dens downloads går til browseren, indtil du slår dette fra eller lukker browseren"
   },
   "popup_open": {
     "message": "Åbn Mister Download Manager"
@@ -171,7 +186,25 @@
     "message": "Udvidelsen har ikke tilladelse til at læse dette websted (browserens webstedsadgang)."
   },
   "popup_alt": {
-    "message": "Hold Alt nede, mens du klikker på et link, for at lade browseren hente det."
+    "message": "Hold $key$ nede, mens du klikker på et link, for at lade browseren hente det.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "Medier på denne side"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "Hent en del herfra..."
   },
+  "video_subs_only": {
+    "message": "Kun undertekster"
+  },
+  "video_thumb_only": {
+    "message": "Kun miniaturebillede"
+  },
   "video_failed": {
     "message": "Mister Download Manager er ikke installeret eller blev ikke startet"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "Skjul downloadknappen i fuldskærm"
+  },
+  "popup_video_miniplayer": {
+    "message": "Vis downloadknappen over YouTubes miniafspiller"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "Mens siden er i fuldskærm, viser dens videoer ingen downloadknap"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "Kun lyd"
   },
+  "video_filter_silent": {
+    "message": "Kun video, uden lyd"
+  },
   "video_filter_kind": {
     "message": "Vis"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "Ingen"
+  },
+  "popup_video_qualities": {
+    "message": "Video på denne side"
   }
 }

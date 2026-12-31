@@ -21,7 +21,8 @@ pub const CONFIRM_ABOVE: usize = 500;
 
 /// What Download adds: one video download per chosen entry, all alike.
 pub struct PlaylistAdd {
-    /// Each video's page and title, in the list's order.
+    /// Each video's page and the name it is saved under (its file name template filled, #2653;
+    /// not yet cleaned), in the list's order.
     pub entries: Vec<(url::Url, String)>,
     /// yt-dlp's `-f` for every one of them.
     pub selector: String,
@@ -34,6 +35,13 @@ pub struct PlaylistAdd {
     pub start_now: bool,
     /// What the browser's request for the page carried, for each look-up.
     pub context: mdm_ipc::Command,
+    /// The subtitles saved with every video (#2670; none for the sound alone): a video without
+    /// the language is saved without them.
+    pub subs: mdm_tools::video::Subs,
+    /// The Subtitles choice to remember for the next video or list (settings.video_subs).
+    pub remember: Option<mdm_tools::video::Subs>,
+    /// The file each video is saved in (#2667): MKV only for a video quality with ffmpeg.
+    pub container: mdm_tools::video::Container,
 }
 
 /// One of the qualities offered for a whole list (its videos aren't looked up one by one).
@@ -118,7 +126,30 @@ fn picks(merge: bool) -> Vec<Pick> {
             });
         }
     }
+    // Only the subtitles, last as for a single video (#2542).
+    out.push(Pick {
+        label: crate::videodlg::choice_label(mdm_tools::resolve::SUBS_ONLY_LABEL),
+        selector: mdm_tools::resolve::SUBS_ONLY.into(),
+        ext: "srt",
+    });
     out
+}
+
+/// The best quality of a video not looked up yet (the first of [`picks`]; `merge`: with ffmpeg),
+/// its sound in Options' language when it has it: yt-dlp's selector and the file's type.
+pub fn best(merge: bool) -> (String, &'static str) {
+    let pick = picks(merge).swap_remove(0);
+    (in_sound_language(&pick.selector), pick.ext)
+}
+
+/// `selector` with the sound in Options' language when a video has it, else its original (#1961).
+fn in_sound_language(selector: &str) -> String {
+    crate::settings::sound_language()
+        .and_then(|l| mdm_tools::resolve::language_filter(&l, true))
+        .map_or_else(
+            || selector.to_owned(),
+            |f| mdm_tools::resolve::with_language(selector, &f),
+        )
 }
 
 pub struct PlaylistView {
@@ -147,6 +178,11 @@ pub struct PlaylistView {
     sound: bool,
     error: Option<String>,
     confirm: Option<(Confirm, bool)>,
+    /// The file name template each video is named with (#2653): `{title}` at first.
+    template: String,
+    /// The videos go into MKVs (#2667): the window's file type, for a video quality with
+    /// ffmpeg ([`Self::set_container`]); the preview and the rows' icons say `.mkv` then.
+    mkv: bool,
 }
 
 // The phone's rows for a playlist (Download video's page, videophone.rs).
@@ -180,6 +216,8 @@ impl PlaylistView {
             sound: false,
             error: None,
             confirm: None,
+            template: mdm_tools::playlist::TEMPLATE.into(),
+            mkv: false,
         };
         v.list_from(1);
         v
@@ -207,6 +245,9 @@ impl PlaylistView {
                 title: (*title).into(),
                 duration: *duration,
                 unavailable: *unavailable,
+                id: Some(format!("v{}", 1001 + i)),
+                channel: Some("Video Lab".into()),
+                date: Some(format!("2026-11-{:02}", 2 + 5 * i)),
             })
             .collect();
         let checked: Vec<bool> = entries.iter().map(|e| !e.unavailable).collect();
@@ -236,7 +277,128 @@ impl PlaylistView {
             sound: picks[pick].sound_only(),
             error: None,
             confirm: None,
+            template: mdm_tools::playlist::TEMPLATE.into(),
+            mkv: false,
         }
+    }
+
+    /// Name the videos with `template` (the last one used, settings.playlist_name_template;
+    /// empty: the title alone).
+    pub fn with_template(mut self, template: &str) -> Self {
+        if !template.trim().is_empty() {
+            self.template = template.to_owned();
+        }
+        self
+    }
+
+    /// The sample with these videos listed instead, all ticked, the list's size unsaid (tests).
+    #[cfg(test)]
+    pub(crate) fn with_entries(mut self, entries: Vec<Entry>) -> Self {
+        self.checked = vec![true; entries.len()];
+        self.chosen = entries.len();
+        self.total = None;
+        self.entries = entries;
+        self
+    }
+
+    /// The file name template as it is now, for the settings.
+    pub fn template(&self) -> &str {
+        &self.template
+    }
+
+    /// How many digits the videos' numbers get: as many as the list's size has (or its last
+    /// number listed, when the site doesn't say its size), at least two.
+    fn number_width(&self) -> usize {
+        let last = self.entries.iter().map(|e| e.index).max().unwrap_or(0);
+        mdm_tools::playlist::number_width(self.total.unwrap_or(0).max(last))
+    }
+
+    /// The name `e` is saved under, before it is cleaned (the template filled).
+    fn name_of(&self, e: &Entry, width: usize) -> String {
+        mdm_tools::playlist::fill(&self.template, e, width)
+    }
+
+    /// The first chosen video's file name as it will be saved (cleaned, with its type; numbered
+    /// on only if the name is taken when it starts): the preview under the template.
+    pub fn preview(&self) -> Option<String> {
+        let e = self
+            .entries
+            .iter()
+            .zip(&self.checked)
+            .find(|(_, on)| **on)
+            .map(|(e, _)| e)
+            .or(self.entries.first())?;
+        let stem = mdm_engine::naming::sanitize(&self.name_of(e, self.number_width()));
+        Some(format!("{stem}.{}", self.saved_ext()))
+    }
+
+    /// The window's file type (#2667), `chosen` with ffmpeg there (`merge`) or not: set each
+    /// frame once the quality is (a sound alone keeps its own file).
+    pub fn set_container(&mut self, chosen: mdm_tools::video::Container, merge: bool) {
+        self.mkv = self.container_for(merge, chosen) == mdm_tools::video::Container::Mkv;
+    }
+
+    /// The type the chosen videos are saved as: `mkv` in an MKV, else the quality's own.
+    fn saved_ext(&self) -> &'static str {
+        if self.mkv { "mkv" } else { self.ext }
+    }
+
+    /// The file name template's box, and a menu that adds a field to it, on a row from `at` to
+    /// `right`; the first file's name under it, on the line at `preview_y` (#2653). In the
+    /// window's own coordinates, mirrored in a right-to-left language as `winui::r` is.
+    pub fn names_row(&mut self, ui: &mut Ui, at: Pos2, right: f32, preview_y: f32) {
+        let p = ui.painter().clone();
+        // i18n: a menu button beside the file name template of a playlist's videos: it adds a field (the number, the title...) to the template
+        let add_label = crate::i18n::mark("Add a field");
+        let menu_w = winui::menu_button_width(&p, add_label, 90.0, 160.0);
+        let edit_rc = winui::rect(egui::Rect::from_min_max(
+            at,
+            pos2(right - menu_w - 8.0, at.y + 21.0),
+        ));
+        winui::edit(ui, edit_rc, &mut self.template, true, false)
+            // i18n: hover text over the file name template of a playlist's videos; keep the fields in braces as they are
+            .on_hover_text(crate::i18n::t(
+                "Fields: {number} {title} {channel} {date} {id}, with any text between them",
+            ));
+        let items = [
+            // i18n: a field of a playlist's file name template: the video's number in the list (01, 02...)
+            crate::i18n::t("Number in the list"),
+            // i18n: a field of a playlist's file name template: the video's title
+            crate::i18n::t("Title"),
+            // i18n: a field of a playlist's file name template: the video's channel or uploader
+            crate::i18n::t("Channel"),
+            // i18n: a field of a playlist's file name template: the day the video was uploaded
+            crate::i18n::t("Upload date"),
+            // i18n: a field of a playlist's file name template: the video's id on its site
+            crate::i18n::t("Video id"),
+        ];
+        let menu_rc = winui::rect(egui::Rect::from_min_size(
+            pos2(right - menu_w, at.y),
+            egui::vec2(menu_w, 21.0),
+        ));
+        if let Some(i) = winui::menu_button(ui, menu_rc, add_label, &items, "playlist-field")
+            && let Some(field) = mdm_tools::playlist::FIELDS.get(i)
+        {
+            self.template = with_field(&self.template, field);
+        }
+        let Some(name) = self.preview() else { return };
+        let text = crate::i18n::fmt(
+            // i18n: under a playlist's file name template: the name the first video will be saved under; {name} is a file name
+            crate::i18n::t("First file: {name}"),
+            // Its extension after it, as the window reads (#2685).
+            &[("name", &crate::i18n::file_name(&name))],
+        );
+        let rc = winui::fit(
+            ui,
+            &p,
+            at.x,
+            preview_y,
+            &text,
+            winui::MUTED(),
+            right,
+            "playlist-preview",
+        );
+        winui::readable(ui, rc, "playlist-preview", &text);
     }
 
     /// List from entry `from`: to the end when the size is known, else a page.
@@ -272,39 +434,58 @@ impl PlaylistView {
             self.total = p.total;
         }
         if self.title.trim().is_empty()
-            && let Some(t) = p.title
+            && let Some(t) = &p.title
         {
-            self.title = t;
+            self.title = t.clone();
         }
         if p.done {
-            let n = self.entries.len();
-            self.capped |= p.capped;
-            // More to list: a channel's page that came full (or broke off), a list short of the
-            // size the site says (yt-dlp failed part-way). Never past MDM's most.
-            let page_full = self.taken as u64 >= PAGE && self.total.is_none_or(|t| (n as u64) < t);
-            self.more = n < mdm_tools::playlist::MAX_ENTRIES
-                && if self.paged {
-                    page_full || p.error.is_some()
-                } else {
-                    self.short()
-                };
-            self.error = match p.error {
-                // What was listed stays; where it stopped and why is said, never silently.
-                Some(e) if n > 0 => Some(crate::i18n::fmt(
-                    // i18n: in Download video, yt-dlp stopped part-way through a playlist; {n} = how many were listed, {error} = why
-                    crate::i18n::t("Listing stopped after {n} videos: {error}"),
-                    &[("n", &crate::i18n::integer(n as u64)), ("error", &e)],
-                )),
-                Some(e) => Some(e),
-                // i18n: in Download video, a playlist or channel that lists no video
-                None if n == 0 => Some(crate::i18n::t("This list has no videos").into()),
-                None => None,
-            };
-            self.listing = None;
+            self.ended(p);
         } else {
             // Entries keep coming: draw again soon, not on the next mouse move.
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
+    }
+
+    /// The listing has ended (`p`, its last word): whether there is more to list, and why it
+    /// stopped where it did.
+    fn ended(&mut self, p: mdm_tools::playlist::Progress) {
+        let n = self.entries.len();
+        self.capped |= p.capped;
+        // More to list: a channel's page that came full (or broke off), a list short of the
+        // size the site says (yt-dlp failed part-way). Never past MDM's most.
+        let page_full = self.taken as u64 >= PAGE && self.total.is_none_or(|t| (n as u64) < t);
+        // yt-dlp ended by itself short of what was asked (a playlist short of the size the site
+        // says, a channel's page that came short): its last warning says why, as an error would
+        // (#2731: "Giving up after 3 retries" on YouTube's next page, else never told). A page
+        // that brought nothing ends the channel, whatever yt-dlp warned: Load more would bring
+        // the same empty page again.
+        let came_short = if self.paged {
+            0 < self.taken
+                && (self.taken as u64) < PAGE
+                && self.total.is_none_or(|t| (n as u64) < t)
+        } else {
+            self.short()
+        };
+        let why = p.error.or(p.warning.filter(|_| came_short));
+        self.more = n < mdm_tools::playlist::MAX_ENTRIES
+            && if self.paged {
+                page_full || why.is_some()
+            } else {
+                self.short()
+            };
+        self.error = match why {
+            // What was listed stays; where it stopped and why is said, never silently.
+            Some(e) if n > 0 => Some(crate::i18n::fmt(
+                // i18n: in Download video, yt-dlp stopped part-way through a playlist; {n} = how many were listed, {error} = why
+                crate::i18n::t("Listing stopped after {n} videos: {error}"),
+                &[("n", &crate::i18n::integer(n as u64)), ("error", &e)],
+            )),
+            Some(e) => Some(e),
+            // i18n: in Download video, a playlist or channel that lists no video
+            None if n == 0 => Some(crate::i18n::t("This list has no videos").into()),
+            None => None,
+        };
+        self.listing = None;
     }
 
     pub fn chosen(&self) -> usize {
@@ -466,7 +647,7 @@ impl PlaylistView {
         self.rows.name = crate::i18n::t("Videos");
         let (entries, checked) = (&self.entries, &self.checked);
         // Each video after the icon of the file it will give (the quality chosen's type).
-        let file = format!("video.{}", self.ext);
+        let file = format!("video.{}", self.saved_ext());
         let mut toggle = None;
         let ev = winui::row_list(
             ui,
@@ -686,32 +867,69 @@ impl PlaylistView {
         start_now: bool,
         context: &mdm_ipc::Command,
         category: crate::model::Category,
+        container: mdm_tools::video::Container,
     ) -> PlaylistAdd {
         let picks = picks(merge);
         let pick = &picks[self.pick.min(picks.len() - 1)];
+        let container = self.container_for(merge, container);
+        let width = self.number_width();
         let entries = self
             .entries
             .iter()
             .zip(&self.checked)
             .filter(|(_, on)| **on)
-            .filter_map(|(e, _)| Some((url::Url::parse(&e.url).ok()?, e.title.clone())))
+            .filter_map(|(e, _)| Some((url::Url::parse(&e.url).ok()?, self.name_of(e, width))))
             .collect();
         // Every video's sound in Options' language when it has it, else its original (#1961).
-        let selector = crate::settings::sound_language()
-            .and_then(|l| mdm_tools::resolve::language_filter(&l, true))
-            .map_or_else(
-                || pick.selector.clone(),
-                |f| mdm_tools::resolve::with_language(&pick.selector, &f),
-            );
+        let selector = if self.subtitles_only() {
+            pick.selector.clone()
+        } else {
+            in_sound_language(&pick.selector)
+        };
         PlaylistAdd {
             entries,
             selector,
-            ext: pick.ext,
+            ext: match container {
+                mdm_tools::video::Container::Mkv => "mkv",
+                mdm_tools::video::Container::Mp4 => pick.ext,
+            },
             folder: folder.join(mdm_engine::naming::sanitize(&self.title)),
             category,
             start_now,
             context: context.clone(),
+            subs: Default::default(),
+            remember: None,
+            container,
         }
+    }
+
+    /// The chosen quality saves only the subtitles.
+    pub fn subtitles_only(&self) -> bool {
+        self.ext == "srt"
+    }
+
+    /// The file the chosen quality's videos go into when `chosen` is asked for (#2667): an MKV
+    /// for a video quality with ffmpeg (`merge`), else as before.
+    pub fn container_for(
+        &self,
+        merge: bool,
+        chosen: mdm_tools::video::Container,
+    ) -> mdm_tools::video::Container {
+        if merge && !self.sound && !self.subtitles_only() {
+            chosen
+        } else {
+            mdm_tools::video::Container::Mp4
+        }
+    }
+}
+
+/// `template` with `field` added at its end, after ` - ` when it ends in a word or a field.
+fn with_field(template: &str, field: &str) -> String {
+    let t = template.trim_end();
+    if t.ends_with(|c: char| c.is_alphanumeric() || c == '}') {
+        format!("{t} - {field}")
+    } else {
+        format!("{template}{field}")
     }
 }
 
@@ -726,6 +944,56 @@ impl Drop for PlaylistView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2653: the template names the ticked videos, numbered to the list's size, and the
+    /// preview shows the first ticked one's file as it will be saved; the default is the title.
+    #[test]
+    fn a_template_names_the_videos_and_shows_the_first() {
+        let plain = PlaylistView::sample("");
+        assert_eq!(
+            plain.preview().as_deref(),
+            Some("Segmented downloads, explained.mp4"),
+            "as before templates"
+        );
+        let mut v = PlaylistView::sample("").with_template("{number} - {title} ({date})");
+        v.checked[0] = false;
+        assert_eq!(
+            v.preview().as_deref(),
+            Some("02 - Resuming a broken download (2026-11-07).mp4"),
+            "the first ticked video"
+        );
+        let add = v.add(
+            Path::new("Saved"),
+            true,
+            false,
+            &Default::default(),
+            crate::model::Category::Video,
+            Default::default(),
+        );
+        let names: Vec<&str> = add.entries.iter().map(|(_, n)| n.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "02 - Resuming a broken download (2026-11-07)",
+                "03 - Torrents and magnet links (2026-11-12)",
+                "05 - Queues and the scheduler (2026-11-22)",
+                "06 - Video pages and subtitles (2026-11-27)",
+            ]
+        );
+        assert_eq!(
+            PlaylistView::sample("").with_template(" ").template(),
+            "{title}",
+            "an empty template saved: the title"
+        );
+    }
+
+    /// Add a field: after ` - ` when the template ends in a word or a field.
+    #[test]
+    fn a_field_is_added_at_the_end() {
+        assert_eq!(with_field("{number}", "{title}"), "{number} - {title}");
+        assert_eq!(with_field("{number}. ", "{title}"), "{number}. {title}");
+        assert_eq!(with_field("", "{title}"), "{title}");
+    }
 
     /// The qualities for a whole list: with ffmpeg the merged ones and MP3, without it only
     /// single files; heights as "at most".
@@ -752,9 +1020,91 @@ mod tests {
         assert!(!plain.iter().any(|p| p.selector.starts_with("mp3:")));
         assert!(!plain.iter().any(|p| p.ext == "opus" || p.ext == "flac"));
         // #611: the "Audio only" ones save only the sound, the heights don't.
-        for p in m.iter().chain(&plain) {
+        // The last saves only the subtitles, with or without ffmpeg.
+        for last in [m.last().unwrap(), plain.last().unwrap()] {
+            assert_eq!(last.selector, mdm_tools::resolve::SUBS_ONLY);
+            assert!(!last.sound_only());
+        }
+        let videos = |p: &&Pick| p.selector != mdm_tools::resolve::SUBS_ONLY;
+        for p in m.iter().chain(&plain).filter(videos) {
             let audio = p.selector == "ba" || p.ext != "mp4";
             assert_eq!(p.sound_only(), audio, "{}", p.selector);
         }
+    }
+
+    /// #2731: yt-dlp that gives up on a list's next page only warns and ends as if the list were
+    /// whole. A list short of the size the site says tells that warning and offers List the rest
+    /// (Load more for a channel's page that came short); a whole list says nothing of it.
+    #[test]
+    fn a_list_that_came_short_says_why() {
+        use mdm_tools::playlist::Progress;
+        const GAVE_UP: &str = "[youtube:tab] Incomplete data received. Giving up after 3 retries";
+        let videos = |n: u64| -> Vec<Entry> {
+            (1..=n)
+                .map(|i| Entry {
+                    index: i,
+                    url: format!("https://video.example/v{i}"),
+                    title: format!("Video {i}"),
+                    ..Default::default()
+                })
+                .collect()
+        };
+        let ended = |warning: Option<&str>| Progress {
+            done: true,
+            warning: warning.map(String::from),
+            ..Default::default()
+        };
+        let list = |n: u64, total: Option<u64>| {
+            let mut v = PlaylistView::sample("").with_entries(videos(n));
+            (v.total, v.paged, v.taken) = (total, total.is_none(), n as usize);
+            v
+        };
+
+        // A playlist of 250 that stopped at 100.
+        let mut v = list(100, Some(250));
+        v.ended(ended(Some(GAVE_UP)));
+        let said = v.error.clone().unwrap_or_default();
+        assert!(
+            said.contains("100") && said.contains("Giving up after 3 retries"),
+            "the warning, after how many: {said:?}"
+        );
+        assert!(v.more, "List the rest carries on");
+        // Whole: a warning is no reason to say anything.
+        let mut v = list(250, Some(250));
+        v.ended(ended(Some(GAVE_UP)));
+        assert_eq!((v.error.as_deref(), v.more), (None, false));
+        // yt-dlp's own failure still comes first.
+        let mut v = list(100, Some(250));
+        v.ended(Progress {
+            error: Some("HTTP Error 429: Too Many Requests".into()),
+            ..ended(Some(GAVE_UP))
+        });
+        assert!(
+            v.error.as_deref().unwrap_or("").contains("429"),
+            "{:?}",
+            v.error
+        );
+
+        // A channel's page (50) that came short: why, and Load more; at its end, nothing.
+        let mut v = list(20, None);
+        v.ended(ended(Some(GAVE_UP)));
+        assert!(
+            v.error.as_deref().unwrap_or("").contains("Giving up") && v.more,
+            "{:?}",
+            v.error
+        );
+        let mut v = list(20, None);
+        v.ended(ended(None));
+        assert_eq!((v.error.as_deref(), v.more), (None, false));
+        // Load more that brought nothing, with a warning (a harmless one on a channel that has
+        // ended): no note and no Load more, or it would offer the same empty page forever.
+        let mut v = list(20, None);
+        v.taken = 0;
+        v.ended(ended(Some(GAVE_UP)));
+        assert_eq!(
+            (v.error.as_deref(), v.more),
+            (None, false),
+            "an empty page ends the channel"
+        );
     }
 }

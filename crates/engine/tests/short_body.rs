@@ -235,6 +235,82 @@ async fn a_compressed_answer_cut_short_fails_to_uncompress() {
     assert!(!dir.path().join("data.bin").exists());
 }
 
+/// An empty file sent with a content coding (an export with no rows) is an empty file, and so
+/// checked against its checksum, on a Resume too: no byte is no stream to uncompress. Where the
+/// server never said it is empty, it still fails as one cut short does (above).
+#[tokio::test]
+async fn an_empty_answer_with_a_coding_is_an_empty_file() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    // Every answer is empty: `/sized/<coding>` says so, `/unsaid/<coding>` doesn't.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((mut s, _)) = listener.accept().await {
+            let mut buf = [0u8; 4096];
+            let n = s.read(&mut buf).await.unwrap_or(0);
+            let head = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
+            let mut path = head.split([' ', '/']).filter(|p| !p.is_empty()).skip(1);
+            let (kind, coding) = (path.next().unwrap_or(""), path.next().unwrap_or(""));
+            let length = if kind == "sized" {
+                "Content-Length: 0\r\n"
+            } else {
+                ""
+            };
+            let answer = format!(
+                "HTTP/1.1 200 OK\r\nContent-Encoding: {coding}\r\n{length}Connection: close\r\n\r\n"
+            );
+            let _ = s.write_all(answer.as_bytes()).await;
+        }
+    });
+    let with = |checksum: Option<&str>| Options {
+        checksum: checksum.map(|c| mdm_engine::verify::Hash::parse(c).unwrap()),
+        ..Options::default()
+    };
+    let get = async |path: &str, checksum: Option<&str>| {
+        let dir = tempfile::tempdir().unwrap();
+        let req = Request {
+            url: format!("http://127.0.0.1:{port}/{path}").parse().unwrap(),
+            headers: Default::default(),
+            dest: Destination::File(dir.path().join("export.csv")),
+        };
+        let (r, events) = to_the_end(Download::start(req, with(checksum))).await;
+        (r, events, dir)
+    };
+    let empty_md5 = "d41d8cd98f00b204e9800998ecf8427e";
+    for path in [
+        "sized/gzip",
+        "sized/deflate",
+        "sized/br",
+        "sized/zstd",
+        "sized/gzip,br",
+    ] {
+        let (r, events, dir) = get(path, Some(empty_md5)).await;
+        let out = r.unwrap_or_else(|e| panic!("{path}: {e}: {events:?}"));
+        assert_eq!((out.size, out.size_unchecked), (0, false), "{path}");
+        assert!(
+            said(&events, "Checksum verified (MD5)"),
+            "{path}: {events:?}"
+        );
+        holds(&out.path, 0, 0);
+        assert_eq!(names(dir.path()), ["export.csv"], "{path}");
+    }
+    let (r, events, dir) = get("sized/gzip", Some("9e107d9d372bb6826bd81d3542a419d6")).await;
+    assert!(
+        matches!(r, Err(Error::ChecksumMismatch("MD5"))),
+        "{r:?} {events:?}"
+    );
+    let state = mdm_engine::state::state_path(&dir.path().join("export.csv"));
+    let again = Download::resume(state, Default::default(), with(Some(empty_md5))).unwrap();
+    let (r, events) = to_the_end(again).await;
+    assert_eq!(r.unwrap_or_else(|e| panic!("{e}: {events:?}")).size, 0);
+    let (r, events, dir) = get("unsaid/gzip", None).await;
+    assert!(
+        matches!(r, Err(Error::Undecodable { .. })),
+        "{r:?} {events:?}"
+    );
+    assert!(!dir.path().join("export.csv").exists());
+}
+
 /// Stopped and kept (#1780), what arrived is the file the user chose: not asked again.
 #[tokio::test]
 async fn a_kept_answer_is_not_asked_again() {
@@ -294,4 +370,57 @@ async fn a_retry_after_a_cut_starts_over_and_comes_whole() {
     assert_eq!(out.path, dest);
     holds(&dest, 51, 3 << 20);
     assert_eq!(names(dir.path()), ["again.bin"]);
+}
+
+/// #2730: how a clean end is told from a cut. A close-delimited answer (HTTP/1.0, no length,
+/// no chunks) ended by a reset rather than a clean close is a cut, never a finished file, even
+/// from a server without ranges, where a clean close can't be checked (above). A real cut (a
+/// server or a filter on the way dropping the connection) comes as a reset or as silence (the
+/// read timeout); a clean close is all a finished close-delimited answer can show.
+#[tokio::test]
+async fn a_close_delimited_answer_ended_by_a_reset_is_never_finished() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((mut s, _)) = listener.accept().await {
+            let _ = s.read(&mut [0u8; 4096]).await;
+            let _ = s
+                .write_all(b"HTTP/1.0 200 OK\r\nContent-Type: application/octet-stream\r\n\r\n")
+                .await;
+            let _ = s.write_all(&vec![7u8; 256 * 1024]).await;
+            let _ = s.flush().await;
+            // A zero linger: the connection is reset, not closed.
+            let _ = socket2::SockRef::from(&s).set_linger(Some(Duration::ZERO));
+            drop(s);
+        }
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let req = Request {
+        url: format!("http://127.0.0.1:{port}/setup.exe")
+            .parse()
+            .unwrap(),
+        headers: Default::default(),
+        dest: Destination::Dir(dir.path().to_owned()),
+    };
+    let opts = Options {
+        max_retries: 1,
+        retry_delay: Duration::from_millis(10),
+        ..Options::default()
+    };
+    let (r, events) = to_the_end(Download::start(req, opts)).await;
+    let words = match r {
+        Err(e) => e.to_string(),
+        Ok(o) => panic!("a reset is a cut, not a file: {o:?} {events:?}"),
+    };
+    // Its words name the server (#2730), as a body's error carries no address of its own.
+    assert!(
+        words.starts_with(&format!("the connection to 127.0.0.1:{port} ")),
+        "{words}"
+    );
+    assert!(
+        !dir.path().join("setup.exe").exists(),
+        "no finished file: {:?}",
+        names(dir.path())
+    );
 }

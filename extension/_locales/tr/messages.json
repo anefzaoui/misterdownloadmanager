@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Duraklatıldı: indirmeler tarayıcıda kalır"
   },
+  "status_site_paused": {
+    "message": "Bu sitede duraklatıldı: indirmeleri tarayıcıda kalır"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager yüklü değil veya tarayıcı entegrasyonu ayarlanmadı"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$ sitesinde duraklat",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Bunu kapatana veya tarayıcıyı kapatana kadar indirmeleri tarayıcıya gider"
   },
   "popup_open": {
     "message": "Mister Download Manager uygulamasını aç"
@@ -171,7 +186,25 @@
     "message": "Uzantının bu siteyi okumasına izin verilmiyor (tarayıcının site erişimi)."
   },
   "popup_alt": {
-    "message": "Tarayıcının bir bağlantıyı indirmesini sağlamak için tıklarken Alt tuşunu basılı tutun."
+    "message": "Tarayıcının bir bağlantıyı indirmesini sağlamak için tıklarken $key$ tuşunu basılı tutun.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "Bu sayfadaki medya"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "Buradan bir bölüm indir..."
   },
+  "video_subs_only": {
+    "message": "Yalnızca altyazılar"
+  },
+  "video_thumb_only": {
+    "message": "Yalnızca küçük resim"
+  },
   "video_failed": {
     "message": "Mister Download Manager yüklü değil veya başlatılamadı"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "Tam ekrandayken indirme düğmesini gizle"
+  },
+  "popup_video_miniplayer": {
+    "message": "İndirme düğmesini YouTube mini oynatıcısının üzerinde göster"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "Sayfa tam ekrandayken videolarda “Video indir” düğmesi görünmez"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "Yalnızca ses"
   },
+  "video_filter_silent": {
+    "message": "Yalnızca video, ses yok"
+  },
   "video_filter_kind": {
     "message": "Göster"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "Yok"
+  },
+  "popup_video_qualities": {
+    "message": "Bu sayfadaki video"
   }
 }

@@ -55,11 +55,62 @@ const VIDEO_COOKIES: &[(&str, &str)] = &[
     ("file", crate::i18n::mark("From a file")),
 ];
 
+/// View → Layout direction, as `crate::direction::Layout` saves it.
+const LAYOUT_DIRECTIONS: &[(&str, &str)] = &[
+    ("auto", crate::i18n::mark("Automatic")),
+    ("ltr", crate::i18n::mark("Left to right")),
+    ("rtl", crate::i18n::mark("Right to left")),
+];
+
 const ON_OFF_ALLOWED: &[(&str, &str)] = &[
     // i18n: Import settings: a site Click'n'Load may send links from
     ("true", crate::i18n::mark("Allowed")),
     // i18n: Import settings: a site Click'n'Load may not send links from
     ("false", crate::i18n::mark("Blocked")),
+];
+
+/// `torrentwatch::After`, as the file writes it.
+const WATCH_AFTER: &[(&str, &str)] = &[
+    ("keep", crate::i18n::mark("Stays where it is")),
+    (
+        "rename",
+        crate::i18n::mark("Is renamed to end in .torrent.added"),
+    ),
+    (
+        "bin",
+        if cfg!(windows) {
+            crate::i18n::mark("Goes to the Recycle Bin")
+        } else {
+            crate::i18n::mark("Goes to the Trash")
+        },
+    ),
+];
+
+/// View → Toolbar (toolbar.rs).
+const TOOLBAR: &[(&str, &str, How)] = &[
+    // i18n: Import settings: Toolbar: whether the toolbar shows (On / Off)
+    ("shown", crate::i18n::mark("Shown"), How::Plain),
+    // i18n: Import settings: Toolbar: small icons rather than large ones (On / Off)
+    ("small", crate::i18n::mark("Small icons"), How::Plain),
+    (
+        "text",
+        // i18n: Import settings: Toolbar: where a button's text is (Under the icons, Beside the icons, No text)
+        crate::i18n::mark("Button text"),
+        How::Words(
+            &[
+                ("under", crate::i18n::mark("Under the icons")),
+                ("beside", crate::i18n::mark("Beside the icons")),
+                ("none", crate::i18n::mark("No text")),
+            ],
+            false,
+        ),
+    ),
+    (
+        "buttons",
+        // i18n: Import settings: Toolbar: the buttons it shows, by name
+        crate::i18n::mark("Buttons"),
+        How::With(crate::toolbar::in_words),
+    ),
 ];
 
 const PROXY_MODES: &[(&str, &str)] = &[
@@ -100,6 +151,13 @@ const DATE_ORDERS: &[(&str, &str)] = &[
     ("dmy", crate::i18n::mark("Day, month, year")),
     ("mdy", crate::i18n::mark("Month, day, year")),
     ("ymd", crate::i18n::mark("Year, month, day")),
+];
+
+/// Torrent settings → Encryption (#2654), as the file writes it.
+const ENCRYPTION: &[(&str, &str)] = &[
+    ("prefer", crate::torrentdlg::ENCRYPTION[0]),
+    ("require", crate::torrentdlg::ENCRYPTION[1]),
+    ("disabled", crate::torrentdlg::ENCRYPTION[2]),
 ];
 
 const CLOCKS: &[(&str, &str)] = &[
@@ -146,6 +204,12 @@ const SITE_RULE: &[(&str, &str, How)] = &[
         "headers",
         crate::i18n::mark("Headers"),
         How::Pair(&How::Plain, &How::Plain),
+    ),
+    (
+        "http_too",
+        // i18n: Import settings: a site rule's box: its Cookie and Authorization headers go on to http addresses that a secure (https) page or link leads to
+        crate::i18n::mark("Cookie and Authorization on to unprotected (http) addresses"),
+        How::Plain,
     ),
     (
         "proxy",
@@ -227,6 +291,12 @@ fn language(v: &Value) -> Option<String> {
         Value::String(code) => crate::i18n::info(code).map(|i| i.native.to_owned()),
         _ => None,
     }
+}
+
+/// Options → General → Keys: the key held while clicking a link to leave it to the browser, by
+/// its name as the keyboard shows it.
+fn bypass_key(v: &Value) -> Option<String> {
+    Some(crate::settings::bypass_key_label(v.as_str()?).to_owned())
 }
 
 /// A video's sound language by its name; empty: each video's original.
@@ -329,6 +399,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Unit(Unit::Count, None),
     ),
     (
+        "retry_failed",
+        crate::i18n::mark("Retries when a download fails:"),
+        How::Unit(Unit::Count, Some(crate::i18n::mark("Off"))),
+    ),
+    (
         "many_connections",
         // i18n: Import settings: Options → Connection: the number of connections may go above 32
         crate::i18n::mark("Allow more than 32 connections"),
@@ -361,6 +436,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "delete_for_good",
+        crate::i18n::mark("Delete files for good, without the Recycle Bin"),
+        How::Plain,
+    ),
+    (
         "phone_delete_files",
         // i18n: Import settings: the phone's delete sheet's last answer: the finished files are deleted too
         crate::i18n::mark("Phone: delete the finished files too"),
@@ -371,6 +451,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         // i18n: Import settings: View → Preview pane, shown or not
         crate::i18n::mark("Preview pane"),
         How::Plain,
+    ),
+    (
+        "toolbar",
+        // i18n: Import settings: the main window's toolbar (View → Toolbar): its buttons and their look
+        crate::i18n::mark("Toolbar"),
+        How::Fields(TOOLBAR),
     ),
     (
         "dark_mode_support",
@@ -431,6 +517,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::With(language),
     ),
     (
+        "layout_direction",
+        crate::i18n::mark("Layout direction"),
+        How::Words(LAYOUT_DIRECTIONS, false),
+    ),
+    (
         "clipboard_autostart",
         crate::i18n::mark("Offer to download links copied to the clipboard"),
         How::Plain,
@@ -446,6 +537,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "tray_icon",
+        crate::i18n::mark("Show the icon in the notification area"),
+        How::Plain,
+    ),
+    (
         "hide_dock_on_close",
         crate::i18n::mark("Hide the Dock icon when closing the main window"),
         How::Plain,
@@ -458,6 +554,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "keep_private_list",
         crate::i18n::mark("Keep private-window downloads in the list"),
+        How::Plain,
+    ),
+    (
+        "stats_record",
+        crate::i18n::mark("Keep download statistics"),
         How::Plain,
     ),
     (
@@ -530,6 +631,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "capture_bypass_key",
+        // i18n: Import settings: Options → General → Keys: the key held while clicking a link to leave its download to the browser
+        crate::i18n::mark("Key held while clicking a link to leave it to the browser"),
+        How::With(bypass_key),
+    ),
+    (
         "capture_min_kb",
         // i18n: Import settings: Options → File types: files smaller than this stay with the browser
         crate::i18n::mark("Smallest file taken over"),
@@ -556,6 +663,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "change_folder_on_last",
         crate::i18n::mark("Change folder for this category on last selected"),
         How::Plain,
+    ),
+    (
+        "category_change_folder",
+        crate::i18n::mark("Change folder for this category on last selected"),
+        How::Pair(&How::Translated, &How::Plain),
     ),
     (
         "one_folder",
@@ -590,9 +702,9 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
-        "stack_download_windows",
-        // i18n: Import settings: download windows (progress, Download complete) open stacked in a corner of the screen
-        crate::i18n::mark("Download progress: stack in a corner"),
+        "download_windows_side_by_side",
+        // i18n: Import settings: download windows (progress, Download complete) open side by side in a corner of the screen, not over each other
+        crate::i18n::mark("Download windows: side by side in a corner"),
         How::Plain,
     ),
     (
@@ -828,6 +940,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "torrent_no_magnets",
+        // i18n: Torrent settings: MDM doesn't take magnet links (from the browser or the system); another torrent program gets them
+        crate::i18n::mark("Leave magnet links to another program"),
+        How::Plain,
+    ),
+    (
         "torrent_incoming",
         // i18n: Import settings: Torrent settings: accept connections from other peers
         crate::i18n::mark("Incoming torrent connections"),
@@ -891,6 +1009,53 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "torrent_watch_dir",
+        // i18n: Import settings: Torrent settings: the folder MDM watches for .torrent files
+        crate::i18n::mark("Watched folder for .torrent files"),
+        // i18n: Import settings: no watched folder
+        How::Text(crate::i18n::mark("None")),
+    ),
+    (
+        "torrent_watch_quiet",
+        crate::i18n::mark("Add them without asking"),
+        How::Plain,
+    ),
+    (
+        "torrent_watch_save",
+        // i18n: Import settings: Torrent settings → Watched folder: where the torrents added from it are saved
+        crate::i18n::mark("Watched folder: Save to"),
+        How::Text(crate::i18n::mark("(the Torrents category's folder)")),
+    ),
+    (
+        "torrent_watch_later",
+        // i18n: Import settings: Torrent settings → Watched folder: its torrents wait instead of starting
+        crate::i18n::mark("Watched folder: add without starting"),
+        How::Plain,
+    ),
+    (
+        "torrent_watch_after",
+        crate::watchdlg::AFTER_CAPTION,
+        How::Words(WATCH_AFTER, false),
+    ),
+    (
+        "torrent_banned",
+        // i18n: Import settings: Torrent settings: the peers' addresses torrents never connect to
+        crate::i18n::mark("Banned peers"),
+        How::Plain,
+    ),
+    (
+        "torrent_excluded",
+        // i18n: Import settings: Add torrent: the file names whose files start unticked (*.lnk, *.exe)
+        crate::i18n::mark("Excluded file names"),
+        How::Plain,
+    ),
+    (
+        "torrent_create_folder",
+        // i18n: Import settings: Add torrent: whether a torrent of several files gets a folder of its own in Save to
+        crate::i18n::mark("Create a folder for each torrent"),
+        How::Plain,
+    ),
+    (
         "torrent_stop_idle",
         crate::i18n::mark("Stop the torrent engine when no torrent is running"),
         How::Plain,
@@ -924,6 +1089,21 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "torrent_stop_minutes",
         crate::i18n::mark("Sharing time"),
         How::Unit(Unit::Minutes, None),
+    ),
+    (
+        "torrent_stop_seeds_on",
+        crate::i18n::mark("Stop once enough other seeds share it"),
+        How::Plain,
+    ),
+    (
+        "torrent_stop_seeds",
+        crate::i18n::mark("Other seeds"),
+        How::Unit(Unit::Count, None),
+    ),
+    (
+        "torrent_encryption",
+        crate::i18n::mark("Encryption:"),
+        How::Words(ENCRYPTION, false),
     ),
     (
         "torrent_metered_pause",
@@ -969,6 +1149,18 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "video_cover",
         crate::i18n::mark("Put the video's thumbnail in the audio file as its cover"),
+        How::Plain,
+    ),
+    (
+        "video_container",
+        // i18n: Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+        crate::i18n::mark("Video file type"),
+        How::Plain,
+    ),
+    (
+        "playlist_name_template",
+        // i18n: Import settings: the template a playlist's videos are named with (Download video, File names)
+        crate::i18n::mark("Playlist file names"),
         How::Plain,
     ),
     (
@@ -1050,6 +1242,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "grabber_hide_pages",
         crate::i18n::mark("Hide web pages"),
+        How::Plain,
+    ),
+    (
+        "add_url_page_files",
+        crate::pagefiles::TICK_LABEL,
         How::Plain,
     ),
     (

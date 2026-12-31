@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "විරාම කර ඇත: බාගැනීම් බ්‍රවුසරය සමඟ පවතී"
   },
+  "status_site_paused": {
+    "message": "මෙම අඩවියේ විරාම කර ඇත: එහි බාගැනීම් බ්‍රවුසරය සමඟ පවතී"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager ස්ථාපනය කර නැත, නැතහොත් එහි බ්‍රවුසර ඒකාබද්ධතාවය සකසා නැත"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$ මත විරාම කරන්න",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "ඔබ මෙය අක්‍රිය කරන තුරු හෝ බ්‍රවුසරය වසන තුරු එහි බාගැනීම් බ්‍රවුසරයට යයි"
   },
   "popup_open": {
     "message": "Mister Download Manager විවෘත කරන්න"
@@ -171,7 +186,25 @@
     "message": "මෙම අඩවිය කියවීමට දිගුවට අවසර නැත (බ්‍රවුසරයේ අඩවි ප්‍රවේශය)."
   },
   "popup_alt": {
-    "message": "බ්‍රවුසරයට එය බාගත කිරීමට ඉඩ දීම සඳහා සබැඳියක් ක්ලික් කරන අතරතුර Alt ඔබාගෙන සිටින්න."
+    "message": "බ්‍රවුසරයට එය බාගත කිරීමට ඉඩ දීම සඳහා සබැඳියක් ක්ලික් කරන අතරතුර $key$ ඔබාගෙන සිටින්න.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "මෙම පිටුවේ ඇති මාධ්‍ය"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "මෙතැන් සිට කොටසක් බාගන්න..."
   },
+  "video_subs_only": {
+    "message": "උපසිරැසි පමණි"
+  },
+  "video_thumb_only": {
+    "message": "සිඟිති රූපය පමණි"
+  },
   "video_failed": {
     "message": "Mister Download Manager ස්ථාපනය කර නැත හෝ ආරම්භ නොවීය"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "සම්පූර්ණ තිරයේ බාගැනීම් බොත්තම සඟවන්න"
+  },
+  "popup_video_miniplayer": {
+    "message": "YouTube හි කුඩා වාදකය මත බාගැනීම් බොත්තම පෙන්වන්න"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "පිටුව සම්පූර්ණ තිරයේ ඇති විට, එහි වීඩියෝවල බාගැනීම් වීඩියෝ බොත්තමක් නොපෙන්වයි"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "ශ්‍රව්‍ය පමණි"
   },
+  "video_filter_silent": {
+    "message": "වීඩියෝ පමණි, ශබ්දය නැතිව"
+  },
   "video_filter_kind": {
     "message": "පෙන්වන්න"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "කිසිවක් නැත"
+  },
+  "popup_video_qualities": {
+    "message": "මෙම පිටුවේ වීඩියෝව"
   }
 }

@@ -15,8 +15,24 @@ pub fn describe(e: &Error) -> String {
             t("the server answered {status}"),
             &[("status", &ltr(&s.to_string()))],
         ),
-        // i18n: why a download failed: the site's bot check (Cloudflare) lets browsers through, not programs. Alt+click: the link clicked with the Alt key held, which leaves the download to the browser
-        Error::BotCheck => t("this site lets only browsers through; Alt+click the link").to_owned(),
+        Error::RuleKeptBack(s) => fmt(
+            // i18n: why a download failed: the site refused it ({status}: 401 or 403) because MDM left out the Cookie and Authorization headers the user set for the site (Options → Connection → Site rules): a secure (https) page or link led to an address that is only http. {box}: the check box's own text, as in the Site rule window
+            t(
+                "the server answered {status}: a secure page or link led to this unprotected (http) address, so MDM didn't send it the site rule's Cookie and Authorization. To send them, tick \"{box}\" in Options → Connection → Site rules",
+            ),
+            &[
+                ("status", &ltr(&s.to_string())),
+                ("box", t(crate::requestedit::HTTP_TOO)),
+            ],
+        ),
+        // i18n: why a download failed: the site's bot check (Cloudflare) lets browsers through, not programs. {key}: the key held while clicking the link (Alt by default), which leaves the download to the browser
+        Error::BotCheck => fmt(
+            t("this site lets only browsers through; {key}+click the link"),
+            &[(
+                "key",
+                crate::settings::bypass_key_label(&crate::settings::bypass_key()),
+            )],
+        ),
         Error::Throttled(s, _) => fmt(
             t("the server is busy ({status}); try again later"),
             &[("status", &ltr(&s.to_string()))],
@@ -68,13 +84,17 @@ pub fn describe(e: &Error) -> String {
         )
         .to_owned(),
         Error::NotTheFile { size, sent } => fmt(
-            // i18n: why a download failed (#1460): the browser's own download of the link was a file of {size} (such as 117.65 MB), but when MDM asked the server for it, it sent only {sent} (such as 4.65 KB): an error or a notice, not the file. Some links work only once, or only in the browser. Alt+click: the link clicked with the Alt key held, which leaves the download to the browser
+            // i18n: why a download failed (#1460): the browser's own download of the link was a file of {size} (such as 117.65 MB), but when MDM asked the server for it, it sent only {sent} (such as 4.65 KB): an error or a notice, not the file. Some links work only once, or only in the browser. {key}: the key held while clicking the link (Alt by default), which leaves the download to the browser
             t(
-                "the server sent only {sent} where the browser's file is {size} (a link that works once, or only in the browser): Alt+click the link to let the browser download it",
+                "the server sent only {sent} where the browser's file is {size} (a link that works once, or only in the browser): {key}+click the link to let the browser download it",
             ),
             &[
                 ("sent", &crate::model::size(*sent)),
                 ("size", &crate::model::size(*size)),
+                (
+                    "key",
+                    crate::settings::bypass_key_label(&crate::settings::bypass_key()),
+                ),
             ],
         ),
         Error::RangesUnavailable => t("the server did not send the requested part").to_owned(),
@@ -304,6 +324,10 @@ pub fn service(service: &str, fault: &mdm_engine::ServiceFault) -> String {
                 ),
                 &[("service", service), ("file", &crate::i18n::isolate(path))],
             );
+        }
+        F::EveryFileExcluded => {
+            // i18n: a torrent through a debrid service: every file of it has a name listed in Add torrent → Excluded names, so nothing was downloaded
+            t("Nothing was downloaded: every file of this torrent is an excluded name")
         }
         F::Other(message) => {
             return fmt(
@@ -739,32 +763,55 @@ pub fn tools_and_advice(e: &mdm_tools::Error, name: &str) -> String {
     }
 }
 
-/// A network error in words a user can act on, with Windows' own description of the cause
-/// (Windows words it in its display language) but not the address, which the window shows.
+/// A network error in words a user can act on: the server it was asking (#2730: after a
+/// redirect, not the address the window shows; its name only, never a path or query), what
+/// happened, and the system's own description of the cause (Windows words it in its display
+/// language). The engine reads the error once for both its words and these
+/// (`mdm_engine::fault::http_failure`).
 fn http(e: &reqwest::Error) -> String {
-    let what = if e.is_timeout() {
-        t("the server did not answer in time")
-    } else if e.is_connect() {
-        t("cannot connect to the server")
-    } else if e.is_body() || e.is_decode() {
-        t("the connection was lost while receiving data")
-    } else if e.is_redirect() {
-        t("too many redirects")
-    } else {
-        t("network error")
+    use mdm_engine::fault::HttpWhat as W;
+    let f = mdm_engine::fault::http_failure(e);
+    let what = match f.host.as_deref() {
+        Some(host) => {
+            let text = match f.what {
+                // i18n: a download failed: its server ({host}, such as cdn.example.com or 192.168.1.5:8080) didn't answer in time
+                W::TimedOut => t("{host} did not answer in time"),
+                // i18n: a download failed: its server's name ({host}, such as cdn.example.com) has no address (not found by the DNS)
+                W::NoSuchHost => t("{host} could not be found"),
+                // i18n: a download failed: its server ({host}) or something on the way refused the connection
+                W::Refused => t("{host} refused the connection"),
+                // i18n: a download failed: the connection to its server ({host}) was reset (cut by the server or something on the way) before the answer came
+                W::Reset => t("the connection to {host} was reset"),
+                // i18n: a download failed: there is no way to its server ({host}); the network may be down
+                W::Unreachable => t("{host} could not be reached"),
+                // i18n: a download failed: the connection to its server ({host}) broke while the file was arriving
+                W::Lost => t("the connection to {host} was lost while receiving data"),
+                // i18n: a download failed: the secure (HTTPS) connection to its server ({host}) failed
+                W::Secure => t("the secure connection to {host} failed"),
+                // i18n: a download failed: MDM couldn't open a connection to its server ({host})
+                W::CannotConnect => t("cannot connect to {host}"),
+                W::Redirects => t("too many redirects"),
+                // i18n: a download failed: the connection to its server ({host}) failed, for the reason in brackets after it
+                W::Other => t("the connection to {host} failed"),
+            };
+            fmt(text, &[("host", &ltr(host))])
+        }
+        // No address in the error (none of the engine's requests): its words without one.
+        None => match f.what {
+            W::TimedOut => t("the server did not answer in time"),
+            W::Lost => t("the connection was lost while receiving data"),
+            W::Redirects => t("too many redirects"),
+            W::Other => t("network error"),
+            _ => t("cannot connect to the server"),
+        }
+        .to_owned(),
     };
-    let mut cause = None;
-    let mut source = std::error::Error::source(e);
-    while let Some(s) = source {
-        cause = Some(s.to_string());
-        source = s.source();
-    }
-    match cause.map(|c| os_text(&c)) {
-        Some(c) if !c.is_empty() && !c.contains("://") => fmt(
+    match f.cause.map(|c| os_text(&c)) {
+        Some(c) if !c.is_empty() => fmt(
             t("{problem} ({cause})"),
-            &[("problem", what), ("cause", &c)],
+            &[("problem", &what), ("cause", &c)],
         ),
-        _ => what.to_owned(),
+        _ => what,
     }
 }
 
@@ -781,6 +828,28 @@ fn os_text(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2730: a download's network failure names its server and what happened, in the words
+    /// the list, the download's window and Properties show; never the path or query.
+    #[test]
+    fn a_network_failure_names_its_server() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        // Nothing listens on port 1.
+        let e = rt
+            .block_on(reqwest::get("http://127.0.0.1:1/file.bin?token=secret"))
+            .unwrap_err();
+        let text = describe(&Error::from(e));
+        assert!(
+            text.starts_with("127.0.0.1:1 refused the connection"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("token")
+                && !text.contains("file.bin")
+                && !text.contains("network error"),
+            "{text}"
+        );
+    }
 
     #[test]
     fn messages_carry_their_data() {

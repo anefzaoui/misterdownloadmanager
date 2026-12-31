@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "一時停止: ダウンロードはブラウザーに残ります"
   },
+  "status_site_paused": {
+    "message": "このサイトで一時停止中: ダウンロードはブラウザーに残ります"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager がインストールされていないか、ブラウザー統合が設定されていません"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$ で一時停止",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "これをオフにするかブラウザーを閉じるまで、このサイトのダウンロードはブラウザーが行います"
   },
   "popup_open": {
     "message": "Mister Download Manager を開く"
@@ -171,7 +186,25 @@
     "message": "このサイトの読み取りは拡張機能に許可されていません (ブラウザーのサイト アクセス)。"
   },
   "popup_alt": {
-    "message": "リンクをクリックするときに Alt キーを押したままにすると、ブラウザーでダウンロードされます。"
+    "message": "リンクをクリックするときに $key$ キーを押したままにすると、ブラウザーでダウンロードされます。",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "このページのメディア"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "ここから一部をダウンロード..."
   },
+  "video_subs_only": {
+    "message": "字幕のみ"
+  },
+  "video_thumb_only": {
+    "message": "サムネイルのみ"
+  },
   "video_failed": {
     "message": "Mister Download Manager がインストールされていないか、起動していません"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "全画面表示時にダウンロード ボタンを非表示にする"
+  },
+  "popup_video_miniplayer": {
+    "message": "YouTube のミニプレーヤーにもダウンロード ボタンを表示する"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "ページが全画面表示されている間、動画にダウンロード ボタンは表示されません"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "オーディオのみ"
   },
+  "video_filter_silent": {
+    "message": "映像のみ (音声なし)"
+  },
   "video_filter_kind": {
     "message": "表示"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "なし"
+  },
+  "popup_video_qualities": {
+    "message": "このページの動画"
   }
 }

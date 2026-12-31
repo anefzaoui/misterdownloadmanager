@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "En pausa: les baixades es queden al navegador"
   },
+  "status_site_paused": {
+    "message": "En pausa en aquest lloc: les seves baixades es queden al navegador"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager no està instal·lat o la seva integració amb el navegador no està configurada"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Posa en pausa a $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Les seves baixades van al navegador fins que ho desactiveu o tanqueu el navegador"
   },
   "popup_open": {
     "message": "Obre Mister Download Manager"
@@ -171,7 +186,25 @@
     "message": "L'extensió no té permís per llegir aquest lloc (accés al lloc del navegador)."
   },
   "popup_alt": {
-    "message": "Mantén premuda la tecla Alt mentre fas clic en un enllaç perquè el navegador el baixi."
+    "message": "Mantén premuda la tecla $key$ mentre fas clic en un enllaç perquè el navegador el baixi.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "Contingut multimèdia en aquesta pàgina"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "Baixa una part des d'aquí..."
   },
+  "video_subs_only": {
+    "message": "Només els subtítols"
+  },
+  "video_thumb_only": {
+    "message": "Només la miniatura"
+  },
   "video_failed": {
     "message": "Mister Download Manager no està instal·lat o no s'ha iniciat"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "Amaga el botó de baixada en pantalla completa"
+  },
+  "popup_video_miniplayer": {
+    "message": "Mostra el botó de baixada sobre el minireproductor de YouTube"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "Mentre la pàgina estigui en pantalla completa, els seus vídeos no mostraran el botó Baixa el vídeo"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "Només àudio"
   },
+  "video_filter_silent": {
+    "message": "Només vídeo, sense so"
+  },
   "video_filter_kind": {
     "message": "Mostra"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "Cap"
+  },
+  "popup_video_qualities": {
+    "message": "Vídeo en aquesta pàgina"
   }
 }

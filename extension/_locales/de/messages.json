@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Angehalten: Downloads verbleiben im Browser"
   },
+  "status_site_paused": {
+    "message": "Auf dieser Website angehalten: ihre Downloads verbleiben im Browser"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager ist nicht installiert oder die Browserintegration ist nicht eingerichtet"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Auf $site$ anhalten",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Die Downloads dieser Website gehen an den Browser, bis Sie dies ausschalten oder den Browser schließen"
   },
   "popup_open": {
     "message": "Mister Download Manager öffnen"
@@ -171,7 +186,25 @@
     "message": "Die Erweiterung darf diese Website nicht lesen (Websitezugriff des Browsers)."
   },
   "popup_alt": {
-    "message": "Halten Sie Alt gedrückt, während Sie auf einen Link klicken, damit der Browser ihn herunterlädt."
+    "message": "Halten Sie $key$ gedrückt, während Sie auf einen Link klicken, damit der Browser ihn herunterlädt.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Strg"
+  },
+  "bypass_key_shift": {
+    "message": "Umschalt"
+  },
+  "bypass_key_delete": {
+    "message": "Entf"
   },
   "popup_media": {
     "message": "Medien auf dieser Seite"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "Einen Teil ab hier herunterladen..."
   },
+  "video_subs_only": {
+    "message": "Nur Untertitel"
+  },
+  "video_thumb_only": {
+    "message": "Nur Miniaturansicht"
+  },
   "video_failed": {
     "message": "Mister Download Manager ist nicht installiert oder wurde nicht gestartet"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "Download-Schaltfläche im Vollbildmodus ausblenden"
+  },
+  "popup_video_miniplayer": {
+    "message": "Download-Schaltfläche über dem Miniplayer von YouTube anzeigen"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "Wenn die Seite im Vollbildmodus ist, wird für Videos keine Download-Schaltfläche angezeigt."
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "Nur Audio"
   },
+  "video_filter_silent": {
+    "message": "Nur Video, ohne Ton"
+  },
   "video_filter_kind": {
     "message": "Anzeigen"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "Keine"
+  },
+  "popup_video_qualities": {
+    "message": "Video auf dieser Seite"
   }
 }

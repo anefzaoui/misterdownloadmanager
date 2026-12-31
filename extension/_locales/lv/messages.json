@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Apturēts: lejupielādes paliek pārlūkprogrammā"
   },
+  "status_site_paused": {
+    "message": "Šajā vietnē apturēts: tās lejupielādes paliek pārlūkprogrammā"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager nav instalēts vai tā pārlūkprogrammas integrācija nav iestatīta"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Apturēt vietnē $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Tās lejupielādes nonāk pārlūkprogrammā, līdz to izslēgsiet vai aizvērsiet pārlūkprogrammu"
   },
   "popup_open": {
     "message": "Atvērt Mister Download Manager"
@@ -171,7 +186,25 @@
     "message": "Paplašinājumam nav atļauts lasīt šo vietni (pārlūkprogrammas vietnes piekļuve)."
   },
   "popup_alt": {
-    "message": "Turiet nospiestu Alt un noklikšķiniet uz saites, lai ļautu pārlūkprogrammai to lejupielādēt."
+    "message": "Turiet nospiestu $key$ un noklikšķiniet uz saites, lai ļautu pārlūkprogrammai to lejupielādēt.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "Multivide šajā lapā"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "Lejupielādēt daļu, sākot no šejienes..."
   },
+  "video_subs_only": {
+    "message": "Tikai subtitri"
+  },
+  "video_thumb_only": {
+    "message": "Tikai sīktēls"
+  },
   "video_failed": {
     "message": "Mister Download Manager nav instalēts vai nav palaists"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "Paslēpt lejupielādes pogu pilnekrāna režīmā"
+  },
+  "popup_video_miniplayer": {
+    "message": "Rādīt lejupielādes pogu virs YouTube miniatskaņotāja"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "Kamēr lapa ir pilnekrāna režīmā, tās videoklipiem netiek rādīta lejupielādes poga"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "Tikai audio"
   },
+  "video_filter_silent": {
+    "message": "Tikai video, bez skaņas"
+  },
   "video_filter_kind": {
     "message": "Rādīt"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "Nav"
+  },
+  "popup_video_qualities": {
+    "message": "Video šajā lapā"
   }
 }

@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "ವಿರಾಮಗೊಳಿಸಲಾಗಿದೆ: ಡೌನ್‌ಲೋಡ್‌ಗಳು ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತವೆ"
   },
+  "status_site_paused": {
+    "message": "ಈ ಸೈಟ್‌ನಲ್ಲಿ ವಿರಾಮಗೊಳಿಸಲಾಗಿದೆ: ಅದರ ಡೌನ್‌ಲೋಡ್‌ಗಳು ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತವೆ"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager ಅನ್ನು ಸ್ಥಾಪಿಸಲಾಗಿಲ್ಲ, ಅಥವಾ ಅದರ ಬ್ರೌಸರ್ ಏಕೀಕರಣವನ್ನು ಹೊಂದಿಸಲಾಗಿಲ್ಲ"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$ ನಲ್ಲಿ ವಿರಾಮಗೊಳಿಸಿ",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "ನೀವು ಇದನ್ನು ಆಫ್ ಮಾಡುವವರೆಗೆ ಅಥವಾ ಬ್ರೌಸರ್ ಮುಚ್ಚುವವರೆಗೆ ಅದರ ಡೌನ್‌ಲೋಡ್‌ಗಳು ಬ್ರೌಸರ್‌ಗೆ ಹೋಗುತ್ತವೆ"
   },
   "popup_open": {
     "message": "Mister Download Manager ತೆರೆಯಿರಿ"
@@ -171,7 +186,25 @@
     "message": "ಈ ಸೈಟ್ ಅನ್ನು ಓದಲು ವಿಸ್ತರಣೆಗೆ ಅನುಮತಿ ಇಲ್ಲ (ಬ್ರೌಸರ್‌ನ ಸೈಟ್ ಪ್ರವೇಶ)."
   },
   "popup_alt": {
-    "message": "ಬ್ರೌಸರ್ ಅದನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು, ಲಿಂಕ್ ಕ್ಲಿಕ್ ಮಾಡುವಾಗ Alt ಕೀಲಿಯನ್ನು ಒತ್ತಿಹಿಡಿಯಿರಿ."
+    "message": "ಬ್ರೌಸರ್ ಅದನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು, ಲಿಂಕ್ ಕ್ಲಿಕ್ ಮಾಡುವಾಗ $key$ ಕೀಲಿಯನ್ನು ಒತ್ತಿಹಿಡಿಯಿರಿ.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "ಈ ಪುಟದಲ್ಲಿರುವ ಮಾಧ್ಯಮ"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "ಇಲ್ಲಿಂದ ಒಂದು ಭಾಗವನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ..."
   },
+  "video_subs_only": {
+    "message": "ಉಪಶೀರ್ಷಿಕೆಗಳು ಮಾತ್ರ"
+  },
+  "video_thumb_only": {
+    "message": "ಥಂಬ್‌ನೇಲ್ ಮಾತ್ರ"
+  },
   "video_failed": {
     "message": "Mister Download Manager ಅನ್ನು ಸ್ಥಾಪಿಸಲಾಗಿಲ್ಲ ಅಥವಾ ಪ್ರಾರಂಭವಾಗಲಿಲ್ಲ"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "ಪೂರ್ಣ ಪರದೆಯಲ್ಲಿರುವಾಗ ಡೌನ್‌ಲೋಡ್ ಬಟನ್ ಮರೆಮಾಡಿ"
+  },
+  "popup_video_miniplayer": {
+    "message": "YouTube ನ ಮಿನಿಪ್ಲೇಯರ್ ಮೇಲೆ ಡೌನ್‌ಲೋಡ್ ಬಟನ್ ತೋರಿಸಿ"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "ಪುಟವು ಪೂರ್ಣ ಪರದೆಯಲ್ಲಿರುವಾಗ, ಅದರ ವೀಡಿಯೊಗಳು ಡೌನ್‌ಲೋಡ್ ವೀಡಿಯೊ ಬಟನ್ ಅನ್ನು ತೋರಿಸುವುದಿಲ್ಲ"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "ಆಡಿಯೋ ಮಾತ್ರ"
   },
+  "video_filter_silent": {
+    "message": "ವೀಡಿಯೊ ಮಾತ್ರ, ಧ್ವನಿ ಇಲ್ಲದೆ"
+  },
   "video_filter_kind": {
     "message": "ತೋರಿಸಿ"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "ಯಾವುದೂ ಇಲ್ಲ"
+  },
+  "popup_video_qualities": {
+    "message": "ಈ ಪುಟದಲ್ಲಿರುವ ವೀಡಿಯೊ"
   }
 }

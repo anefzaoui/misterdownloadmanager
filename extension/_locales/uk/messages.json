@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Призупинено: завантаження залишаються в браузері"
   },
+  "status_site_paused": {
+    "message": "Призупинено на цьому сайті: його завантаження залишаються в браузері"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager не встановлено або його інтеграцію з браузером не налаштовано"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Призупинити на $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Його завантаження йдуть у браузер, доки ви не вимкнете це або не закриєте браузер"
   },
   "popup_open": {
     "message": "Відкрити Mister Download Manager"
@@ -171,7 +186,25 @@
     "message": "Розширенню не дозволено читати цей сайт (доступ до сайту браузера)."
   },
   "popup_alt": {
-    "message": "Утримуйте Alt, натискаючи посилання, щоб браузер завантажив його."
+    "message": "Утримуйте $key$, натискаючи посилання, щоб браузер завантажив його.",
+    "placeholders": {
+      "key": {
+        "content": "$1",
+        "example": "Alt"
+      }
+    }
+  },
+  "bypass_key_alt": {
+    "message": "Alt"
+  },
+  "bypass_key_ctrl": {
+    "message": "Ctrl"
+  },
+  "bypass_key_shift": {
+    "message": "Shift"
+  },
+  "bypass_key_delete": {
+    "message": "Del/Delete"
   },
   "popup_media": {
     "message": "Медіа на цій сторінці"
@@ -399,6 +432,12 @@
   "video_part": {
     "message": "Завантажити частину звідси..."
   },
+  "video_subs_only": {
+    "message": "Лише субтитри"
+  },
+  "video_thumb_only": {
+    "message": "Лише мініатюра"
+  },
   "video_failed": {
     "message": "Mister Download Manager не встановлено або не запущено"
   },
@@ -416,6 +455,9 @@
   },
   "popup_video_hide_fullscreen": {
     "message": "Приховати кнопку завантаження в повноекранному режимі"
+  },
+  "popup_video_miniplayer": {
+    "message": "Показувати кнопку завантаження над мініпрогравачем YouTube"
   },
   "popup_video_hide_fullscreen_title": {
     "message": "Коли сторінка в повноекранному режимі, її відео не показують кнопку «Завантажити відео»"
@@ -839,6 +881,9 @@
   "video_filter_audio": {
     "message": "Лише аудіо"
   },
+  "video_filter_silent": {
+    "message": "Лише відео, без звуку"
+  },
   "video_filter_kind": {
     "message": "Показати"
   },
@@ -938,5 +983,8 @@
   },
   "video_sub_none": {
     "message": "Немає"
+  },
+  "popup_video_qualities": {
+    "message": "Відео на цій сторінці"
   }
 }
