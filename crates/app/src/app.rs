@@ -8942,8 +8942,8 @@ impl App {
             crate::unix::macos_show_in_dock(true);
         }
         #[cfg(all(target_os = "macos", not(test)))]
-        let away = self.hidden
-            || crate::unix::macos_window_miniaturized(crate::MAIN_TITLE) == Some(true);
+        let away =
+            self.hidden || crate::unix::macos_window_miniaturized(crate::MAIN_TITLE) == Some(true);
         #[cfg(target_os = "linux")]
         let was_hidden = self.hidden;
         self.hidden = false;
