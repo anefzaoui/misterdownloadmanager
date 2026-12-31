@@ -127,6 +127,17 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="magnet" />
             </intent-filter>
+            <!-- The browser add-on's downloads (AddOnLink.kt). The add-on names MDM's package, so
+                 Android gives them to no other app that lists the same scheme; what is in them is
+                 sealed, and counts only from a browser connected in Settings. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="handoff"
+                    android:scheme="mdm-addon" />
+            </intent-filter>
         </activity>
         <!-- A file's link handed to MDM with its type, of any type: a browser's "open the
              download with another app" (Firefox for Android's) asks for one. A filter that names

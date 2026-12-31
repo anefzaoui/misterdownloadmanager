@@ -1684,6 +1684,8 @@ enum Popup {
 // The main window in a phone's layout (Android).
 #[path = "phone.rs"]
 pub(crate) mod phone;
+#[path = "phoneaddon.rs"]
+pub(crate) mod phoneaddon;
 #[path = "phonedl.rs"]
 pub(crate) mod phonedl;
 #[path = "phoneforms.rs"]

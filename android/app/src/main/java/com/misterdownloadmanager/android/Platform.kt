@@ -13,6 +13,7 @@ import android.content.Intent
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.PersistableBundle
 import android.os.PowerManager
 import android.os.Process
 import android.security.keystore.KeyGenParameterSpec
@@ -72,7 +73,7 @@ object Platform {
         }
     }
 
-    /** The clipboard: `get` its text (Android lets only the app in front read it), `set` it, or `changes`. */
+    /** The clipboard: `get` its text (Android lets only the app in front read it), `set` it (`secret`: with no preview of it), or `changes`. */
     private fun clipboard(op: String, text: String?): String {
         val board = app.getSystemService(ClipboardManager::class.java) ?: return "err:no clipboard"
         return when (op) {
@@ -81,6 +82,13 @@ object Platform {
                 ?.let { "ok:$it" } ?: "none"
             "set" -> {
                 board.setPrimaryClip(ClipData.newPlainText(app.getString(R.string.app_name), text.orEmpty()))
+                "ok:"
+            }
+            "secret" -> {
+                val clip = ClipData.newPlainText(app.getString(R.string.app_name), text.orEmpty())
+                // Android 13's ClipDescription.EXTRA_IS_SENSITIVE; older versions ignore it.
+                clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                board.setPrimaryClip(clip)
                 "ok:"
             }
             "changes" -> "ok:${clips.get()}"

@@ -217,7 +217,8 @@ class Systems(unittest.TestCase):
 
 class OtherJobs(unittest.TestCase):
     def test_the_extensions_inputs(self):
-        for f in ("extension/background.js", "tools/extension/test.mjs", "crates/ipc/src/extension.rs"):
+        for f in ("extension/background.js", "tools/extension/test.mjs", "crates/ipc/src/extension.rs",
+                  "crates/remote/testdata/addon.json"):
             self.assertEqual(run(f).outputs()["extension"], "true", f)
         self.assertEqual(run("crates/engine/src/lib.rs").outputs()["extension"], "false")
 

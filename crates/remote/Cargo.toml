@@ -12,6 +12,8 @@ publish.workspace = true
 # Random tokens and codes from the system's generator (the crypto library rustls brings).
 aws-lc-rs.workspace = true
 axum.workspace = true
+# The add-on's sealed text in a link (addon.rs).
+base64.workspace = true
 hex.workspace = true
 mdns-sd.workspace = true
 mdm-engine.workspace = true

@@ -66,6 +66,9 @@ extension: Firefox 115 or later takes it from addons.mozilla.org, and Chrome and
 later, Brave, Opera and Vivaldi from the Chrome Web Store, Windows 7's last browsers included. The
 browser keeps it updated.
 
+On an Android phone, the version after 0.6.1 takes downloads from Firefox and from browsers such as
+Quetta that take add-ons: [how to connect them](/help/android.html#add-on).
+
 Some limits, plainly: the portable copy can't connect to a browser, since it writes nothing
 outside its folder.
 

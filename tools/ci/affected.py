@@ -123,6 +123,9 @@ RULES = [
     # The version's truth table: mdm-version's tests and the extension's (displayVersion) read it.
     Rule("tools/release/version-cases.json", crates=("mdm-version",), flags=("extension",),
          why="include_str! in mdm-version's tests; tools/extension/test.mjs"),
+    # What the browser add-on on a phone hands over: mdm-remote's tests and the add-on's read it.
+    Rule("crates/remote/testdata/addon.json", flags=("extension",),
+         why="tools/extension/test.mjs reads it (and include_str! in mdm-remote's tests)"),
     # The changelog's fragments (changes/): the Play release notes read them as changelog.py
     # does, both tested against the same cases (tools/android/release-meta.test.mjs).
     Rule("tools/release/changelog.py", flags=("android",), why="release-meta.mjs reads changes/ the same way"),

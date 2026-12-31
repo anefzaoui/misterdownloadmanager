@@ -61,14 +61,12 @@ def main():
         for key, m in english.items():
             # The catalogs write Chrome's $name$ placeholders as {name}.
             source = re.sub(r"\$(\w+)\$", r"{\1}", m["message"])
-            if source not in have:
-                continue
-            entry = {"message": re.sub(r"\{(\w+)\}", r"$\1$", have[source])}
+            # Not translated yet: the English text, as the browser would show it, until the
+            # release's translation run (tools/i18n/complete_check.py holds the release to it).
+            entry = {"message": re.sub(r"\{(\w+)\}", r"$\1$", have.get(source, source))}
             if "placeholders" in m:
                 entry["placeholders"] = m["placeholders"]
             messages[key] = entry
-        if not messages:
-            continue
         folder = LOCALES / locale
         folder.mkdir()
         text = json.dumps(messages, ensure_ascii=False, indent=2) + "\n"

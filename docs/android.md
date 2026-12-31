@@ -91,10 +91,51 @@ download** off.
   download a file with.
 
 These browsers send the address, and Kiwi and Vivaldi the file name, but no cookies: a file only
-signed-in people get may be refused. For those, use MDM's own [browser](android-browser.md).
+signed-in people get may be refused. For those, use MDM's own [browser](android-browser.md), or
+MDM's add-on below.
 
 Other browsers build their list in their own way. X Browser lists only the apps it knows, and so
 does Via: only their makers can add MDM. Where MDM isn't offered, **Share** the link to MDM.
+
+### The browser add-on, in Firefox and Quetta {#add-on}
+
+A phone browser that takes add-ons, such as Firefox for Android or Quetta, can use MDM's own
+add-on: a tap on a download then goes to MDM with your sign-in for the site. It comes in the
+version after 0.6.1, and needs the add-on of that version too.
+
+Connect each browser once:
+
+1. Install Mister Download Manager's add-on in the browser. In Firefox:
+   **menu → Extensions**, then find it by its name.
+2. In MDM, open **Settings → Browser add-on** and tap **Make a code**, then **Copy code**.
+3. In the browser, open the add-on from the browser's menu, paste the code and tap **Connect**.
+   The browser asks whether to open Mister Download Manager: allow it.
+4. MDM says that the browser is connected. Go back to the browser and tap **Yes, it's connected**.
+   Until then every download stays in the browser. If MDM said something else, enter a new code there.
+
+The code works for ten minutes and connects one browser. Make another one for the next browser.
+
+After that, tap a download in the browser as usual. A page of the add-on lists what is going to MDM:
+the name, the site, and whether your sign-in cookies go along. **Keep in the browser** leaves a
+download to the browser. MDM then opens **Add link**, filled in, and nothing downloads until you tap
+**Start download**, even with **Ask before each download** off.
+
+In the browser's menu, the add-on also shows the videos it found on the page, **Send this page's links**
+(they open in Link grabber, to pick from), and what was sent in the last hour, with **Send again** and
+**Download here** for a download that didn't arrive. That list lasts the hour even if Android closes
+the browser; it holds addresses and names, never cookies.
+
+- **Only MDM can read what is sent.** The browser and MDM share a key that the code sets up, and what
+  goes between them is encrypted with it. A web page or another app can't add a download that way,
+  and MDM opens no port on your phone.
+- **To disconnect a browser**, tap it in **Settings → Browser add-on**, or tap **Disconnect** in the
+  add-on. Up to eight browsers can be connected.
+- **Some downloads stay in the browser**: those of private tabs, those a form sends, and one whose
+  details are too long to hand over. The add-on takes MDM's usual file types; its own settings switch
+  it off without disconnecting it.
+- **The browser may ask each time** whether to open MDM. That question is the browser's own; Firefox
+  has a setting for opening links in apps.
+- The page's links beyond what one hand-over holds are left out, and the add-on says how many.
 
 ### For browser makers
 
