@@ -973,6 +973,46 @@ const ok = (what) => {
   ok("#1049: excluded sites take their subdomains and the files their pages link to");
 }
 
+// A site pasted as an address, or typed in its own script, is the site by its name: its subdomains
+// too. The app's site_listed answers the same, checked with the same table in
+// crates/ipc/src/capture.rs.
+{
+  for (const [listed, host, covered] of [
+    ["example.com", "dl.example.com", true],
+    ["https://example.com", "example.com", true],
+    ["https://example.com", "dl.example.com", true],
+    ["https://example.com/downloads/", "www.example.com", true],
+    ["HTTPS://Example.com.", "dl.example.com", true],
+    ["https://*.example.com", "dl.example.com", true],
+    ["https://example.com", "notexample.com", false],
+    ["https://example.com", "example.com.other.test", false],
+    ["bücher.de", "xn--bcher-kva.de", true],
+    ["https://BÜCHER.de/", "dl.xn--bcher-kva.de", true],
+    ["bücher.de", "bucher.de", false],
+    ["*.пример.рф", "files.xn--e1afmkfd.xn--p1ai", true],
+    ["*.пример.*", "xn--e1afmkfd.test", true],
+    ["*.example.*", "dl.example.org", true],
+    ["*example*", "myexamples.test", true],
+    ["1.2", "1.0.0.2", false],
+    ["https://nas.test:8443/files/", "dl.nas.test", true],
+    ["nas.test:8443", "nas.test", true],
+    ["*:8443", "example.com", false],
+    ["https://", "example.com", false],
+    ["/", "example.com", false],
+    ["。", "example.com", false],
+    ["*.。", "example.com", false],
+    ["example.com。", "dl.example.com", true],
+    ["＊", "example.com", false],
+    ["１２７", "0.0.0.127", false],
+  ]) {
+    const { api, listeners } = fakeApi({ firefox: false, rules: { excludedSites: listed } });
+    load(api, false);
+    const said = await new Promise((r) => listeners.message({ type: "site-excluded", host }, { id: "ours" }, r));
+    assert.equal(said.excluded, covered, `${listed} ${host}`);
+  }
+  ok("excluded sites: an address or a name in its own script is the site, with its subdomains");
+}
+
 // A cross-site link with Referrer-Policy: no-referrer still has a browser-reported initiator.
 {
   const url = "https://cdn.test/report.zip";
@@ -1276,6 +1316,12 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   load(off.api, false);
   await settle();
   assert.deepEqual(off.calls.filter((c) => c[0] === "dnr").pop()[1].addRules, []);
+  // WebM, FLAC and Opus are in File types from the start, as MP4 and MP3 are.
+  const newer = fakeApi({ firefox: false, types: "WEBM FLAC OPUS" });
+  load(newer.api, false);
+  await settle();
+  const marked = newer.calls.filter((c) => c[0] === "dnr").pop()[1].addRules.find((r) => r.action.type === "modifyHeaders");
+  assert.deepEqual(marked && marked.condition.responseHeaders[0].values, ["video/webm*", "audio/flac*", "audio/x-flac*", "audio/opus*"]);
   ok("opened types: the session rule follows the app's list");
 }
 
@@ -1453,6 +1499,30 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   await settle();
   assert.equal(failing.calls.filter((c) => c[0] === "openTab" && c[1].endsWith("#not-running")).length, 2);
   ok("context menus: explicit links, magnet links, a page's links, failures explained");
+}
+
+// The right-click menu in a frame (a file list or a player another site embeds): a link goes with
+// the frame's address as the referrer, as the browser sends it on a click; the page around it stays
+// the page it was started from.
+{
+  const blog = "https://blog.test/post";
+  const frame = "https://files.test/embed/9";
+  const at = (name, domain) => ({ name, value: "1", domain, hostOnly: true, path: "/", secure: true });
+  const choose = async (info) => {
+    const { api, calls, listeners } = fakeApi({ firefox: false, cookieStore: [at("blog", "blog.test"), at("files", "files.test")] });
+    load(api, false);
+    await settle();
+    await listeners.menu({ menuItemId: "mdm-link", pageUrl: blog, linkUrl: "https://files.test/a.zip", ...info }, { id: 7, url: blog, incognito: false });
+    await settle();
+    const [m] = natives(calls);
+    return [m.referrer, m.cookies, m.pageUrl];
+  };
+  assert.deepEqual(await choose({ frameId: 2, frameUrl: frame }), [frame, "files=1", blog]);
+  // A frame without an address of its own, and the page itself: the page's.
+  for (const own of [{ frameId: 2, frameUrl: "about:srcdoc" }, { frameId: 2, frameUrl: "blob:https://files.test/1" }, { frameId: 0 }]) {
+    assert.deepEqual(await choose(own), [blog, "files=1", blog], own.frameUrl);
+  }
+  ok("context menus: a link in a frame goes with the frame's address, one on the page with the page's");
 }
 
 // A page's links past what the host takes in one message (1 MB, crates/ipc MAX_MESSAGE): sent in
@@ -3631,6 +3701,12 @@ function samplePage(html) {
     bestPageStream(`{"hls":"https:\\/\\/c.example.com\\/v\\/master.m3u8?a=1\\u0026amp;b=2"}`),
     "https://c.example.com/v/master.m3u8?a=1&amp;b=2",
     "\\u0026amp; undone once",
+  );
+  // JSON inside a script's string (Next.js pages): the quote that ends the address is written \\".
+  assert.equal(
+    bestPageStream(String.raw`self.__next_f.push([1,"{\"hls\":\"https://c.example.com/v/master.m3u8?a=1\u0026b=2\",\"id\":7}"])`),
+    "https://c.example.com/v/master.m3u8?a=1&b=2",
+    "an escaped quote ends the address",
   );
   assert.equal(bestPageStream("<p>no video here, just video.mp4</p>"), "", "none");
   // The page is read as a look-up starts, never as the button follows the pointer (describe).
@@ -6417,6 +6493,43 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   assert.equal(natives(refused.calls).length, 1);
   ok("#208 Firefox: a PDF taken when Options say so; the app's no lets the browser go on");
 }
+// An answer that names no file, at an address without a file type of its own (a bare id, a
+// script, a folder): the answer's type gives it. The name is only a guess: MDM names the file from
+// the server's answer. A type that says nothing and one Options don't list stay the browser's, and
+// so does an excluded site.
+{
+  const given = async (url, headers, more = {}) => {
+    const { api, calls, listeners } = fakeApi({ firefox: true, ...more });
+    load(api, true);
+    await settle();
+    const res = await held(listeners, answer(url, headers));
+    const [m] = natives(calls);
+    assert.deepEqual(res, m ? { cancel: true } : {}, url);
+    await settle();
+    const [left] = notices(calls);
+    return m ? [m.filename, m.nameGuessed] : left ? [left.why, left.name] : [];
+  };
+  const zip = { "Content-Type": "application/zip" };
+  assert.deepEqual(await given("https://dl.test/dl/12345", zip), ["12345.zip", true]);
+  assert.deepEqual(await given("https://dl.test/dl/12345", { "Content-Type": "application/x-7z-compressed" }), ["12345.7z", true]);
+  assert.deepEqual(await given("https://dl.test/download.php?id=1", zip), ["download.zip", true]);
+  assert.deepEqual(await given("https://dl.test/latest/", zip), ["download.zip", true]);
+  // A PDF the browser would show: when Options take those.
+  const pdf = { "Content-Type": "application/pdf" };
+  assert.deepEqual(await given("https://dl.test/doc/77", pdf), ["77.pdf", true]);
+  assert.deepEqual(await given("https://dl.test/doc/77", pdf, { rules: { opened: false } }), []);
+  // A name of its own, the server's or the address's, is never changed.
+  assert.deepEqual(await given("https://dl.test/a.zip", zip), ["a.zip", undefined]);
+  assert.deepEqual(await given("https://dl.test/dl/12345", { ...zip, "Content-Disposition": "attachment; filename=real.7z" }), ["real.7z", undefined]);
+  assert.deepEqual(await given("https://dl.test/dl/12345", { ...zip, "Content-Disposition": "attachment; filename=README" }), ["file-type", "README"]);
+  assert.deepEqual(await given("https://dl.test/abs/2301.12345", zip), ["file-type", "2301.12345"]);
+  assert.deepEqual(await given("https://dl.test/dl/12345", { "Content-Type": "application/octet-stream" }), ["file-type", "12345"]);
+  assert.deepEqual(await given("https://dl.test/dl/12345", { "Content-Type": "application/epub+zip" }), ["file-type", "12345"]);
+  assert.deepEqual(await given("https://dl.skip.test/dl/12345", zip, { rules: { excludedSites: "*.skip.test" } }), ["site", "12345"]);
+  // Options that take every type take it by its own name, as before.
+  assert.deepEqual(await given("https://dl.test/download.php?id=1", zip, { types: "*" }), ["download.php", undefined]);
+  ok("Firefox: a file whose address says no type is taken by its answer's type");
+}
 {
   for (const opened of [true, false]) {
     const { api, listeners } = fakeApi({ firefox: true, types: "*", rules: { opened } });
@@ -7421,6 +7534,7 @@ for (const here of [true, false]) {
       return [path, path === "api/add" ? body.url : body];
     });
   const page = { id: "ours", frameId: 0, url: film, tab };
+  const driveFile = "https://drive.google.com/file/d/1s52ek_4YTDRt_EOkx1FS53u-vJa0c4nu/view";
   const popup = { id: "ours", url: "chrome-extension://ours/popup.html" };
   const send = (m, sender) => new Promise((r) => listeners.message(m, sender, (v) => r(JSON.parse(JSON.stringify(v ?? null)))));
   const table = [
@@ -7452,6 +7566,9 @@ for (const here of [true, false]) {
     // Downloads: the button's click (Download video), the browser's own download, the right-click
     // menu's link, its player and a stream's manifest. Each one api/add, of its address.
     ["video", () => send({ type: "video", src: "https://cdn.test/v/clip.mp4", url: film, title: "A film" }, page), [["api/add", film]]],
+    // Its own plain file (#703): the file, not the page it is on.
+    ["video, a plain file", () => send({ type: "video", src: "https://cdn.test/v/clip.mp4", direct: true, url: film, title: "A film" }, page), [["api/add", "https://cdn.test/v/clip.mp4"]]],
+    ["video on Drive", () => send({ type: "video", src: "https://player.test/videoplayback?expire=1", direct: true, url: driveFile, title: "A film" }, { ...page, url: driveFile, tab: { ...tab, url: driveFile } }), [["api/add", driveFile]]],
     ["download", () => (listeners.determining({ id: 91, url: "https://dl.test/f.zip", filename: "f.zip" }, () => {}), settle()), [["api/add", "https://dl.test/f.zip"]]],
     ["menu link", () => listeners.menu({ menuItemId: "mdm-link", linkUrl: "https://dl.test/g.zip", pageUrl: film }, tab), [["api/add", "https://dl.test/g.zip"]]],
     ["menu all links", () => listeners.menu({ menuItemId: "mdm-all", pageUrl: film }, tab), [["api/add", "https://x/1.zip"], ["api/add", "https://x/2.zip"]]],
@@ -7722,6 +7839,7 @@ for (const here of [true, false]) {
   const closedAsk = (m) => new Promise((r) => closed.listeners.message(m, sender, (v) => r(JSON.parse(JSON.stringify(v)))));
   assert.deepEqual(await closedAsk({ type: "link", url: "https://x.test/d.pdf" }, sender), { taken: false });
   assert.deepEqual(await closedAsk({ type: "link", url: "https://x.test/d%2Epdf?x=.zip" }), { taken: false });
+  for (const type of ["mp4", "webm", "flac", "opus"]) assert.deepEqual(await closedAsk({ type: "link", url: `https://x.test/d.${type}` }), { taken: false }, type);
   const zip = "https://x.test/d%2Ez%69p?x=.pdf";
   assert.deepEqual(await closedAsk({ type: "link", url: zip }), { taken: true });
   assert.deepEqual(natives(closed.calls).map((m) => [m.url, m.filename]), [[zip, "d.zip"]]);
@@ -7752,7 +7870,10 @@ for (const here of [true, false]) {
         this.clicks = 0;
       }
       closest() {
-        return this;
+        return this.href ? this : null;
+      }
+      matches() {
+        return Boolean(this.href);
       }
       getAttribute(n) {
         return this.attrs[n] || "";
@@ -7763,7 +7884,7 @@ for (const here of [true, false]) {
       dispatchEvent(ev) {
         this.clicks++;
         this.again = ev;
-        const plain = { type: "click", button: 0, isTrusted: false, target: this, preventDefault() {} };
+        const plain = { type: "click", button: 0, isTrusted: false, target: this, composedPath: () => [this], preventDefault() {} };
         handlers.click(plain);
         handlers["click:bubble"](plain);
       }
@@ -7813,10 +7934,13 @@ for (const here of [true, false]) {
     // A person's click: the button pressed, then the click going down to the link (capture) and
     // back up to the window (`page`: what the page's own listener does with it on the way).
     const click = (href, extra = {}, attrs, page = () => {}) => {
-      const { deleteKey, ...keys } = extra;
+      // `component`: the link is in a web component's open shadow root, so the window is told the
+      // component as the target, and only the event's path has the link.
+      const { deleteKey, component, ...keys } = extra;
       if (deleteKey) keyDown(deleteKey === true ? "Delete" : deleteKey);
       const a = new Element(href, attrs);
-      const e = { type: "click", button: 0, isTrusted: true, altKey: false, target: a, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...keys };
+      const path = component ? [a, {}, new Element("")] : [a];
+      const e = { type: "click", button: 0, isTrusted: true, altKey: false, target: path.at(-1), composedPath: () => path, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...keys };
       handlers.pointerdown({ ...e, type: "pointerdown" });
       handlers.click(e);
       // `false`: the page stopped the click, so it never reaches the window again.
@@ -7964,6 +8088,31 @@ for (const here of [true, false]) {
     assert.deepEqual(t.sent.slice(said), [{ type: "plain-click", url: "https://x.test/f/a.zip" }], `${who}: said once, as plain`);
   }
   ok("Safari: page.js holds a click on a listed file type, never Alt or other types; #332, #1494: Alt said at the press, the link followed in every browser");
+
+  // A link inside a web component is a link like any other: the bypass key, a plain click, a
+  // magnet link, and Safari's hold.
+  {
+    const url = "https://x.test/f/a.zip";
+    t = await run({ taken: true });
+    t.click(url, { altKey: true });
+    await t.settle();
+    const plain = t.sent.splice(0);
+    assert.deepEqual(plain[0], { type: "bypass", url, press: true });
+    ({ a, e } = t.click(url, { altKey: true, component: true }));
+    await t.settle();
+    assert.deepEqual(t.sent, plain, "a web component's link: Alt, as on any link");
+    assert.ok(e.defaultPrevented && a.clicks === 1, "a web component's link: followed");
+    t.sent.length = 0;
+    t.click(url, { component: true });
+    assert.deepEqual(t.sent, [{ type: "plain-click", url }], "a web component's link: a plain click");
+    t.sent.length = 0;
+    const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
+    assert.ok(t.click(magnet, { component: true }).e.defaultPrevented, "a web component's magnet link");
+    assert.deepEqual(t.sent, [{ type: "magnet", url: magnet }]);
+    t = await run({ safari: true, taken: true });
+    assert.ok(t.click(url, { component: true }).e.defaultPrevented, "Safari: a web component's link is held");
+    ok("a link inside a web component: the bypass key, a plain click and a magnet link are seen there too");
+  }
 
   // Options → General → Keys: another key is the one that leaves a link's download to the
   // browser; Alt is then the browser's own, like any other modifier.
@@ -8743,6 +8892,7 @@ const MP4 = (() => {
   assert.deepEqual(on(ctx.actionsOf({ ...d, exists: false }, { local: true, share: true })), ["again", "copyLink", "folder", "remove"]);
   assert.deepEqual(on(ctx.actionsOf({ ...d, status: "Error", redownload: false }, { local: false })), ["copyLink", "remove", "resume"]);
   assert.ok(!ctx.actionsOf({ ...d, url: "javascript:alert(1)" }).copyLink, "only a web, FTP or magnet address is copied");
+  for (const s of ["ftp", "ftps", "ftpes"]) assert.ok(ctx.actionsOf({ ...d, url: `${s}://ftp.example.org/a.zip` }).copyLink, s);
   // A long name keeps its start and its extension.
   const fits = (n) => (text) => Array.from(text).length <= n;
   const long = "HushGram-automated-release-workflow (4).zip";
@@ -8752,6 +8902,9 @@ const MP4 = (() => {
   assert.ok(ctx.middleCut("abcdefghijklmnopqrstuvwxyz", fits(10)).length <= 10);
   // Sizes and speeds in the browser's language.
   assert.equal(ctx.sizeText(1536, "en-US"), "1.5 kB");
+  // Never 1,024 of a unit: what would round to it is 1 of the next.
+  assert.deepEqual([ctx.sizeText(MB - 1, "en-US"), ctx.sizeText(2 ** 30 - 1, "en-US"), ctx.speedText(MB - 1, "en-US")], ["1 MB", "1 GB", "1 MB/s"]);
+  assert.equal(ctx.sizeText(1023.9 * 1024, "en-US"), "1,023.9 kB");
   assert.equal(ctx.speedText(3 * MB, "de"), "3 MB/s");
   assert.equal(ctx.clockText(3725), "1:02:05");
   assert.equal(ctx.actWhyText("missing"), "Its file is no longer where it was saved (moved or deleted).");
@@ -9384,6 +9537,38 @@ const until = async (what, ms, check) => {
   );
   ok("#1540: the cookies the browser sent where the download ended go too, for that host only");
 }
+
+// A redirect within one host: a cookie the store lists for the later address only (a Secure one
+// after http to https, one of another folder) goes too, once; twelve hosts are asked at most.
+{
+  const cookie = (name, path) => ({ name, value: "1", domain: "site.test", hostOnly: true, path, secure: true });
+  const cases = [
+    ["http://site.test/f/a.zip", "https://site.test/f/a.zip", [cookie("sid", "/")], ["sid /"]],
+    ["https://site.test/get?id=1", "https://site.test/files/a.zip", [cookie("pass", "/files")], ["pass /files"]],
+    ["https://site.test/get?id=1", "https://site.test/files/a.zip", [cookie("sid", "/"), cookie("pass", "/files")], ["sid /", "pass /files"]],
+  ];
+  for (const [url, finalUrl, cookieStore, jar] of cases) {
+    // With what the browser sent the last address, and without (nothing seen of its request).
+    for (const seen of [true, false]) {
+      const { api, calls, listeners } = fakeApi({ firefox: false, cookieStore });
+      load(api, false);
+      await settle();
+      const value = cookieStore.map((c) => `${c.name}=${c.value}`).join("; ");
+      if (seen) listeners.sendHeaders({ requestId: "d1", tabId: 3, type: "main_frame", url: finalUrl, requestHeaders: [{ name: "Cookie", value }] });
+      listeners.determining({ id: 47, url, finalUrl, filename: "a.zip" }, () => {});
+      await settle();
+      const [m] = natives(calls);
+      assert.deepEqual((m.cookieJar || []).map((c) => `${c.name} ${c.path}`), jar, `${url} to ${finalUrl}`);
+      assert.equal(m.cookies, jar[0] === "sid /" && url.startsWith("https:") ? "sid=1" : "", "the header is the link's own, as before");
+    }
+  }
+  const { api, calls } = fakeApi({ firefox: false, cookieStore: [] });
+  const g = load(api, false);
+  const urls = Array.from({ length: 14 }, (_, k) => [`https://h${k}.test/a`, `https://h${k}.test/b`]).flat();
+  await g.fileCookies(urls, {}, []);
+  assert.equal(new Set(calls.filter((c) => c[0] === "cookies").map((c) => new URL(c[1].url).host)).size, 12);
+  ok("a file goes with the cookies of every address its redirects went through, two of one host included");
+}
 // Subtitles: external .vtt/.srt sniffing (rejecting sprites & YouTube timedtext), DOM <track> +
 // network subs merge on videoLookup/video, and subLang/subAuto forwarding on videoPick.
 // (a fake player page with <track> elements, as the extension's tests fake its APIs)
@@ -9479,6 +9664,20 @@ const until = async (what, ms, check) => {
   assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0 });
   await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subsOnly: "yes" }, from);
   assert.deepEqual(natives(calls).filter((x) => x.videoPick).at(-1).videoPick, { token: "t-sub", choice: 0 });
+}
+// Half an emoji (a title cut at its 300th unit, a label or a title the page cut) made the host
+// refuse the whole message: the halves go, whole emoji stay.
+{
+  const page = "https://watch.example/ep3";
+  const { api, calls, listeners } = fakeApi({ firefox: false, rules: { videoLookup: true } });
+  load(api, false);
+  await settle();
+  const kept = `${"a".repeat(297)}😀`;
+  const subs = [{ url: "https://cdn.example/subs/de.vtt", label: "\ude00Deutsch\ud83d" }];
+  await new Promise((r) => listeners.message({ type: "video-lookup", url: page, title: `${kept}😀 and more`, subs }, { id: "ours", url: page, frameId: 0, tab: { id: 93, url: page } }, r));
+  const m = natives(calls).find((x) => x.videoLookup);
+  assert.deepEqual([m.videoLookup.title, m.subs[0].name], [kept, "Deutsch"]);
+  ok("half an emoji in a title or a subtitle's label never goes to the host");
 }
 // #2639: e2e.mjs refuses to wipe an E2E_WORK folder it didn't create, and rejects roots, the
 // repository and user folders.
