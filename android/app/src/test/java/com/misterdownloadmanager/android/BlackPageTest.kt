@@ -185,6 +185,19 @@ class BlackPageTest {
     }
 
     @Test
+    fun `given back, the try's picture still on the screen is not the chip's`() {
+        // The phone is busy: the screen shows the last picture for a while after the chip has the page again.
+        for (stale in listOf(1_200L, 2_000L, 3_000L)) {
+            val p = Phone()
+            fun still() = p.verdicts.any { it.first == Verdict.AGAIN && p.now < it.second + stale }
+            p.picture = { { if (p.software || still()) drawn else black } }
+            p.shown()
+            assertEquals("$stale ms", listOf(Verdict.TRY, Verdict.AGAIN, Verdict.KEEP), p.names())
+            assertTrue(p.software)
+        }
+    }
+
+    @Test
     fun `however long something lay over the page, it is looked at once it is gone`() {
         val p = Phone()
         p.picture = { { if (p.software) drawn else black } }
@@ -307,7 +320,109 @@ class BlackPageTest {
         assertEquals(emptyList<Verdict>(), left.run(60_000).names())
     }
 
+    // ---- what lies over the page ----
+
+    /** The browser's screen: views by name, those `on` it drawn; a look is asked for as the activity does. */
+    private class Screen(val phone: Phone) {
+        val on = HashSet<String>()
+        var tried = false
+        var anew = 0
+        val cover = PageCover<String>({ it in on }) { PageCover.resume(phone.look, tried) { anew++ } }
+
+        init {
+            phone.place = { { if (cover.covers) null else "here" } }
+            phone.picture = { { if (phone.software) drawn else black } }
+        }
+
+        fun open(v: String) {
+            on += v
+            cover.open += v
+        }
+
+        fun gone(v: String) {
+            on -= v
+            cover.gone(v)
+        }
+    }
+
+    @Test
+    fun `settings opened in the middle of the looks and closed much later, the page is found`() {
+        val p = Phone()
+        val s = Screen(p)
+        p.look.start()
+        p.look.shown()
+        p.run(3_500)
+        assertEquals("two looks so far", 2, p.pictures)
+        s.open("settings")
+        p.run(43_500)
+        assertEquals("none of them", 2, p.pictures)
+        assertEquals("settings", s.cover.close())
+        p.run(43_700)
+        assertEquals("not while it is still drawn on its way out", 2, p.pictures)
+        s.gone("settings")
+        p.run(80_000)
+        assertEquals(listOf(Verdict.TRY, Verdict.AGAIN, Verdict.KEEP), p.names())
+        assertEquals("the same look went on", 0, s.anew)
+    }
+
+    @Test
+    fun `a look that ended is followed by a new one, but not where the page needed the try`() {
+        val p = Phone()
+        val s = Screen(p)
+        p.picture = { { drawn } }
+        p.shown()
+        assertTrue(p.look.isOver)
+        s.open("tabs")
+        s.cover.close()
+        s.gone("tabs")
+        assertEquals(1, s.anew)
+        s.tried = true
+        s.cover.fullScreen(true)
+        s.cover.fullScreen(false)
+        assertEquals("stays as it is", 1, s.anew)
+    }
+
+    @Test
+    fun `the page is uncovered only once nothing is left over it`() {
+        val s = Screen(Phone().apply { shown() }.also { it.look.stop() })
+        // Two pages of MDM's, both on their way out.
+        s.open("settings")
+        s.open("history")
+        s.cover.close()
+        s.cover.close()
+        s.gone("history")
+        assertTrue("the other is still drawn", s.cover.covers)
+        assertEquals(0, s.anew)
+        s.gone("settings")
+        assertFalse(s.cover.covers)
+        assertEquals(1, s.anew)
+        // Drawn again in place: closed, and another opened before the first is reported gone.
+        s.open("tabs")
+        s.on -= s.cover.close()!!
+        s.open("tabs again")
+        s.gone("tabs")
+        assertTrue(s.cover.covers)
+        assertEquals(1, s.anew)
+        // A video over the screen while the last page of MDM's goes.
+        s.cover.fullScreen(true)
+        s.cover.close()
+        s.gone("tabs again")
+        assertEquals("the video", 1, s.anew)
+        s.cover.fullScreen(false)
+        assertEquals(2, s.anew)
+    }
+
     // ---- what is kept ----
+
+    @Test
+    fun `a choice made as the app hung is told at the next start, once it is known to stand`() {
+        val found = DrawChoice.found("133 a")
+        assertTrue(DrawChoice.tells(hung = true, here = false, found, "133 a"))
+        assertFalse("still hanging, or over in a moment", DrawChoice.tells(hung = true, here = true, found, "133 a"))
+        assertFalse("told at once, as pages stayed black", DrawChoice.tells(hung = false, here = false, found, "133 a"))
+        assertFalse("an update: the chip again", DrawChoice.tells(hung = true, here = false, found, "134 a"))
+        assertFalse("the person chose", DrawChoice.tells(hung = true, here = false, DrawChoice.byHand(true, "133 a"), "133 a"))
+    }
 
     @Test
     fun `the choice is remembered until WebView or Android is updated`() {

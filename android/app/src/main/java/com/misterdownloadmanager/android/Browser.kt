@@ -111,6 +111,7 @@ object Browser {
      * choice is saved before that. A choice that had to be saved without it gets it now.
      */
     fun learnDrawingVersion() {
+        learnChip()
         val webView = try {
             WebViewCompat.getCurrentWebViewPackage(app)?.versionName
         } catch (e: Throwable) {
@@ -129,18 +130,55 @@ object Browser {
 
     private val drawing: String? get() = prefs.getString("drawing", null)
 
+    private val chipLock = Any()
+
+    /** The chip's name as its driver gave it, with the phone it is of (settings may move to another); null until [learnChip] ran. */
+    private val chip: String?
+        get() = DrawFault.chip() ?: prefs.getString("gpu", null)?.takeIf { it.startsWith(PHONE) }?.removePrefix(PHONE)
+    private val PHONE = "${android.os.Build.MODEL}: "
+
+    private val chipFreezes: Boolean get() = GraphicsChip.freezes(chip, android.os.Build.VERSION.SDK_INT)
+
+    /** The chip's name asked once and kept, before the first page is made. Never on the main thread. */
+    private fun learnChip() = synchronized(chipLock) {
+        if (chip != null) return@synchronized
+        val name = GraphicsChip.ask()
+        Log.i(TAG, "graphics chip: $name")
+        if (name == null) return@synchronized
+        prefs.edit().putString("gpu", PHONE + name).apply()
+    }
+
+    /** The settings, open before any page: their switch says what the first page will do. */
+    fun chipForSettings() {
+        if (chip != null) return
+        kotlin.concurrent.thread(name = "mdm-graphics-chip") {
+            learnChip()
+            android.os.Handler(android.os.Looper.getMainLooper()).post { changed() }
+        }
+    }
+
     /** Pages are drawn without the phone's graphics chip. */
-    val softwareDrawing: Boolean get() = DrawChoice.software(drawing, drawingVersion)
+    val softwareDrawing: Boolean get() = DrawChoice.software(drawing, drawingVersion, chipFreezes)
+
+    /** That is so from the start, for this phone's chip. */
+    val softwareFromStart: Boolean get() = DrawChoice.fromStart(drawing, drawingVersion, chipFreezes)
+
+    /** Pages are drawn without the chip from the start: true once, for the page that comes first. */
+    fun tellsOfStart(): Boolean {
+        if (!softwareFromStart || prefs.getBoolean("drawingTold", false)) return false
+        prefs.edit().putBoolean("drawingTold", true).apply()
+        return true
+    }
 
     /** MDM turned that on by itself. */
     val softwareFound: Boolean get() = DrawChoice.isFound(drawing, drawingVersion)
 
-    val looksAtPages: Boolean get() = DrawChoice.looks(drawing, drawingVersion)
+    val looksAtPages: Boolean get() = DrawChoice.looks(drawing, drawingVersion, chipFreezes)
 
     /** The person's choice (the browser's settings), for the open pages too. */
     fun setSoftwareDrawing(on: Boolean) {
         synchronized(drawingLock) {
-            prefs.edit().putString("drawing", DrawChoice.byHand(on, drawingVersion)).apply()
+            prefs.edit().putString("drawing", DrawChoice.byHand(on, drawingVersion)).remove("drawingHung").apply()
         }
         if (drawingVersion == null) kotlin.concurrent.thread(name = "mdm-webview-version") { learnDrawingVersion() }
         BrowserTabs.drawAll(on)
@@ -150,15 +188,28 @@ object Browser {
     /**
      * MDM found that this phone leaves pages black (`on`), or that it was wrong. Written before it
      * returns, never on the main thread: the app may hang and be closed the next moment (#3694).
+     * `hung`: it does hang, so the person can't be told now ([tellsOfHang]).
      */
-    fun foundDrawing(on: Boolean) {
+    fun foundDrawing(on: Boolean, hung: Boolean = false) {
         synchronized(drawingLock) {
             // Taking it back takes back MDM's own choice, never one the person made meanwhile.
             if (!on && !softwareFound) return
             val e = prefs.edit()
             if (on) e.putString("drawing", DrawChoice.found(drawingVersion)) else e.remove("drawing")
+            if (hung) e.putBoolean("drawingHung", true) else e.remove("drawingHung")
+            hungHere = hung
             e.commit()
         }
+    }
+
+    /** The drawing hung in this run of the app: whether it is closed or goes on isn't known yet. */
+    private var hungHere = false
+
+    /** MDM turned the chip off as the app hung, and it was closed since: true once, for the page that comes first. */
+    fun tellsOfHang(): Boolean = synchronized(drawingLock) {
+        val hung = prefs.getBoolean("drawingHung", false)
+        if (hung && !hungHere) prefs.edit().remove("drawingHung").apply()
+        DrawChoice.tells(hung, hungHere, drawing, drawingVersion)
     }
 
     fun get(key: String): String? = when (key) {

@@ -5192,6 +5192,9 @@
 	On Double click	On Double click
 #. text in a download's progress window
 	on download stop/resume	on download stop/resume
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Draw pages without the graphics chip", on from the start on a phone whose graphics chip is known to freeze apps
+	On from the start: this phone's graphics chip can freeze MDM while a page is drawn. Pages are slower, and videos inside a page show only in full screen.	On from the start: this phone's graphics chip can freeze MDM while a page is drawn. Pages are slower, and videos inside a page show only in full screen.
 #. text in phonesystem.rs
 	On GitHub, with the app's version filled in.	On GitHub, with the app's version filled in.
 #. text in the Scheduler window
@@ -5458,7 +5461,7 @@
 	Page or link address	Page or link address
 #. text in phonebrowser.rs
 #. the phone's browser: a snackbar: MDM turned "Draw pages without the graphics chip" on by itself
-	Pages stayed black on this phone, so MDM now draws them without the graphics chip.	Pages stayed black on this phone, so MDM now draws them without the graphics chip.
+	Pages weren't drawn on this phone, so MDM now draws them without the graphics chip.	Pages weren't drawn on this phone, so MDM now draws them without the graphics chip.
 #. button in the Options window; text in remote.rs
 #. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM
@@ -8110,6 +8113,9 @@
 #. text in phonebrowser.rs
 #. the phone's browser: a message with a Show button: the page's Click'n'Load button sent its links, waiting in MDM's Link grabber
 	This page's links wait in Link grabber.	This page's links wait in Link grabber.
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar, once: "Draw pages without the graphics chip" is on from the start on this phone
+	This phone's graphics chip can freeze MDM, so pages are drawn without it. Videos inside a page show only in full screen.	This phone's graphics chip can freeze MDM, so pages are drawn without it. Videos inside a page show only in full screen.
 #. text in moved.rs
 #. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
 	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.

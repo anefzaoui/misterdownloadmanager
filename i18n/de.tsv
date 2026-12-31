@@ -7105,7 +7105,15 @@
 #. text in phonebrowser.rs
 #. the phone's browser: a snackbar: MDM turned "Draw pages without the graphics chip" on by itself
 #, machine
-	Pages stayed black on this phone, so MDM now draws them without the graphics chip.	Auf diesem Telefon blieben Seiten schwarz. MDM zeichnet sie jetzt ohne den Grafikchip.
+	Pages weren't drawn on this phone, so MDM now draws them without the graphics chip.	Auf diesem Telefon wurden Seiten nicht gezeichnet. MDM zeichnet sie jetzt ohne den Grafikchip.
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Draw pages without the graphics chip", on from the start on a phone whose graphics chip is known to freeze apps
+#, machine
+	On from the start: this phone's graphics chip can freeze MDM while a page is drawn. Pages are slower, and videos inside a page show only in full screen.	Von Anfang an eingeschaltet: Der Grafikchip dieses Telefons kann MDM einfrieren lassen, während eine Seite gezeichnet wird. Seiten sind langsamer, und Videos auf einer Seite sind nur im Vollbild zu sehen.
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar, once: "Draw pages without the graphics chip" is on from the start on this phone
+#, machine
+	This phone's graphics chip can freeze MDM, so pages are drawn without it. Videos inside a page show only in full screen.	Der Grafikchip dieses Telefons kann MDM einfrieren lassen, daher werden Seiten ohne ihn gezeichnet. Videos auf einer Seite sind nur im Vollbild zu sehen.
 #. button in the Options window; text in remote.rs
 #. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM

@@ -6346,7 +6346,15 @@
 #. text in phonebrowser.rs
 #. the phone's browser: a snackbar: MDM turned "Draw pages without the graphics chip" on by itself
 #, machine
-	Pages stayed black on this phone, so MDM now draws them without the graphics chip.	بقيت الصفحات سوداء على هذا الهاتف، لذا يرسمها MDM الآن دون شريحة الرسومات.
+	Pages weren't drawn on this phone, so MDM now draws them without the graphics chip.	لم تُرسم الصفحات على هذا الهاتف، لذا يرسمها MDM الآن دون شريحة الرسومات.
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Draw pages without the graphics chip", on from the start on a phone whose graphics chip is known to freeze apps
+#, machine
+	On from the start: this phone's graphics chip can freeze MDM while a page is drawn. Pages are slower, and videos inside a page show only in full screen.	مفعّل من البداية: قد تتسبب شريحة الرسومات في هذا الهاتف في تجمّد MDM أثناء رسم الصفحة. تصبح الصفحات أبطأ، ولا تظهر مقاطع الفيديو داخل الصفحة إلا في وضع ملء الشاشة.
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar, once: "Draw pages without the graphics chip" is on from the start on this phone
+#, machine
+	This phone's graphics chip can freeze MDM, so pages are drawn without it. Videos inside a page show only in full screen.	قد تتسبب شريحة الرسومات في هذا الهاتف في تجمّد MDM، لذا تُرسم الصفحات دونها. لا تظهر مقاطع الفيديو داخل الصفحة إلا في وضع ملء الشاشة.
 #. button in the Options window; text in remote.rs
 #. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM

@@ -102,7 +102,7 @@ leave in a page.
 On some phones a page loads and its place on the screen stays black. MDM looks for that by itself:
 when a page stays black for about five seconds although it says it isn't a black page, MDM draws
 it without the phone's graphics chip. If the page then shows, the chip gets it back once, in case the
-page was only late: on a phone with the fault it turns black again for about three seconds. Then MDM
+page was only late: on a phone with the fault it turns black again for a few seconds. Then MDM
 keeps drawing pages without the chip on your phone and tells you. After an update of Android or Android System WebView it tries the
 graphics chip again.
 
@@ -111,8 +111,13 @@ chip**. Pages are slower that way, and a video inside a page shows only in full 
 off what MDM turned on, it stays off until the next update of Android or WebView.
 
 If MDM itself stopped responding on such a page, wait about ten seconds, then close it and open it
-again: where the phone's drawing was what hung, MDM has noted that by then and draws the next page
-without the chip.
+again: where the phone's drawing was what hung, MDM has noted that by then, draws the next page
+without the chip and tells you.
+
+On phones with a Mali-G52, G57, G68 or G615 graphics chip and Android 14 or later, MDM draws pages
+without the chip from the start and says so once: the freezes reported so far were on such phones,
+and a frozen app can only be closed. If pages work well with the chip on yours, or you want to see
+videos inside the page, turn the switch off: it then stays off.
 
 This was built from people's reports, not tried on one of the phones that have it. It comes in the version after 0.6.1. If your pages still stay black with the switch on,
 [say so here](https://github.com/anefzaoui/misterdownloadmanager/issues/2736).

@@ -110,10 +110,10 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     private var pullFrom = -1f
     private var pullArmed = false
     /** What's over the page (the tab switcher, the history, the settings), the top one last. */
-    private val overlays = ArrayList<View>()
+    private val overlays: ArrayList<View> get() = over.open
 
-    /** The overlay closed last, until its way out is over ([closeOverlay]). */
-    private var leaving: View? = null
+    /** All that lies over the page, on its way out too. */
+    private val over = PageCover<View>({ it.parent != null }) { uncovered() }
 
     /** Opened for its settings alone, no page shown yet ([BrowserOpening.Page.NONE]): none is made for them. */
     private var pageless = false
@@ -156,6 +156,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         }
         Browser.init(this)
         Browser.Lists.start()
+        Browser.chipForSettings()
         k = Tokens(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // The bars transparent over the browser's own colours (MDM's bottom bar reaches under the
@@ -297,7 +298,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         val current = BrowserTabs.current
         BrowserTabs.all().forEach { it.detach(applicationContext) }
         k = Tokens(this)
-        overlays.clear()
+        over.clear()
         build()
         // The settings MDM's screen asked for stay, drawn again in the new look (still over no
         // page when they were opened alone).
@@ -868,7 +869,12 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     }
 
     override fun pageShown(tab: BrowserTab) {
-        if (tab === BrowserTabs.current && tab.screen === this) look?.shown()
+        if (tab !== BrowserTabs.current || tab.screen !== this) return
+        look?.shown()
+        if (Browser.tellsOfHang()) toldOfDrawing()
+        else if (Browser.tellsOfStart()) {
+            snackbar(tr("This phone's graphics chip can freeze MDM, so pages are drawn without it. Videos inside a page show only in full screen."), tr("Settings")) { settingsPage(push = true) }
+        }
     }
 
     /** `t` back on the screen: its page is looked at once more. */
@@ -880,32 +886,28 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
 
     /** What lay over the page (the tabs, the settings, a full screen video) is gone: on with its look, or a new one. */
     private fun uncovered() {
-        if (overlays.isNotEmpty() || fullView != null) return
-        val l = look
-        if (l != null && !l.isOver) l.uncovered()
-        // A page that needed the try stays as it is.
-        else if (tried == null) BrowserTabs.current?.let { lookAgain(it) }
+        if (!isDestroyed) PageCover.resume(look, tried != null) { BrowserTabs.current?.let { lookAgain(it) } }
     }
 
     /** Where `w`'s page is in the window, and what of MDM's own lies over it; null while it isn't what the person sees. */
     private fun placeOf(t: BrowserTab, w: WebView): PagePlace? {
         if (t !== BrowserTabs.current || w.parent !== pageHolder || cover != null || t.error != null) return null
-        // An overlay on its way out is drawn until it is gone.
-        if (overlays.isNotEmpty() || leaving?.parent != null || fullView != null || w.width < k.dp(48) || w.height < k.dp(48)) return null
+        if (over.covers || w.width < k.dp(48) || w.height < k.dp(48)) return null
         fun rect(v: View) = IntArray(2).let { at ->
             v.getLocationInWindow(at)
             android.graphics.Rect(at[0], at[1], at[0] + v.width, at[1] + v.height)
         }
         val shadow = k.dp(12)
-        val over = listOf(chip, snack, pull).filter { it.visibility == View.VISIBLE }.map { v -> rect(v).apply { inset(-shadow, -shadow) } }
-        return PagePlace(rect(w), over)
+        val small = listOf(chip, snack, pull).filter { it.visibility == View.VISIBLE }.map { v -> rect(v).apply { inset(-shadow, -shadow) } }
+        return PagePlace(rect(w), small)
     }
 
     /** What [PageLook] found of `w`'s page, on its own thread: what must be kept is written first, the page follows on the main one. */
     private fun decided(from: PageLook<PagePlace>, w: PageView, v: PageLook.Verdict) {
         Log.i(Browser.TAG, "page look: $v")
         when (v) {
-            PageLook.Verdict.KEEP, PageLook.Verdict.HUNG -> Browser.foundDrawing(true)
+            PageLook.Verdict.KEEP -> Browser.foundDrawing(true)
+            PageLook.Verdict.HUNG -> Browser.foundDrawing(true, hung = true)
             PageLook.Verdict.NOT_HUNG -> Browser.foundDrawing(false)
             else -> Unit
         }
@@ -913,9 +915,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             if (v == PageLook.Verdict.KEEP || v == PageLook.Verdict.HUNG || v == PageLook.Verdict.NOT_HUNG) {
                 BrowserTabs.drawAll(Browser.softwareDrawing)
                 if (look === from) tried = null
-                if (v == PageLook.Verdict.KEEP && !isDestroyed) {
-                    snackbar(tr("Pages stayed black on this phone, so MDM now draws them without the graphics chip."), tr("Settings")) { settingsPage(push = true) }
-                }
+                if (v == PageLook.Verdict.KEEP && !isDestroyed) toldOfDrawing()
                 Browser.changed()
             } else if (look === from) {
                 when (v) {
@@ -926,6 +926,9 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             }
         }
     }
+
+    private fun toldOfDrawing() =
+        snackbar(tr("Pages weren't drawn on this phone, so MDM now draws them without the graphics chip."), tr("Settings")) { settingsPage(push = true) }
 
     /** [cover] over the page's area: the page's colour, the accent's spinner in its middle ([tabChanged] takes it away). */
     private fun coverPage() {
@@ -1129,19 +1132,18 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             Browser.entry.finish(this, Browser.rtl)
             return
         }
-        val v = overlays.removeLastOrNull() ?: return
+        val v = over.close() ?: return
         if (back) {
             // Out of the list already (Back goes to what is under it); drawn until out of sight.
             v.animate().cancel()
             v.animate().alpha(0f).translationX(side() * 0.25f * root.width).setDuration(200)
                 .setInterpolator(android.view.animation.AnimationUtils.loadInterpolator(this, android.R.interpolator.fast_out_linear_in))
-                .withEndAction { root.removeView(v); uncovered() }
+                .withEndAction { root.removeView(v); over.gone(v) }
                 .start()
-            leaving = v
         } else {
             root.removeView(v)
             // After what the caller puts in its place, if anything.
-            root.post { if (!isDestroyed) uncovered() }
+            root.post { over.gone(v) }
         }
         // Drawn again in place (refresh) over no page: still none.
         if (pageless) return
@@ -1339,6 +1341,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             Glyph.Kind.GLOBE,
             tr("Draw pages without the graphics chip"),
             if (Browser.softwareFound) tr("MDM turned this on because pages weren't drawn on this phone. Pages are slower, and videos inside a page show only in full screen.")
+            else if (Browser.softwareFromStart) tr("On from the start: this phone's graphics chip can freeze MDM while a page is drawn. Pages are slower, and videos inside a page show only in full screen.")
             else tr("Turn this on if pages stay black. Pages are slower, and videos inside a page show only in full screen."),
             k.switchView(Browser.softwareDrawing),
         ) {
@@ -1809,7 +1812,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     private fun snackbar(text: String, action: String?, onAction: (() -> Unit)?) {
         snack.removeAllViews()
         val ink = if (k.dark) 0xFF1A1A1A.toInt() else 0xFFF2F2F2.toInt()
-        snack.addView(k.label(text, 14f, ink).apply { maxLines = 3 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, k.dp(8), 0, k.dp(8)) })
+        snack.addView(k.label(text, 14f, ink).apply { maxLines = 5 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, k.dp(8), 0, k.dp(8)) })
         if (action != null && onAction != null) {
             snack.addView(TextView(this).apply {
                 this.text = action
@@ -1905,6 +1908,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         if (view != null) {
             fullView = view
             fullDone = done
+            over.fullScreen(true)
             root.addView(view, k.frameMatch())
             root.setPadding(0, 0, 0, 0)
             c.hide(WindowInsetsCompat.Type.systemBars())
@@ -1916,7 +1920,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             fullDone = null
             c.show(WindowInsetsCompat.Type.systemBars())
             ViewCompat.requestApplyInsets(root)
-            uncovered()
+            over.fullScreen(false)
         }
     }
 

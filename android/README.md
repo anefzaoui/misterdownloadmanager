@@ -360,6 +360,15 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   and time (`mdm-browser`: `page look: …`). A debug build acts as such a phone:
   `--es com.misterdownloadmanager.android.TEST_DOWNLOAD show:browser-fault-black` (the others in
   `src/debug`'s `DrawFault.kt`; a release build has an empty one).
+- **A chip known to freeze apps** (`GraphicsChip.kt`, #2736): with Android 14 and later on a Mali-G52,
+  G57, G68 or G615, Android's drawing thread can wait for good inside the chip's driver while a
+  WebView page is drawn (in hwui's own swap, or behind WebView's thread for the chip), and the main
+  thread with it. That can't be ended from within, so there pages go to `LAYER_TYPE_SOFTWARE`
+  before their first frame (`DrawChoice.fromStart`), said once. The cost: slower scrolling, no video
+  or WebGL inside the page, and a way of drawing Chromium keeps only for old apps. A person's No
+  stays, also after an update. The chip's name is its driver's (`GL_RENDERER`), read once in the
+  background and kept. Not proven on such a phone: a video gone full screen and MDM's own bars are
+  still the chip's. `show:browser-fault-chip-Mali-G57` makes a debug build take that name.
 - **Memory:** four tabs at most keep their page loaded; the others keep their history and place
   and load again when chosen. A page whose process ended loads again instead of taking the app
   with it.

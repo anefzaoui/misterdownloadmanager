@@ -899,7 +899,11 @@ pub fn texts_json() -> String {
         // i18n: the phone's browser's settings: under "Draw pages without the graphics chip", once MDM turned it on by itself
         "MDM turned this on because pages weren't drawn on this phone. Pages are slower, and videos inside a page show only in full screen.",
         // i18n: the phone's browser: a snackbar: MDM turned "Draw pages without the graphics chip" on by itself
-        "Pages stayed black on this phone, so MDM now draws them without the graphics chip.",
+        "Pages weren't drawn on this phone, so MDM now draws them without the graphics chip.",
+        // i18n: the phone's browser's settings: under "Draw pages without the graphics chip", on from the start on a phone whose graphics chip is known to freeze apps
+        "On from the start: this phone's graphics chip can freeze MDM while a page is drawn. Pages are slower, and videos inside a page show only in full screen.",
+        // i18n: the phone's browser: a snackbar, once: "Draw pages without the graphics chip" is on from the start on this phone
+        "This phone's graphics chip can freeze MDM, so pages are drawn without it. Videos inside a page show only in full screen.",
         // i18n: the phone's browser's settings: the lists couldn't be downloaded, and ad blocking is off (nothing tries again by itself)
         "The block lists couldn't be downloaded.",
         // i18n: the phone's browser's settings: the search engine

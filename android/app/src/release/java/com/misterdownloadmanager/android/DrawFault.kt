@@ -4,6 +4,7 @@ package com.misterdownloadmanager.android
 internal object DrawFault {
     fun set(name: String) = Unit
     fun draw(view: PageView, canvas: android.graphics.Canvas) = Unit
+    fun chip(): String? = null
     fun pictureSilent() = false
     fun pageSilent() = false
 }
