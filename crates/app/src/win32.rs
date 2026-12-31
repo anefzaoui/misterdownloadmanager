@@ -4780,6 +4780,8 @@ mod caption_less_tests {
                             std::ptr::null(),
                         );
                         assert!(!hwnd.is_null());
+                        // The main window, as set_main_window says before the first frame.
+                        MAIN_HERE.with(|m| m.set(hwnd as isize));
                         // As winit makes it: that client inside the system's title bar.
                         correct_client(hwnd, saved);
                         // The first frame (app.rs `drawn_caption`).
@@ -4797,6 +4799,7 @@ mod caption_less_tests {
                         assert!(keep_start_size(hwnd as isize, made));
                         // What the app saves as its size.
                         saved = client();
+                        MAIN_HERE.with(|m| m.set(0));
                         DestroyWindow(hwnd);
                     }
                     assert_eq!(
