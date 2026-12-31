@@ -228,14 +228,9 @@ pub fn guess_video_in(
     unreachable!("unbounded search finds a free stem")
 }
 
-/// Something of another download, or a file, is at `p` on the disk.
-fn disk_taken(p: &Path) -> bool {
-    p.exists() || beside_taken(p)
-}
-
 /// Another download's part file or resume state is beside `p`.
 fn beside_taken(p: &Path) -> bool {
-    naming::part_path(p).exists() || mdm_engine::state::state_path(p).exists()
+    naming::part_path(p).exists() || mdm_engine::state::place_has_state(p)
 }
 
 /// Whether `a` and `b` are one file under two spellings: where letter case doesn't count (NTFS,
@@ -274,7 +269,7 @@ fn reserve_in_folder(
     {
         let p = dir.join(&cand);
         let key = low(&p);
-        if taken.contains(&key) || disk_taken(&p) {
+        if taken.contains(&key) || naming::place_taken(&p) {
             continue;
         }
         if let Some(hold) = naming::reserve(&p) {

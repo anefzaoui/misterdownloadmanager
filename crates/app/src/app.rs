@@ -498,7 +498,9 @@ fn held_by(items: &[Item], begun: impl Fn(&Item) -> bool) -> crate::deleter::Lis
             .flatten()
         {
             held.push(place.clone());
-            held.push(mdm_engine::state::state_path(place));
+            let state = mdm_engine::state::state_path(place);
+            held.push(mdm_engine::state::alt_of(&state));
+            held.push(state);
             held.push(mdm_engine::naming::part_path(place));
         }
         if let Some(v) = &i.video {
@@ -9885,7 +9887,7 @@ impl App {
                 if let Some(url) = readdressed {
                     saved.go_on_from(url);
                 }
-                let _ = saved.write(&state);
+                let _ = (saved.write(&state)).and_then(|()| saved.write_first(&state));
             }
         });
     }
@@ -26542,6 +26544,9 @@ mod duplicate_tests {
         std::fs::create_dir_all(&list).unwrap();
         std::fs::write(list.join("list"), "stream hls-English\na.ts").unwrap();
         state("Clip.m4a", page().as_str());
+        // Its state's second file (empty, as a power cut leaves a new one) goes too.
+        let second = mdm_engine::state::alt_of(&state_path(&d.join("Clip.m4a")));
+        std::fs::write(second, b"").unwrap();
         state("Clip.opus", "https://example.com/another");
 
         let items = [
@@ -30881,6 +30886,25 @@ mod start_disk_tests {
         assert!(app.deleter.finish(Duration::from_secs(10)));
         assert_eq!((saved().url, saved().final_url), (new.clone(), new));
         assert!(!gone.exists());
+    }
+
+    /// The same over a state an MDM from before the second save file (0.6.1) wrote: the new
+    /// address is the one a resume asks, in both files.
+    #[test]
+    fn a_new_address_over_an_old_state_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a.bin");
+        let old = serde_json::to_vec_pretty(&state_of(address("a.bin"), &a, 40)).unwrap();
+        std::fs::write(state_path(&a), old).unwrap();
+        let mut app = app_with(vec![row(1, a.clone(), Status::Stopped)]);
+        let new = address("moved/a.bin");
+        app.rewrite_state(1, false, Some(new.clone()));
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        let saved = ResumeState::load(&state_path(&a)).unwrap();
+        assert_eq!((&saved.url, &saved.final_url), (&new, &new));
+        let alone = std::fs::read(state_path(&a)).unwrap();
+        let alone: ResumeState = serde_json::from_slice(&alone).unwrap();
+        assert_eq!(alone, saved, "an MDM going back reads the first file only");
     }
 
     /// Overwriting a duplicate deletes its files beside the window: the call returns at once,

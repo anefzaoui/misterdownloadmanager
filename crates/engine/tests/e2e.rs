@@ -211,6 +211,9 @@ async fn a_slow_download_does_not_rewrite_its_state_every_tick() {
         }
     };
     let first = std::fs::read(&state).unwrap();
+    // Saves go to each of the state's two slots in turn: neither is rewritten between flushes.
+    let alt = mdm_engine::state::alt_of(&state);
+    let first_alt = std::fs::read(&alt).ok();
     // Save ticks while bytes trickle in: no flush is due, nothing is rewritten. Waits for the
     // bytes themselves, not a time (#201: on a starved CPU none had come in a second): the first
     // ones, then more, over at least a second (20 ticks; fewer on a starved CPU, never none).
@@ -232,12 +235,22 @@ async fn a_slow_download_does_not_rewrite_its_state_every_tick() {
         first,
         "rewritten between flushes"
     );
+    assert_eq!(
+        std::fs::read(&alt).ok(),
+        first_alt,
+        "the second slot rewritten between flushes"
+    );
     // Pausing always flushes and records the progress.
     dl.cancel();
     let _ = dl.wait().await;
     let last = mdm_engine::state::ResumeState::load(&state).unwrap();
     assert!(last.downloaded() > 0);
-    assert_ne!(std::fs::read(&state).unwrap(), first);
+    let at_first: mdm_engine::state::ResumeState = serde_json::from_slice(&first).unwrap();
+    assert_ne!(last, at_first);
+    // In the first slot alone too, all that an MDM from before the second one reads.
+    let first_alone: mdm_engine::state::ResumeState =
+        serde_json::from_slice(&std::fs::read(&state).unwrap()).unwrap();
+    assert_eq!(first_alone, last);
 }
 
 #[tokio::test]
@@ -2104,6 +2117,40 @@ async fn resume_detects_changed_file() {
         .await
         .unwrap_err();
     assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+}
+
+/// MDM ended after a download's final rename and before its resume state went: a resume finds
+/// the file whole, asks for nothing, and removes both of the state's slots.
+#[tokio::test]
+async fn a_resume_after_the_final_rename_removes_both_slots() {
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("done.bin");
+    std::fs::write(&dest, vec![7u8; 1000]).unwrap();
+    let url: url::Url = "http://127.0.0.1:9/done.bin".parse().unwrap();
+    let mut saved = mdm_engine::state::ResumeState::new(
+        url.clone(),
+        url,
+        dest.clone(),
+        1000,
+        Default::default(),
+    );
+    saved.segments = vec![mdm_engine::planner::SavedSegment {
+        start: 0,
+        cursor: 1000,
+        end: 1000,
+    }];
+    let state = mdm_engine::state::state_path(&dest);
+    saved.write(&state).unwrap();
+    saved.write(&state).unwrap();
+    let alt = mdm_engine::state::alt_of(&state);
+    assert!(alt.is_file(), "its second save");
+    let out = Download::resume(state.clone(), Default::default(), fast_opts())
+        .unwrap()
+        .wait()
+        .await
+        .unwrap();
+    assert_eq!(out.path, dest);
+    assert!(!state.exists() && !alt.exists());
 }
 
 /// #1577: a download paused on one copy goes on when its CDN now also serves another copy (its

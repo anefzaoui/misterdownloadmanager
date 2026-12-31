@@ -36,7 +36,7 @@ Some downloads can be moved only once they are finished, and MDM says why if you
 
 ## Where is a download while it is downloading?
 
-In the folder it is saved to, next to where the finished file will be: `disk.iso` downloads into `disk.iso.mdm.part`, with what MDM needs to resume it in `disk.iso.mdm.json` beside it. The part file has the file's whole size from the start, and the connections write straight into it. When the download is complete, the part file takes the file's own name. MDM has no temporary folder to set: **Options → Save to → Temporary directory** says **Not used: file parts are written next to the file**.
+In the folder it is saved to, next to where the finished file will be: `disk.iso` downloads into `disk.iso.mdm.part`, with what MDM needs to resume it in two small files beside it, `disk.iso.mdm.json` and `disk.iso.mdm.alt`, saved in turn. The part file has the file's whole size from the start, and the connections write straight into it. When the download is complete, the part file takes the file's own name. MDM has no temporary folder to set: **Options → Save to → Temporary directory** says **Not used: file parts are written next to the file**.
 
 ## Next steps
 

@@ -178,7 +178,7 @@ states() { as_app ls "$APPDATA/states" 2>/dev/null | tr -d '\r' || true; }
 # file) left in the Download folder, but for the names given (downloads still running).
 leftovers() {
   local keep=${1:-'^$'}
-  dl_files | grep -E '\.mdm\.part$|\.mdm\.json$|\.craft_tmp$' | grep -Ev "$keep" || true
+  dl_files | grep -E '\.mdm\.part$|\.mdm\.json$|\.mdm\.alt$|\.craft_tmp$' | grep -Ev "$keep" || true
 }
 
 # `$1` as one argument of a command `adb shell` hands the device's shell: in single quotes.
