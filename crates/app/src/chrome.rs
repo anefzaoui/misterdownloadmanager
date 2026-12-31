@@ -806,22 +806,12 @@ fn mirror_for_screen_readers<C>(
     }
     let anchor = list_anchor(ctx, kind, id, 0).map(|a| a.translate(at - winui::lead_bottom(a)));
     let size = level_size(ctx, anchor, entries, hint, &|_| None, icon);
-    // A list's rows where they are scrolled to, out of its view too: a screen reader reaches
-    // them all.
-    let scroll = ctx
-        .data(|d| d.get_temp::<ListScroll>(ListScroll::key(sub_key)))
-        .filter(|_| anchor.is_some())
-        .map_or(0.0, |s| s.at);
     let inset = if anchor.is_some() { LIST_INSET } else { 6.0 };
     // The same place `popup_level_in` draws the menu in (native Wayland draws it in the window,
     // kept inside the window's own rect), so the nodes it exposes are where the menu is.
     let (min, size) = match anchor {
         Some(a) => list_place(ctx, a, size, menus_in_window(ctx)),
-        None if wayland_menus() => {
-            let window = Rect::from_min_size(Pos2::ZERO, ctx.content_rect().size());
-            (place_within(window, at, size, None), size)
-        }
-        None => (place_menu(ctx, at, size, None), size),
+        None => place_menu(ctx, at, size, None, menus_in_window(ctx)),
     };
     let screen = Rect::from_min_size(min, size);
     let open_sub = ctx.data(|d| d.get_temp::<usize>(sub_key));
@@ -851,7 +841,11 @@ fn mirror_for_screen_readers<C>(
         );
         winui::expose(&menu, egui::Role::Menu, "", true, None);
         let items = level_ui.new_child(egui::UiBuilder::new().accessibility_parent(menu.id));
-        let scroll = if depth == 0 { scroll } else { 0.0 };
+        // Keep every item in the accessibility tree at its scrolled position (#4015).
+        let key = ListScroll::key(sub_key, if depth == 0 { None } else { open_sub });
+        let scroll = ctx
+            .data(|d| d.get_temp::<ListScroll>(key))
+            .map_or(0.0, |s| s.at);
         let (mut y, mut found, mut sub_node) = (rect.min.y + 3.0 - scroll, None, None);
         for (i, e) in here.iter().enumerate() {
             if matches!(e, MenuEntry::Sep) {
@@ -1291,9 +1285,10 @@ fn keyboard<C: Clone>(
     }
     ctx.data_mut(|d| {
         d.insert_temp(kb_key, (hl0, hl1));
-        if to_row && let Some(mut list) = d.get_temp::<ListScroll>(ListScroll::key(sub_key)) {
+        let scroll_key = ListScroll::key(sub_key, open_sub.filter(|_| hl1.is_some()));
+        if to_row && let Some(mut list) = d.get_temp::<ListScroll>(scroll_key) {
             list.row = None;
-            d.insert_temp(ListScroll::key(sub_key), list);
+            d.insert_temp(scroll_key, list);
         }
         match open_sub {
             Some(i) => {
@@ -1445,7 +1440,7 @@ fn popup_all<C: Clone>(
         ctx.data_mut(|d| {
             d.remove::<usize>(sub_key);
             d.remove::<(Option<usize>, Option<usize>)>(sub_key.with("kb"));
-            d.remove::<ListScroll>(ListScroll::key(sub_key));
+            d.remove::<ListScroll>(ListScroll::key(sub_key, None));
         });
         give_back(ctx);
         return r;
@@ -1494,7 +1489,7 @@ fn popup_all<C: Clone>(
         ctx.data_mut(|d| {
             d.remove::<usize>(sub_key);
             d.remove::<(Option<usize>, Option<usize>)>(sub_key.with("kb"));
-            d.remove::<ListScroll>(ListScroll::key(sub_key));
+            d.remove::<ListScroll>(ListScroll::key(sub_key, None));
         });
         give_back(ctx);
         return PopupResult::Chosen(c);
@@ -1564,7 +1559,7 @@ fn popup_all<C: Clone>(
         ctx.data_mut(|d| {
             d.remove::<usize>(sub_key);
             d.remove::<(Option<usize>, Option<usize>)>(sub_key.with("kb"));
-            d.remove::<ListScroll>(ListScroll::key(sub_key));
+            d.remove::<ListScroll>(ListScroll::key(sub_key, None));
             if let Some(at) = press {
                 d.insert_temp(dismissed, at);
             }
@@ -1989,18 +1984,34 @@ pub fn hide_menu_windows(ctx: &egui::Context) {
 /// the left, and flips to the right (a submenu to the parent's right side). All in points: the
 /// work area too (it was taken in pixels, which differ at a display or interface scale other
 /// than 100 %, #262).
-fn place_menu(ctx: &egui::Context, at: Pos2, size: egui::Vec2, parent: Option<Rect>) -> Pos2 {
+fn place_menu(
+    ctx: &egui::Context,
+    at: Pos2,
+    mut size: egui::Vec2,
+    parent: Option<Rect>,
+    in_window: bool,
+) -> (Pos2, egui::Vec2) {
     // An off-screen test copy (MDM_OFFSCREEN) keeps its menus beside its window, off the
     // screens too (scale::work_area has none there): the nearest monitor's work area brought
     // them onto the screen, over the user's work.
-    if let Some(area) = crate::scale::work_area(ctx, at) {
-        return place_within(area, at, size, parent);
+    let area = if in_window {
+        Some(Rect::from_min_size(Pos2::ZERO, ctx.content_rect().size()))
+    } else {
+        crate::scale::work_area(ctx, at)
+    };
+    if let Some(area) = area {
+        // Long menus (a list of queues, for example) need room for the scroll bar
+        // beside their shortcuts and submenu arrows (#4015).
+        if size.y > area.height() {
+            size.y = area.height();
+            size.x += scrollbar::THICK;
+        }
+        return (place_within(area, at, size, parent), size);
     }
-    let _ = parent;
     if crate::direction::mirrored() {
-        return pos2(at.x - size.x, at.y);
+        return (pos2(at.x - size.x, at.y), size);
     }
-    at
+    (at, size)
 }
 
 /// [`place_menu`] for a menu kept inside `area`: the monitor's work area, or the window's own
@@ -2048,8 +2059,7 @@ fn menus_in_window(ctx: &egui::Context) -> bool {
 /// window there, and the window library has no popup windows (xdg_popup) yet (winit 0.30), so a
 /// menu in a window of its own came up wherever the compositor put it — over the middle of the
 /// main window, not where it was clicked (#1509). Drawn in the window instead, a menu opens
-/// where asked, its levels kept inside the window ([`place_within`]; one taller than the window
-/// is cut at its edge).
+/// where asked, its levels kept inside the window ([`place_within`]). Long menus scroll.
 ///
 /// Not in a unit test: the choice is the session's, and a test runs in whatever session it was
 /// started in (the way is checked on Wayland for real).
@@ -2214,8 +2224,8 @@ enum ListPress {
 const FINGER_SLOP: f32 = 6.0;
 
 impl ListScroll {
-    fn key(sub_key: egui::Id) -> egui::Id {
-        sub_key.with("list-scroll")
+    fn key(sub_key: egui::Id, parent_row: Option<usize>) -> egui::Id {
+        sub_key.with(("list-scroll", parent_row))
     }
 
     /// The list's scroll for the pass `pass`, `view` high: kept from the last pass, on the
@@ -2416,23 +2426,19 @@ fn popup_level_in<C: Clone>(
         .and_then(|(a, b)| if depth == 0 { a } else { b });
     let (min, size) = match anchor {
         Some(a) => list_place(ctx, a, full, in_window),
-        // Drawn in the window, at a point of it: kept inside the window's own rect (Wayland
-        // tells MDM no work area, and the menu must not leave the window it is drawn in).
-        None if wayland_menus() => {
-            let window = Rect::from_min_size(Pos2::ZERO, ctx.content_rect().size());
-            (place_within(window, at, full, parent), full)
-        }
-        None => (place_menu(ctx, at, full, parent), full),
+        None => place_menu(ctx, at, full, parent, in_window),
     };
     let screen = Rect::from_min_size(min, size);
     // Where this level is, this pass: drawn in the window (a phone, native Wayland), a press on
     // it isn't one away from it (`popup`).
     let pass = ctx.cumulative_pass_nr();
     ctx.data_mut(|d| d.insert_temp(sub_key.with(("level-rect", depth)), (screen, pass)));
-    // A drop-down list taller than its room scrolls; a menu never does.
+    // A long queue submenu scrolls independently of the menu that opened it.
     let scrolls = full.y > size.y;
-    let mut list = anchor.map(|_| {
-        let last = ctx.data(|d| d.get_temp(ListScroll::key(sub_key)));
+    let parent_row = parent.and_then(|_| ctx.data(|d| d.get_temp::<usize>(sub_key)));
+    let scroll_key = ListScroll::key(sub_key, parent_row);
+    let mut list = (anchor.is_some() || scrolls).then(|| {
+        let last = ctx.data(|d| d.get_temp(scroll_key));
         ListScroll::for_pass(last, entries, kb, size.y, full.y, pass)
     });
     if depth == 1 {
@@ -2527,6 +2533,8 @@ fn popup_level_in<C: Clone>(
             POPUP_BG(),
         );
         let (rows, bar) = level_columns(view, inset, scrolls);
+        // Separators, shortcut labels and submenu arrows end before the scroll bar.
+        let trail = o.x + w - if scrolls { scrollbar::THICK } else { 0.0 };
         // Whether a release chooses the row under it. A list opens as the press on its box is
         // released, and may cover the box: that release is not the list's.
         let mut chooses = true;
@@ -2540,7 +2548,7 @@ fn popup_level_in<C: Clone>(
                 list.at = list.at.clamp(0.0, full.y - size.y);
                 scrollbar::bar(
                     ui,
-                    sub_key.with("list-bar"),
+                    scroll_key.with("list-bar"),
                     bar,
                     true,
                     full.y,
@@ -2594,7 +2602,7 @@ fn popup_level_in<C: Clone>(
                     &painter,
                     o.x + 9.0,
                     y + 4.0,
-                    o.x + w - 10.0,
+                    trail - 10.0,
                     y + 4.0,
                     POPUP_SEP(),
                 );
@@ -2761,7 +2769,7 @@ fn popup_level_in<C: Clone>(
             if let Some(k) = keys {
                 winui::text_right(
                     &painter,
-                    o.x + w - 24.0,
+                    trail - 24.0,
                     y + 14.0,
                     &key_label(k),
                     TEXT_DISABLED_MENU(),
@@ -2823,9 +2831,9 @@ fn popup_level_in<C: Clone>(
                     // At the trailing edge, pointing where the submenu opens.
                     painter.line(
                         vec![
-                            pos2(winui::mx(o.x + w - 20.5), y + 7.5),
-                            pos2(winui::mx(o.x + w - 16.5), y + 11.5),
-                            pos2(winui::mx(o.x + w - 20.5), y + 15.5),
+                            pos2(winui::mx(trail - 20.5), y + 7.5),
+                            pos2(winui::mx(trail - 16.5), y + 11.5),
+                            pos2(winui::mx(trail - 20.5), y + 15.5),
                         ],
                         Stroke::new(1.2, glyph),
                     );
@@ -2885,8 +2893,7 @@ fn popup_level_in<C: Clone>(
             y += SLOT;
         }
         if let Some(list) = list {
-            ui.ctx()
-                .data_mut(|d| d.insert_temp(ListScroll::key(sub_key), list));
+            ui.ctx().data_mut(|d| d.insert_temp(scroll_key, list));
         }
         #[cfg(windows)]
         if !in_window && !crate::win32::windows_11() {
@@ -4371,11 +4378,11 @@ mod tests {
             crate::scale::work_area(&ctx, pos2(100.0, 100.0)).expect("X11 monitor work area");
         let size = vec2(250.0, 400.0).min(area.size() * 0.5);
         let at = area.max - vec2(5.0, 5.0);
-        let placed = super::place_menu(&ctx, at, size, None);
+        let (placed, _) = super::place_menu(&ctx, at, size, None, false);
         assert!(area.contains_rect(Rect::from_min_size(placed, size)));
         assert!(placed.y < at.y, "opens above the click");
         let parent = Rect::from_min_size(at - vec2(100.0, 50.0), vec2(100.0, 50.0));
-        let placed = super::place_menu(&ctx, at, size, Some(parent));
+        let (placed, _) = super::place_menu(&ctx, at, size, Some(parent), false);
         assert!(area.contains_rect(Rect::from_min_size(placed, size)));
         // Interface scale: physical monitor coordinates must be converted into egui points.
         ctx.set_pixels_per_point(2.0);
@@ -4384,7 +4391,7 @@ mod tests {
         assert_eq!(scaled, Rect::from_min_max(area.min / 2.0, area.max / 2.0));
         let at = scaled.max - vec2(5.0, 5.0);
         let size = size / 2.0;
-        let placed = super::place_menu(&ctx, at, size, None);
+        let (placed, _) = super::place_menu(&ctx, at, size, None, false);
         assert!(scaled.contains_rect(Rect::from_min_size(placed, size)));
     }
 
@@ -5094,6 +5101,7 @@ mod tests {
     /// drawn in it ([`super::popup_level_in`]): 1326 points of rows in 592.
     struct LongList {
         ctx: egui::Context,
+        kind: MenuKind,
         entries: Vec<MenuEntry<usize>>,
         sub_key: egui::Id,
         t: f64,
@@ -5109,6 +5117,7 @@ mod tests {
             ctx.enable_accesskit();
             Self {
                 ctx,
+                kind: MenuKind::List,
                 entries: (0..60)
                     .map(|i| {
                         MenuEntry::Radio(super::label(&format!("row {i}")), i, true, i == chosen)
@@ -5138,7 +5147,7 @@ mod tests {
                     super::keyboard(ui.ctx(), &self.entries, self.sub_key, false);
                     super::popup_level_in(
                         ui.ctx(),
-                        MenuKind::List,
+                        self.kind,
                         "t-long",
                         Self::BOX.left_bottom(),
                         None,
@@ -5231,6 +5240,62 @@ mod tests {
             source: egui::MouseWheelSource::Wheel,
             modifiers: Default::default(),
         }
+    }
+
+    /// A queue menu can outgrow the work area whether opened directly or as a submenu (#4015).
+    #[test]
+    fn a_long_queue_menu_scrolls_to_its_last_row() {
+        let mut menu = LongList::new(0);
+        menu.kind = MenuKind::Context;
+        menu.open();
+        assert!(menu.view().height() <= 600.0);
+        assert!(!menu.shown().contains(&59));
+        let p = menu.middle();
+        menu.pass(vec![egui::Event::PointerMoved(p)]);
+        for _ in 0..60 {
+            menu.pass(vec![wheel(1.0)]);
+        }
+        for _ in 0..30 {
+            menu.pass(vec![]);
+        }
+        assert!(menu.shown().contains(&59));
+        let (t, b) = menu.told(59).unwrap();
+        let row = pos2(p.x, (t + b) * 0.5);
+        menu.pass(vec![egui::Event::PointerMoved(row), button(row, true)]);
+        menu.pass(vec![button(row, false)]);
+        assert_eq!(menu.chosen, Some(59));
+    }
+
+    #[test]
+    fn a_queue_submenu_follows_end_without_scrolling_its_parent() {
+        let mut menu = LongList::new(0);
+        menu.kind = MenuKind::Bar;
+        let children = std::mem::take(&mut menu.entries);
+        menu.entries.push(MenuEntry::Sub("Queues", true, children));
+        menu.ctx.data_mut(|d| {
+            d.insert_temp(menu.sub_key, 0usize);
+            d.insert_temp(menu.sub_key.with("kb"), (Some(0usize), Some(0usize)));
+        });
+        menu.open();
+        let parent = menu.view();
+        menu.pass(vec![key(egui::Key::End, egui::Modifiers::NONE)]);
+        let sub = menu
+            .ctx
+            .data(|d| d.get_temp::<Rect>(menu.sub_key.with("sub-rect")))
+            .unwrap();
+        assert!(sub.height() <= 600.0);
+        assert_eq!(menu.view(), parent);
+        let last = egui::Id::unique(("menu-item", "t-long", 1usize, 59usize)).accesskit_id();
+        let (_, node) = menu
+            .update
+            .as_ref()
+            .unwrap()
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == last)
+            .unwrap();
+        let bounds = node.bounds().unwrap();
+        assert!(bounds.y0 >= sub.top() as f64 && bounds.y1 <= sub.bottom() as f64);
     }
 
     /// The list follows the keyboard's row when that row changes, and only then: the wheel

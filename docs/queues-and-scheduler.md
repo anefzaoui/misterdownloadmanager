@@ -22,6 +22,8 @@ You can add your own queues in the Scheduler, or with **Create new queue** in a 
 
 The **Q** column shows which downloads are in a queue. Under **Queues** in the categories pane, select a queue to see only its downloads.
 
+If the queue menu is taller than the screen, scroll with the wheel or drag the scroll bar. The arrow keys keep the highlighted queue in view. Press **Home** or **End** to reach the first or last queue.
+
 ### Start and stop a queue
 
 - **Start Queue** and **Stop Queue** on the toolbar start and stop the **Main download queue**. The arrow next to each button lists every queue.
