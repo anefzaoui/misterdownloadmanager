@@ -3831,11 +3831,15 @@ mod tests {
         let (host, rt) = (Host::new(None), tokio::runtime::Handle::current());
         *host.cell.lock().await = Some(pair.session.clone());
         let phase = || pair.session.stats(&pair.hash).ok().map(|s| s.phase);
+        // What the run said last: a wait that fails says it too (#4050).
+        let said = std::cell::RefCell::new(String::new());
         let within = async |clicks: i32, what: &str, done: &dyn Fn() -> bool| {
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
             while !done() {
                 let late = std::time::Instant::now() > deadline;
-                assert!(!late, "{clicks} clicks: not {what} but {:?}", phase());
+                let (phase, said) = (phase(), said.borrow());
+                assert!(!late, "{clicks} clicks: not {what} but {phase:?} {said}");
+                drop(said);
                 // sleep-ok: a pause between polls, under the deadline above
                 tokio::time::sleep(std::time::Duration::from_millis(10)).await;
             }
@@ -3885,7 +3889,12 @@ mod tests {
                 // Complete, started by hand to share: stopped, it leaves the session.
                 std::fs::copy(pair.tmp.path().join("source/a.bin"), &file).unwrap();
                 let run = start();
-                within(clicks, "shared", &|| run.snapshot().state == State::Done).await;
+                let shared = || {
+                    let s = run.snapshot();
+                    said.replace(format!("({:?}, error {:?})", s.state, s.error));
+                    s.state == State::Done
+                };
+                within(clicks, "shared", &shared).await;
                 run.cancel();
                 within(clicks, "out of the session", &|| phase().is_none()).await;
             }
