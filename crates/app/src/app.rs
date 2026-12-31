@@ -8941,6 +8941,9 @@ impl App {
         if self.hidden {
             crate::unix::macos_show_in_dock(true);
         }
+        #[cfg(all(target_os = "macos", not(test)))]
+        let away = self.hidden
+            || crate::unix::macos_window_miniaturized(crate::MAIN_TITLE) == Some(true);
         #[cfg(target_os = "linux")]
         let was_hidden = self.hidden;
         self.hidden = false;
@@ -8954,6 +8957,12 @@ impl App {
         });
         for back in shown_again(cfg!(target_os = "macos")) {
             ctx.send_viewport_cmd(back);
+        }
+        // macOS: the commands above left it in the Dock when MDM was started again (seen on
+        // GitHub's Macs): AppKit is asked itself, as the menu bar icon and the shortcut do.
+        #[cfg(all(target_os = "macos", not(test)))]
+        if away && !crate::offscreen() {
+            crate::unix::macos_activate_and_show();
         }
         // X11 and XWayland: the window manager forgot the window was maximized when it was taken
         // out of the window list (EWMH drops a withdrawn window's state; KDE Plasma and GNOME
