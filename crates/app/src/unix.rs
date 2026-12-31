@@ -6785,6 +6785,20 @@ pub fn macos_system_dark() -> Option<bool> {
     }
 }
 
+/// macOS: whether another app is the active one now (Cmd+Tab, the Dock, a click on its window);
+/// false off the main thread.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_another_app_active() -> bool {
+    use objc2::msg_send;
+    use objc2::runtime::Bool;
+    ns_app().is_some_and(|app| {
+        // SAFETY: on the main thread (`ns_app`); reads whether the application is active.
+        let active: Bool = unsafe { msg_send![app, isActive] };
+        !active.as_bool()
+    })
+}
+
 /// macOS: whether `NSApplication.sharedApplication` is currently the active foreground app with a
 /// visible, non-minimized titled window (#558).
 #[cfg(target_os = "macos")]
@@ -7779,6 +7793,7 @@ mod macos_focus_tests {
     fn appkit_off_the_main_thread_does_nothing() {
         std::thread::spawn(|| {
             assert!(super::ns_app().is_none());
+            assert!(!super::macos_another_app_active());
             super::macos_activate_app();
             super::macos_unhide_app();
             super::macos_hide_window();
