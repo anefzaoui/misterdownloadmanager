@@ -9482,7 +9482,7 @@ impl App {
             if let Some(at) = ctx.data(|d| d.get_temp::<Instant>(id))
                 && at.elapsed() >= Duration::from_secs(1)
             {
-                ctx.data_mut(|d| d.remove_temp::<Instant>(id));
+                ctx.data_mut(|d| d.remove::<Instant>(id));
                 tracing::info!(
                     "shown again, a moment later: {}",
                     crate::unix::macos_main_window_state()

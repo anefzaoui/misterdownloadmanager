@@ -7506,7 +7506,7 @@ pub fn macos_window_miniaturized(title: &str) -> Option<bool> {
 
 /// macOS: how the main window and MDM stand, for the log: whether the window is in the Dock and
 /// ordered in, and whether the app is hidden and active.
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(test)))]
 #[allow(unsafe_code)]
 pub fn macos_main_window_state() -> String {
     use objc2::msg_send;
