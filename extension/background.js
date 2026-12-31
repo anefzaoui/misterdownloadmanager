@@ -83,11 +83,13 @@ function hostProblem(error) {
 // ran; "Native host has exited.": it stopped before it answered). They name no address.
 const browserWords = (error) => String((error && error.message) || error || "").trim().slice(0, 300);
 
-// `message` as it goes to the host: with the browser and the extension's version.
+// `message` as it goes to the host: with the browser and the extension's version, and without the
+// half an emoji leaves where a text was cut inside it: the host refuses the whole message for one.
 async function stamped(message) {
   const app = await APP_NAME;
   const brands = app ? [...BRANDS, app] : BRANDS;
-  return { ...message, userAgent: navigator.userAgent, brands, v: VERSION };
+  const sent = { ...message, userAgent: navigator.userAgent, brands, v: VERSION };
+  return JSON.parse(JSON.stringify(sent, (_, v) => (typeof v === "string" ? v.replace(/\p{Surrogate}/gu, "") : v)));
 }
 
 // A message to this computer's MDM, through its host: only ever this computer's, whatever "Send
@@ -190,7 +192,10 @@ async function sendDownload(kind, message) {
       let toSend = [];
       let leftOut = 0;
       if (isSingle) {
-        toSend = [message.url];
+        // A video's own plain file (#703, `direct`): the file; `url` is the page it is on. On
+        // Drive that page is the file to MDM, and `src` only the player's passing stream of it.
+        const drive = isDrive(message.url) && isDriveFile(message.url);
+        toSend = [(message.direct && !drive && message.src) || message.url];
       } else {
         const r = await currentRules();
         const patterns = typePatterns(r ? r.types : DEFAULT_TYPES);
@@ -1186,11 +1191,32 @@ function addressMatches(pattern, url) {
   return wildcard(p, p.includes("://") ? url : url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, ""));
 }
 
+// A site of Options' list, as typed, in the form an address's host has (mdm_ipc::capture::site_name):
+// lower case, without a pasted address's scheme, port and path or the root's dot, and a name in its
+// own script in punycode. A part holding a `*` stays as typed.
+function siteName(typed) {
+  const site = typed.trim().toLowerCase().replace(/^[^/]*:\/\//, "").split("/")[0].replace(/^([^:*]*):\d*$/, "$1").replace(/\.+$/, "");
+  return site
+    .split(".")
+    .map((part) => {
+      if (!/[^\x00-\x7f]/.test(part) || /[*:@?#\\]/.test(part)) return part;
+      try {
+        const name = new URL(`http://${part}`).hostname;
+        // Not one that turns into only dots, digits or a `*`: `*.。` would be every site.
+        return /[*%]|^[\d.]+$/.test(name) ? part : name;
+      } catch {
+        return part;
+      }
+    })
+    .join(".")
+    .replace(/\.+$/, "");
+}
+
 // A site pattern against `host`, as the app reads one (mdm_ipc::capture::panel_site_matches):
 // `*` matches anything (#759), and `*.example.com` the domain too; `example.com.` (the root's
 // dot) is `example.com`.
 function siteMatches(host, pattern) {
-  const p = pattern.trim().toLowerCase().replace(/^[^/]*:\/\//, "").split("/")[0].replace(/\.+$/, "");
+  const p = siteName(pattern);
   if (!p) return false;
   host = String(host).toLowerCase().replace(/\.+$/, "");
   return (p.startsWith("*.") && wildcard(p.slice(2), host)) || wildcard(p, host);
@@ -1199,7 +1225,7 @@ function siteMatches(host, pattern) {
 // Whether `host` is on a site of Options' list (mdm_ipc::capture::site_listed): a name without
 // `*` takes its subdomains too, as the Download panels' list does (#1049).
 function siteListed(r, host) {
-  return r.excludedSites.split(/\s+/).some((p) => p && (siteMatches(host, p) || (!p.startsWith("*") && siteMatches(host, `*.${p}`))));
+  return r.excludedSites.split(/\s+/).map(siteName).some((p) => p && (siteMatches(host, p) || (!p.startsWith("*") && siteMatches(host, `*.${p}`))));
 }
 
 // Which of Options' lists leaves `url` to the browser: "site", "address", or "" (neither).
@@ -1608,8 +1634,9 @@ const headerOf = (d, name) => ((d.responseHeaders || []).find((h) => h.name.toLo
 // Infer extension and language code from a subtitle URL and its Content-Type.
 function subMeta(url, mime) {
   const cleanMime = String(mime || "").split(";")[0].trim().toLowerCase();
-  const extMatch = /\.([a-z0-9]{2,5})$/i.exec(pathOf(url));
-  const ext = (extMatch ? extMatch[1].toLowerCase() : SUB_TYPE_EXT[cleanMime] || "vtt").slice(0, 8);
+  // Only a subtitle's own extension: a script that serves one (`subtitle.php`) says its type.
+  const extMatch = SUB_EXT.exec(pathOf(url).toLowerCase());
+  const ext = (extMatch ? extMatch[1] : SUB_TYPE_EXT[cleanMime] || "vtt").slice(0, 8);
   let lang = "";
   try {
     const u = new URL(url);
@@ -3019,7 +3046,9 @@ async function fileCookies(urls, ctx, pages) {
     } catch {
       return false;
     }
-    if (hosts.has(host) || hosts.size >= JAR_HOSTS_MAX) return false;
+    // Two addresses of one host are both asked: a cookie for https only, or for one folder, is
+    // listed for the one it belongs to alone.
+    if (!hosts.has(host) && hosts.size >= JAR_HOSTS_MAX) return false;
     hosts.add(host);
     return true;
   });
@@ -3880,6 +3909,9 @@ const OPENED = {
   WMV: ["video/x-ms-wmv"],
   AVI: ["video/x-msvideo", "video/avi"],
   MKV: ["video/x-matroska"],
+  WEBM: ["video/webm"],
+  FLAC: ["audio/flac", "audio/x-flac"],
+  OPUS: ["audio/opus"],
 };
 // Drive opens an inline PDF here for its Print command. Keep the response in the viewer
 // before Chromium can turn it into an attachment, and through the normal capture callbacks.
@@ -4119,9 +4151,10 @@ function headerText(value) {
   }
 }
 
-// {name, size, mime, opened} when this answer to a page load becomes a download (or is one of
-// the files Options take though the browser would open them), else null: a page, a picture, a
-// redirect, an error, a piece of a file.
+// {name, typed, size, mime, opened} when this answer to a page load becomes a download (or is one
+// of the files Options take though the browser would open them), else null: a page, a picture, a
+// redirect, an error, a piece of a file. `typed`: the name with its answer's type, for an address
+// that says none (`/dl/12345`, `download.php`), else "".
 function answerFile(d) {
   const code = d.statusCode || 0;
   if (code < 200 || code > 299 || code === 204 || code === 205 || code === 206) return null;
@@ -4134,7 +4167,8 @@ function answerFile(d) {
   // No type: the browser guesses from the bytes (a page, mostly); a download it becomes is
   // still seen by onCreated.
   if (!attachment && !opened && (!mime || SHOWN.test(mime))) return null;
-  let name = dispositionName(headerText(cd));
+  const given = dispositionName(headerText(cd));
+  let name = given;
   if (!name) {
     try {
       name = decodeURIComponent(pathOf(d.url).split("/").pop() || "");
@@ -4143,12 +4177,14 @@ function answerFile(d) {
     }
   }
   name = name.split(/[\\/]/).pop() || "";
+  const type = !given && untyped(name) ? typeExtension(mime) : "";
+  const typed = type ? `${splitExtension(name)[0] || "download"}.${type}` : "";
   // As in the engine's coding::codings, identity leaves the length unchanged. A coding in
   // any Content-Encoding field makes the wire length unreliable for Options' minimum size.
   const coded = headers.some((h) => h.name.toLowerCase() === "content-encoding"
     && (h.value || "").split(",").some((part) => part.trim() && part.trim().toLowerCase() !== "identity"));
   const size = coded ? 0 : Number(get("content-length")) || 0;
-  return { name, size, mime, opened };
+  return { name, typed, size, mime, opened };
 }
 
 // The page loads decided here (by their first and last addresses, two minutes): the download
@@ -4197,13 +4233,20 @@ async function headersReceived(d) {
   forget(decided, 120000);
   decided.set(d.url, { at: Date.now() });
   decided.set(first, { at: Date.now() });
-  const c = await candidate(item, d.url).catch(() => null);
+  let c = await candidate(item, d.url).catch(() => null);
+  // Its address says no type Options list: its answer's may be one.
+  let guessed = false;
+  if (c && c.left === "file-type" && file.typed) {
+    const by = await candidate({ ...item, filename: file.typed }, d.url).catch(() => null);
+    guessed = Boolean(by && !by.left);
+    if (guessed) c = by;
+  }
   if (!c || c.left) {
     // A file the browser opens stays a page: there is no download to say anything about.
     if (!file.opened) leftAlone(c, item, d.url);
     return {};
   }
-  const taken = await offer(item, d.url, c.name).catch(() => false);
+  const taken = await offer(item, d.url, c.name, guessed).catch(() => false);
   if (!taken) return {};
   // A frame's or an <embed>'s file leaves its page where it is.
   if (d.type === "main_frame") closeDownloadTab(d.tabId, [first, d.url]).catch(() => {});
@@ -4678,7 +4721,10 @@ async function menuClicked(info, tab) {
     }
     // ftp links too: browsers no longer download them, MDM does.
     if (!url || !/^(https?|ftps?|ftpes):/i.test(url)) return;
-    const reply = await handOff({ url, referrer: info.pageUrl, page: info.pageUrl, incognito, storeId, explicit: true });
+    // The document it was clicked in, which the browser would name as the referrer: a frame's own
+    // address (none of its own, about:srcdoc: the page's).
+    const referrer = isWeb(info.frameUrl) ? info.frameUrl : info.pageUrl;
+    const reply = await handOff({ url, referrer, page: info.pageUrl, incognito, storeId, explicit: true });
     if (!reply.ok) explain(reply.why);
     return;
   }
