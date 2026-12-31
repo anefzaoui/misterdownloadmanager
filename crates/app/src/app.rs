@@ -7207,6 +7207,7 @@ impl App {
         let Some(url) = url else {
             if !cmd.start_queue {
                 // A plain second launch brings the window to the front, as IDM does.
+                tracing::info!("started again: the main window is asked for");
                 self.show_window(ctx);
             }
             return;
@@ -8962,7 +8963,15 @@ impl App {
         // GitHub's Macs): AppKit is asked itself, as the menu bar icon and the shortcut do.
         #[cfg(all(target_os = "macos", not(test)))]
         if away && !crate::offscreen() {
+            let before = crate::unix::macos_main_window_state();
             crate::unix::macos_activate_and_show();
+            tracing::info!(
+                "shown again: {before}; then {}",
+                crate::unix::macos_main_window_state()
+            );
+            // And a moment later, what became of it (`tick`).
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique("shown-again"), Instant::now()));
+            ctx.request_repaint_after(Duration::from_secs(1));
         }
         // X11 and XWayland: the window manager forgot the window was maximized when it was taken
         // out of the window list (EWMH drops a withdrawn window's state; KDE Plasma and GNOME
@@ -9467,6 +9476,19 @@ impl App {
         // the tray, never minimized (an idle app runs no frame while minimized: it wouldn't see).
         #[cfg(windows)]
         let minimize = crate::win32::main_minimize_to_tray(ctx, wanted);
+        #[cfg(all(target_os = "macos", not(test)))]
+        {
+            let id = egui::Id::unique("shown-again");
+            if let Some(at) = ctx.data(|d| d.get_temp::<Instant>(id))
+                && at.elapsed() >= Duration::from_secs(1)
+            {
+                ctx.data_mut(|d| d.remove_temp::<Instant>(id));
+                tracing::info!(
+                    "shown again, a moment later: {}",
+                    crate::unix::macos_main_window_state()
+                );
+            }
+        }
         // Elsewhere: on the change to minimized (brought back, the window may still read
         // minimized for a frame or two). It is seen at the next frame the app runs; macOS doesn't
         // report it at all while running (egui#3494), so there Minimize stays in the Dock.

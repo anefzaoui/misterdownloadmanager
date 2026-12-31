@@ -159,11 +159,11 @@ wn_title_bars() {
     else
       check FAIL "windows: the window resizes from its corner (${w2}x$h2, then ${w}x$h)"
     fi
-    # Moved by its bar.
-    mt drag "$((x + w / 2))" "$((y + 16))" "$((x + w / 2 + 40))" "$((y - 24))"; sleep 1.5
+    # Moved by its bar, down: on a small screen the window is right under the menu bar.
+    mt drag "$((x + w / 2))" "$((y + 16))" "$((x + w / 2 + 40))" "$((y + 56))"; sleep 1.5
     read -r x2 y2 w2 h2 < <(bounds "$MAIN")
     # A drag begins some points after the press.
-    if [ "$((x2 - x))" -ge 20 ] && [ "$((y - y2))" -ge 15 ] && [ "${w2}x$h2" = "${w}x$h" ]; then
+    if [ "$((x2 - x))" -ge 20 ] && [ "$((y2 - y))" -ge 15 ] && [ "${w2}x$h2" = "${w}x$h" ]; then
       check PASS "windows: the window moves by its bar ($((x2 - x)),$((y2 - y)))"
     else
       check FAIL "windows: the window moves by its bar ($((x2 - x)),$((y2 - y)) ${w2}x$h2, was ${w}x$h)"

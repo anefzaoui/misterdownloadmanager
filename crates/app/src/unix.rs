@@ -7504,6 +7504,41 @@ pub fn macos_window_miniaturized(title: &str) -> Option<bool> {
     Some(mini.as_bool())
 }
 
+/// macOS: how the main window and MDM stand, for the log: whether the window is in the Dock and
+/// ordered in, and whether the app is hidden and active.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_main_window_state() -> String {
+    use objc2::msg_send;
+    use objc2::runtime::Bool;
+    let win = macos_titled_window(crate::MAIN_TITLE);
+    // SAFETY: on the main thread (`ns_app`, `macos_titled_window`); only reads.
+    unsafe {
+        let Some(app) = ns_app() else {
+            return "not on the main thread".into();
+        };
+        let hidden: Bool = msg_send![app, isHidden];
+        let active: Bool = msg_send![app, isActive];
+        let window = match win {
+            Some(win) => {
+                let mini: Bool = msg_send![win, isMiniaturized];
+                let visible: Bool = msg_send![win, isVisible];
+                format!(
+                    "in the Dock {}, ordered in {}",
+                    mini.as_bool(),
+                    visible.as_bool()
+                )
+            }
+            None => "not found".into(),
+        };
+        format!(
+            "window {window}; app hidden {}, active {}",
+            hidden.as_bool(),
+            active.as_bool()
+        )
+    }
+}
+
 /// macOS: MDM's titled window named `title` (`[NSApp windows]`, its title compared as
 /// [`crate::i18n::os_text`] gives it), or None: no such window, or off the main thread.
 #[cfg(target_os = "macos")]
