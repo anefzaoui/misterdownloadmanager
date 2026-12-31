@@ -11,6 +11,7 @@
 use super::*;
 use crate::app::phone::Ico;
 use crate::app::phoneoptions::{FormKind, MoreEdit, MoreTap};
+use crate::direction::Layout;
 use crate::phonekit::{self as kit, Bar, Dialog, DialogOut, Form, Nav, Row, Trailing};
 
 /// A category of the phone's Settings.
@@ -162,6 +163,8 @@ enum Edit {
     StopAt,
     /// What happens to a finished torrent at a limit.
     StopThen,
+    /// #2741: Look → Layout direction.
+    Direction,
 }
 
 /// A settings page (one [`Section`]), with the dialog or form open over it.
@@ -337,6 +340,7 @@ const SEARCHED: &[(Option<Section>, &str)] = &[
     ),
     (Some(Section::Appearance), "Look"),
     (Some(Section::Appearance), "Dark"),
+    (Some(Section::Appearance), "Layout direction"),
     (Some(Section::Transfer), crate::settingsio::EXPORT_FILE),
     (Some(Section::Transfer), crate::settingsio::COPY_TEXT),
     (Some(Section::Transfer), crate::settingsio::IMPORT_FILE),
@@ -524,9 +528,7 @@ impl App {
         };
         let out = kit::app_bar(ui, bar, egui::Id::unique("phone-settings-bar"), &spec);
         // Back leaves the search first (the app's Back reaches this page as Escape).
-        let back = searching
-            && (out.nav
-                || ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)));
+        let back = searching && (out.nav || (!kit::covered(ui.ctx()) && kit::take_back(ui.ctx())));
         if out.action == Some(0) && !searching {
             query = Some(String::new());
         }
@@ -718,6 +720,14 @@ impl App {
                             .collect(),
                         Some(crate::torrentdlg::encryption_index(s.torrent_encryption)),
                     ),
+                    Edit::Direction => Dialog::choice(
+                        crate::i18n::t("Layout direction"),
+                        Layout::ALL
+                            .iter()
+                            .map(|l| crate::i18n::t(l.label()).to_owned())
+                            .collect(),
+                        Layout::ALL.iter().position(|l| *l == s.layout_direction),
+                    ),
                     Edit::Duplicate => Dialog::choice(
                         crate::i18n::t(DUPLICATE_TITLE),
                         DUPLICATE
@@ -792,6 +802,12 @@ impl App {
                     } else {
                         crate::torrents::ShareEnd::Stop
                     };
+                    self.phone_apply(new);
+                } else if edit == Edit::Direction
+                    && let Some(layout) = Layout::ALL.get(k)
+                {
+                    new.layout_direction = *layout;
+                    crate::direction::set(*layout);
                     self.phone_apply(new);
                 }
                 true
@@ -868,7 +884,11 @@ impl App {
                         }
                         None => Err(range(1, 1_000_000)),
                     },
-                    Edit::Duplicate | Edit::Encryption | Edit::StopAt | Edit::StopThen => Ok(()),
+                    Edit::Duplicate
+                    | Edit::Encryption
+                    | Edit::StopAt
+                    | Edit::StopThen
+                    | Edit::Direction => Ok(()),
                 };
                 match ok {
                     Ok(()) => {
@@ -1362,6 +1382,11 @@ impl App {
             }
             Section::Appearance => {
                 tap = theme_cards(ui, &s).map_or(Tap::None, Tap::Theme);
+                let row = Row::new(crate::i18n::t("Layout direction"))
+                    .summary(crate::i18n::t(s.layout_direction.label()));
+                if kit::row(ui, id("layout-direction"), &row).clicked() {
+                    tap = Tap::Open(Edit::Direction);
+                }
             }
             // MDM itself: the desktop's About window and Help menu's links, as one page.
             Section::About => self.about_rows(ui),
@@ -1454,7 +1479,7 @@ impl App {
             t.on_surface_variant,
             1.8,
         );
-        let text_rect = if crate::i18n::rtl() {
+        let text_rect = if crate::direction::mirrored() {
             egui::Rect::from_min_max(
                 field.min + egui::vec2(16.0, 0.0),
                 pos2(field.max.x - 52.0, field.max.y),
@@ -1476,7 +1501,7 @@ impl App {
                         .color(t.on_surface_variant),
                 )
                 .align(egui::Align2([
-                    if crate::i18n::rtl() {
+                    if crate::direction::mirrored() {
                         egui::Align::RIGHT
                     } else {
                         egui::Align::LEFT
