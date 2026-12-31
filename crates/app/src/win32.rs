@@ -1533,11 +1533,7 @@ unsafe fn size_to_client_with_excess(
     client: [i32; 2],
     excess: [i32; 2],
 ) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetClientRect, GetWindowRect, IsIconic, IsZoomed,
-    };
-    // SAFETY: (the caller's) our own window, on its thread; the rectangles are locals written
-    // during the calls.
+    // SAFETY: (the caller's) our own window, on its thread; the rectangle is a local.
     unsafe {
         let mut rc = RECT {
             left: 0,
@@ -1555,6 +1551,23 @@ unsafe fn size_to_client_with_excess(
             (rc.bottom - rc.top - excess[1]).max(1),
             SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
         );
+        correct_client(hwnd, client);
+    }
+}
+
+/// Our window `hwnd` made larger or smaller by what its client, as it is now, is short of or over
+/// `client` pixels: measured, whatever frame it has. Not while minimized or maximized, whose
+/// client isn't the window's own size.
+///
+/// # Safety
+/// `hwnd` is a window of this thread.
+unsafe fn correct_client(hwnd: HWND, client: [i32; 2]) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, GetWindowRect, IsIconic, IsZoomed,
+    };
+    // SAFETY: (the caller's) our own window, on its thread; the rectangles are locals written
+    // during the calls.
+    unsafe {
         if IsIconic(hwnd) != 0 || IsZoomed(hwnd) != 0 {
             return;
         }
@@ -1907,6 +1920,105 @@ pub fn drawn_frame(title: &str, on: bool) -> Option<isize> {
         forget_caption(hwnd as isize);
     }
     Some(hwnd as isize)
+}
+
+/// The size the main window was made with at this start, before a title bar we draw replaced the
+/// system's ([`start_size`]), in pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StartSize {
+    /// Its client, not maximized: what the app saves as its size.
+    client: [i32; 2],
+    /// The whole window then, the system's title bar and frame round that client.
+    outer: [i32; 2],
+}
+
+/// What is to be done about a [`StartSize`] now ([`StartSize::step`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StartStep {
+    /// The window is at the size it was made with: its client is put right.
+    Correct,
+    /// Maximized, minimized, snapped or being dragged: it may come back to that size.
+    Wait,
+    /// The person gave it another size: that one is kept.
+    Done,
+}
+
+impl StartSize {
+    /// The window being `outer` pixels, and going back to `normal` when restored; `settled`: not
+    /// maximized, minimized or being dragged.
+    fn step(self, outer: [i32; 2], normal: [i32; 2], settled: bool) -> StartStep {
+        if normal != self.outer {
+            StartStep::Done
+        } else if settled && outer == normal {
+            StartStep::Correct
+        } else {
+            StartStep::Wait
+        }
+    }
+}
+
+/// The whole size of our window `hwnd` when it isn't maximized, minimized or snapped.
+///
+/// # Safety
+/// `hwnd` is a window of this process.
+unsafe fn normal_size(hwnd: HWND) -> Option<[i32; 2]> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT};
+    // SAFETY: (the caller's) our own window; the placement is a local with its length set.
+    unsafe {
+        let mut p: WINDOWPLACEMENT = zeroed();
+        p.length = size_of::<WINDOWPLACEMENT>() as u32;
+        if GetWindowPlacement(hwnd, &mut p) == 0 {
+            return None;
+        }
+        let r = p.rcNormalPosition;
+        Some([r.right - r.left, r.bottom - r.top])
+    }
+}
+
+/// The [`StartSize`] of our window titled `title`, still in the system's title bar and frame, as
+/// winit made it, maximized too: the client is what its styles' frame leaves of the window.
+pub fn start_size(title: &str) -> Option<StartSize> {
+    let hwnd = find_own_window(title)?;
+    // SAFETY: queries on our own window; the rectangle is a local.
+    unsafe {
+        let outer = normal_size(hwnd)?;
+        let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        let mut f: RECT = zeroed();
+        adjust_window_rect_for_window(hwnd, &mut f, style, ex);
+        let client = [outer[0] - (f.right - f.left), outer[1] - (f.bottom - f.top)];
+        (client[0] > 0 && client[1] > 0).then_some(StartSize { client, outer })
+    }
+}
+
+/// The client of our window `window` made the size it had at the start again, its top left staying
+/// where it is ([`correct_client`]); true once there is nothing left to do. For the main window
+/// with a title bar we draw: it is made with the system's title bar and frame round the size it
+/// had, and [`drawn_frame`] then gives their place to the client. Left so, the client was a title
+/// bar taller and a frame wider, that was saved as its size, and the next start added them again.
+/// Started maximized, that waits until it is first restored.
+pub fn keep_start_size(window: isize, start: StartSize) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsIconic, IsZoomed};
+    let hwnd = window as HWND;
+    // SAFETY: our own window, on its thread; the rectangle is a local.
+    unsafe {
+        let mut w: RECT = zeroed();
+        let Some(normal) = normal_size(hwnd) else {
+            return false;
+        };
+        if GetWindowRect(hwnd, &mut w) == 0 {
+            return false;
+        }
+        let settled = IsIconic(hwnd) == 0 && IsZoomed(hwnd) == 0 && !being_sized(crate::MAIN_TITLE);
+        match start.step([w.right - w.left, w.bottom - w.top], normal, settled) {
+            StartStep::Correct => {
+                correct_client(hwnd, start.client);
+                true
+            }
+            StartStep::Wait => false,
+            StartStep::Done => true,
+        }
+    }
 }
 
 /// Give our window titled `title`, whose title bar is drawn by us (winui::caption, #63), its fixed
@@ -4269,6 +4381,106 @@ mod caption_less_tests {
                 DestroyWindow(hwnd);
             }
         }
+    }
+
+    /// Five starts of the main window with a title bar we draw, each made at the size the last
+    /// one saved: the client keeps that size, with and without composition, whatever frame the
+    /// theme gives, at 100, 125 and 150 %. Without the last step it is a title bar taller at every
+    /// one of them.
+    #[test]
+    fn the_main_window_keeps_its_size_from_start_to_start() {
+        use crate::chromeapply::{Capabilities, DoubleClick, FrameApply, Shadow, Shape};
+        struct Composed;
+        impl Drop for Composed {
+            fn drop(&mut self) {
+                NO_COMPOSITION.with(|c| c.set(false));
+            }
+        }
+        let _composed = Composed;
+        let caps = Capabilities {
+            csd: true,
+            draws_frame: false,
+            border_over_client: [false; 4],
+            shape: Shape::Region,
+            shadow: Shadow::None,
+            system_resizes: true,
+            double_click: DoubleClick::Maximize,
+        };
+        let pal = &crate::palette::CLASSIC.light;
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        for plain in [false, true] {
+            NO_COMPOSITION.with(|c| c.set(plain));
+            let looks = [1.0, 1.25, 1.5]
+                .into_iter()
+                .flat_map(|zoom| crate::chromespec::PRESETS.map(|(name, look)| (zoom, name, look)));
+            for (zoom, name, look) in looks {
+                let chrome = crate::chromespec::Chrome::preset(look);
+                let f = FrameApply::new(chrome, pal, &caps, zoom, true, true);
+                let size = [930.0, 470.0].map(|v: f32| (v * zoom).round() as i32);
+                let mut saved = size;
+                for start in 0..5 {
+                    let title = format!("mdm start test {plain} {name} {}", std::process::id());
+                    let wide: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
+                    // SAFETY: a hidden off-screen window of this thread, destroyed below; the
+                    // rectangles are locals.
+                    unsafe {
+                        let hwnd = CreateWindowExW(
+                            WINIT_EX,
+                            class.as_ptr(),
+                            wide.as_ptr(),
+                            WINIT_MAIN,
+                            -20000,
+                            -20000,
+                            400,
+                            300,
+                            std::ptr::null_mut(),
+                            std::ptr::null_mut(),
+                            std::ptr::null_mut(),
+                            std::ptr::null(),
+                        );
+                        assert!(!hwnd.is_null());
+                        // As winit makes it: that client inside the system's title bar.
+                        correct_client(hwnd, saved);
+                        // The first frame (app.rs `drawn_caption`).
+                        let made = start_size(&title).unwrap();
+                        assert_eq!(made.client, saved);
+                        assert_eq!(drawn_frame(&title, true), Some(hwnd as isize));
+                        apply_frame(hwnd, &f);
+                        let client = || {
+                            let mut c: RECT = zeroed();
+                            assert_ne!(GetClientRect(hwnd, &mut c), 0);
+                            [c.right, c.bottom]
+                        };
+                        let grown = client();
+                        assert!(grown[1] > saved[1] + 10, "nothing to put right: {grown:?}");
+                        assert!(keep_start_size(hwnd as isize, made));
+                        // What the app saves as its size.
+                        saved = client();
+                        DestroyWindow(hwnd);
+                    }
+                    assert_eq!(
+                        saved, size,
+                        "{name} at {zoom}, start {start}, composition off: {plain}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A start maximized: the size waits for the window to be restored, not merely snapped to half
+    /// the screen or dragged off its top edge, and a size the person gave it since is theirs.
+    #[test]
+    fn a_maximized_start_gets_its_size_when_restored() {
+        let start = StartSize {
+            client: [930, 470],
+            outer: [946, 509],
+        };
+        let made = start.outer;
+        assert_eq!(start.step([1936, 1056], made, false), StartStep::Wait);
+        assert_eq!(start.step([974, 1047], made, true), StartStep::Wait);
+        assert_eq!(start.step(made, made, false), StartStep::Wait);
+        assert_eq!(start.step(made, made, true), StartStep::Correct);
+        assert_eq!(start.step([700, 400], [700, 400], true), StartStep::Done);
     }
 }
 
