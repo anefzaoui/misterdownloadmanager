@@ -2205,6 +2205,8 @@ pub struct Download {
     shared: Arc<Shared>,
     cancel: CancellationToken,
     task: tokio::task::JoinHandle<Result<Outcome, Error>>,
+    /// What `task` ended with, once [`Download::ended`] has seen it.
+    ended: Option<Result<Result<Outcome, Error>, tokio::task::JoinError>>,
 }
 
 impl Download {
@@ -2421,6 +2423,7 @@ impl Download {
             shared,
             cancel,
             task,
+            ended: None,
         }
     }
 
@@ -2484,8 +2487,20 @@ impl Download {
         }
     }
 
-    pub async fn wait(self) -> Result<Outcome, Error> {
-        match self.task.await {
+    /// Wait until the download has ended, however it did; [`Download::wait`] then has the outcome
+    /// at once. Dropped before the end (in a `select!`), nothing is lost.
+    pub async fn ended(&mut self) {
+        if self.ended.is_none() {
+            self.ended = Some((&mut self.task).await);
+        }
+    }
+
+    pub async fn wait(mut self) -> Result<Outcome, Error> {
+        let ended = match self.ended.take() {
+            Some(ended) => ended,
+            None => self.task.await,
+        };
+        match ended {
             Ok(r) => r,
             Err(e) if e.is_cancelled() => Err(Error::Cancelled),
             Err(e) => std::panic::resume_unwind(e.into_panic()),

@@ -3190,18 +3190,22 @@ fn build_headers_with(
 
 /// Print progress until the download ends; Ctrl+C pauses it (state is saved). `json`: one
 /// `progress` line per tick, then `done` or `paused`.
-async fn watch(dl: Download, json: bool) -> anyhow::Result<()> {
+async fn watch(mut dl: Download, json: bool) -> anyhow::Result<()> {
     let started = Instant::now();
     // The bytes a resumed download already has are not this run's: the first sample is the
     // baseline, or they are counted as downloaded in the first half second.
     let mut last = (Instant::now(), dl.snapshot().downloaded);
     let mut speed = 0.0;
     let mut tick = tokio::time::interval(Duration::from_millis(500));
+    // The end is seen when it comes, not at the next tick: a small file is done in a few
+    // milliseconds, and a script fetching many waits for each.
+    let mut ended = false;
     // The mirrors' events said so far (#1693).
     let mut said = 0u64;
     loop {
         tokio::select! {
             _ = tick.tick() => {}
+            _ = dl.ended() => ended = true,
             _ = tokio::signal::ctrl_c() => {
                 dl.cancel();
                 if !json {
@@ -3261,10 +3265,12 @@ async fn watch(dl: Download, json: bool) -> anyhow::Result<()> {
             );
             std::io::stdout().flush().ok();
         }
-        if !matches!(
-            s.state,
-            State::Probing | State::Downloading | State::Completing
-        ) {
+        if ended
+            || !matches!(
+                s.state,
+                State::Probing | State::Downloading | State::Completing
+            )
+        {
             break;
         }
     }
