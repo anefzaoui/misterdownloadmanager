@@ -2360,6 +2360,8 @@
 	Download Now	Download Now
 #. text in galleryphone.rs; text in torrentphone.rs; text in videophone.rs
 	Download now	Download now
+#. text in a dialog box
+	Download only the damaged parts	Download only the damaged parts
 #. window title in the Options window
 #. window title: the download button the extension shows over videos
 	Download panels	Download panels
@@ -2388,6 +2390,8 @@
 	Download supported file-host links through these accounts	Download supported file-host links through these accounts
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Download the links in the clipboard (Add batch download from clipboard)	Download the links in the clipboard (Add batch download from clipboard)
+#. text in a dialog box
+	Download the whole file again	Download the whole file again
 #. text in phonebrowser.rs
 #. the phone's browser: Video found's sheet: download the page's video file itself, with MDM (no helper needed)
 	Download this file	Download this file
@@ -2714,7 +2718,7 @@
 #. text in a dialog box
 #. button, the Exit when done window's countdown (#2487): MDM exits at once
 	Exit now	Exit now
-#. text in the Checksum window
+#. text in the Checksum window; text in a dialog box
 	Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):	Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):
 #. message or event log entry in the main window
 #. event log entry: the user gave the checksum the file must have
@@ -5535,7 +5539,7 @@
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: reads settings copied as text from the clipboard, then shows what they change
 	Paste text	Paste text
-#. text in the Checksum window
+#. text in the Checksum window; tooltip (why a control is greyed) in a dialog box
 #. why Verify / OK is greyed in Verify checksum
 	Paste the checksum the download's page gives	Paste the checksum the download's page gives
 #. text in the Options window; text in phoneoptions.rs
@@ -6001,22 +6005,16 @@
 #. event log entry: a file or folder inside a torrent was renamed (Torrent → Files..., Rename); {name} its new name
 #. {name} = a file name (keep the braces as they are)
 	Renamed to {name}	Renamed to {name}
-#. button in a dialog box
-	Repair anyway	Repair anyway
 #. text in a dialog box
 	Repair download	Repair download
-#. button in a dialog box
-	Repair with unchecked bytes	Repair with unchecked bytes
 #. text in a dialog box
 	Repair {file}?	Repair {file}?
 #. text in the download list (sizes, speeds, status)
 	Repaired	Repaired
 #. text in the download list (sizes, speeds, status)
-	Repaired without checking every byte: damage may remain. Verify a checksum to confirm the file	Repaired without checking every byte: damage may remain. Verify a checksum to confirm the file
+	Repaired: the damaged parts were downloaded again, and the file matches its checksum	Repaired: the damaged parts were downloaded again, and the file matches its checksum
 #. text in the download list (sizes, speeds, status)
-	Repaired: every saved byte was downloaded again and verified	Repaired: every saved byte was downloaded again and verified
-#. text in the download list (sizes, speeds, status)
-	Repaired; the checksum verified the file	Repaired; the checksum verified the file
+	Repaired: the whole file was downloaded again	Repaired: the whole file was downloaded again
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
 	Replace asterisk to	Replace asterisk to
@@ -6235,8 +6233,6 @@
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 	Saved to {file}.	Saved to {file}.
-#. text in a dialog box
-	Saved: {saved}. Missing: {missing}. Safe repairs up to {total} again, verifying every saved byte and keeping none unchecked.	Saved: {saved}. Missing: {missing}. Safe repairs up to {total} again, verifying every saved byte and keeping none unchecked.
 #. text in a download's progress window
 #. a live stream's status: stopped, and what was recorded being made into the video file kept
 #. the trailing ... means it is still going on: keep it
@@ -8596,10 +8592,6 @@
 #. where a download's server is: not known (no address seen)
 #. where a download's server is: an address the location table doesn't place
 	unknown	unknown
-#. text in a dialog box
-	Unsafe repair keeps bytes it did not check. The file may stay damaged or mix two versions, and stays unverified unless a checksum verifies it. Repair anyway?	Unsafe repair keeps bytes it did not check. The file may stay damaged or mix two versions, and stays unverified unless a checksum verifies it. Repair anyway?
-#. text in a dialog box
-	Unsafe saves bandwidth: it fetches only detected damage and missing ranges, but may leave damage and marks the result unverified.	Unsafe saves bandwidth: it fetches only detected damage and missing ranges, but may leave damage and marks the result unverified.
 #. text in phonesystem.rs
 #. the phone's queue page: a failed download is tried again with no limit
 	Until it works	Until it works
@@ -8609,8 +8601,6 @@
 #. text in phone.rs
 #. the phone's Browser page, under "The browser is coming soon"
 	Until then, share a link from any browser to Mister Download Manager, or copy it and tap Add link.	Until then, share a link from any browser to Mister Download Manager, or copy it and tap Add link.
-#. text in the download list (sizes, speeds, status)
-	Unverified	Unverified
 #. button in the Options window; text in phoneoptions.rs
 #. button (short): move the account up the list (accounts are asked in the list's order)
 	Up	Up
@@ -8818,13 +8808,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Venezuela	Venezuela
-#. text in the download list (sizes, speeds, status)
-	Verified	Verified
 #. text in the Checksum window
 #. both verbs: Verify = check the file now; Close = close the window
 	Verify	Verify
-#. button in a dialog box
-	Verify all (safe)	Verify all (safe)
 #. window title in the Checksum window; text in the Checksum window; text in phonedl.rs
 	Verify checksum	Verify checksum
 #. text in the download list (sizes, speeds, status)
@@ -9019,6 +9005,8 @@
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Archives: a label before the list of where extracted files go
 	What an archive holds goes:	What an archive holds goes:
+#. text in a dialog box
+	What is on the disk ({saved}) doesn't match what the server sends now. MDM can download the whole file again ({total}), so that nothing damaged stays in it.	What is on the disk ({saved}) doesn't match what the server sends now. MDM can download the whole file again ({total}), so that nothing damaged stays in it.
 #. text in crashui.rs
 #. crash report window: label above the exact data an automatic report sends (See what's sent)
 	What is sent automatically, exactly	What is sent automatically, exactly
@@ -9162,6 +9150,8 @@
 #. text in phonebrowser.rs
 #. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
 	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.
+#. text in a dialog box
+	With the file's checksum from its site, MDM can download only the damaged parts and the {missing} still missing. The checksum then proves that the file is whole.	With the file's checksum from its site, MDM can download only the damaged parts and the {missing} still missing. The checksum then proves that the file is whole.
 #. text in phonesystem.rs
 #. the phone's queue page: under "Allow alarms to start while closed"
 	Without Alarms & reminders, the queue starts by itself only while the app is open; otherwise a notice around the start time lets you start it.	Without Alarms & reminders, the queue starts by itself only while the app is open; otherwise a notice around the start time lets you start it.

@@ -581,9 +581,10 @@ enum Cmd {
         /// Continue from the address itself, never through a debrid account (see `get`).
         #[arg(long)]
         direct: bool,
-        /// Repair a mismatch before resuming: "safe" downloads every saved byte again to verify
-        /// it; "unsafe" keeps sampled good bytes, may leave damage, and marks the result
-        /// unverified. Without it, a mismatch stops strictly.
+        /// Repair a mismatch before resuming: "safe" downloads every byte again; "unsafe"
+        /// downloads only the damage it finds at the places it compares and what is missing, and
+        /// needs the file's checksum (--checksum, unless saved before), which the finished file
+        /// must match. Without it, a mismatch stops.
         #[arg(long, value_parser = ["safe", "unsafe"])]
         repair: Option<String>,
         /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
@@ -597,8 +598,8 @@ enum Cmd {
         proxy: Option<Proxy>,
     },
     /// Repair an unfinished download's state in place for the next resume. Safe (the default)
-    /// marks every saved byte to download again; `--unsafe` keeps sampled good bytes and leaves
-    /// only detected damage and missing ranges to fetch, marking the result unverified.
+    /// marks every byte to download again; `--unsafe` leaves only the damage it finds at the
+    /// places it compares and what is missing to fetch, and needs the file's checksum.
     Repair {
         /// The `<file>.mdm.json` next to the unfinished download.
         state: PathBuf,
@@ -633,8 +634,9 @@ enum Cmd {
         /// optionally named ("sha256:…"). Saved with the state for the following resume.
         #[arg(long, value_parser = parse_checksum)]
         checksum: Option<mdm_engine::verify::Hash>,
-        /// Unsafe salvage: keep sampled good bytes and fetch only detected damage and missing
-        /// ranges. May leave undetected damage; the result is marked unverified.
+        /// Keep the bytes that looked good at the places compared and fetch only the damage found
+        /// and what is missing. Needs --checksum (unless saved before): damage between those
+        /// places shows only there, and the finished file must match it.
         #[arg(long = "unsafe")]
         unsafe_mode: bool,
     },
@@ -2338,12 +2340,12 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 } else {
                     eprintln!("Repair options:");
                     eprintln!(
-                        "  safe: verify every saved byte by downloading it again, then continue (up to {}):\n    {NAME} resume --repair safe \"{}\"",
+                        "  safe: download the whole file again ({}):\n    {NAME} resume --repair safe \"{}\"",
                         mb(offer.missing + offer.saved),
                         offer_state.display()
                     );
                     eprintln!(
-                        "  unsafe: repair only detected damage and missing ranges (saves bandwidth; may leave damage; result stays unverified):\n    {NAME} resume --repair unsafe \"{}\"",
+                        "  unsafe: download only the damage found and what is missing; the file's checksum then proves the result:\n    {NAME} resume --repair unsafe --checksum <hash> \"{}\"",
                         offer_state.display()
                     );
                 }
@@ -2388,16 +2390,17 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     "ranges": ranges,
                     "again": r.again,
                     "missing": r.missing,
-                    "unverified": r.unverified,
                 }));
             } else if r.mode == mdm_engine::RepairMode::Safe {
                 println!(
-                    "safe repair: all {} will be downloaded again to verify every saved byte; resume with:\n  {NAME} resume \"{}\"",
+                    "safe repair: all {} will be downloaded again; resume with:\n  {NAME} resume \"{}\"",
                     mdm_engine::disk::human(r.again),
                     state.display()
                 );
             } else if r.ranges.is_empty() {
-                println!("nothing to repair: the bytes on disk are the server's");
+                println!(
+                    "no damage found at the places compared; the checksum tells when the file is finished"
+                );
             } else {
                 let listed: Vec<_> = r.ranges.iter().map(|&(a, b)| format!("{a}-{b}")).collect();
                 println!(
@@ -2407,7 +2410,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     listed.join(", ")
                 );
                 println!(
-                    "{} left to download; the result stays unverified; resume with:\n  {NAME} resume \"{}\"",
+                    "{} left to download; the finished file is checked against its checksum; resume with:\n  {NAME} resume \"{}\"",
                     mdm_engine::disk::human(r.missing),
                     state.display()
                 );
@@ -3281,6 +3284,7 @@ fn opts(connections: u32) -> Options {
         // A server's own limit on connections is learned, as in the app; without it the refused
         // ones keep asking for the whole download.
         host_limits: Some(Default::default()),
+        report_dir: mdm_ipc::resume_reports_dir(),
         ..net_opts()
     }
 }
@@ -3516,9 +3520,6 @@ async fn watch(dl: Download, json: bool) -> anyhow::Result<()> {
                 if let Some(u) = unchecked {
                     done["size_unchecked"] = json!(u);
                 }
-                if out.repair_unverified {
-                    done["repair_unverified"] = json!(true);
-                }
                 emit(done);
             } else {
                 println!(
@@ -3528,11 +3529,6 @@ async fn watch(dl: Download, json: bool) -> anyhow::Result<()> {
                 );
                 for w in warning.as_deref().into_iter().chain(unchecked) {
                     eprintln!("warning: {w}");
-                }
-                if out.repair_unverified {
-                    eprintln!(
-                        "warning: repaired from unchecked bytes; verify the file's checksum or archive"
-                    );
                 }
             }
             Ok(())

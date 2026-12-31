@@ -747,7 +747,6 @@ impl RemoteTorrent {
             finishing: None,
             kept: None,
             checksum_warning: None,
-            repair_unverified: false,
             mirrors: Vec::new(),
         }
     }

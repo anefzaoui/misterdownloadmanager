@@ -8800,52 +8800,59 @@ impl QueuePick {
 }
 
 /// What the user chose in a repair prompt.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RepairDecision {
     Safe,
-    Unsafe,
+    /// With the checksum the finished file must match.
+    Unsafe(mdm_engine::verify::Hash),
 }
 
 /// Ask how to repair an unfinished download that stopped as changed on a validator-less
-/// server. Safe re-downloads every saved byte; unsafe keeps sampled good bytes behind a second
-/// confirmation and marks the result unverified.
+/// server. Safe re-downloads every byte. Unsafe downloads only the damage it finds at the places
+/// it compares, so it can be chosen only with the file's checksum, which proves the result.
 pub struct RepairChoice {
     pub id: u64,
     file: String,
     saved: u64,
     missing: u64,
-    confirm_unsafe: bool,
+    /// The checksum as typed or pasted.
+    checksum: String,
 }
 
 impl RepairChoice {
-    pub fn new(id: u64, file: String, offer: mdm_engine::RepairOffer) -> Self {
+    /// `known`: the checksum the download already has.
+    pub fn new(
+        id: u64,
+        file: String,
+        offer: mdm_engine::RepairOffer,
+        known: Option<&mdm_engine::verify::Hash>,
+    ) -> Self {
         RepairChoice {
             id,
             file,
             saved: offer.saved,
             missing: offer.missing,
-            confirm_unsafe: false,
+            // The server's own announcement only warns: it proves nothing here.
+            checksum: known
+                .filter(|h| h.binding())
+                .map(mdm_engine::verify::Hash::display)
+                .unwrap_or_default(),
         }
     }
 
-    #[cfg(test)]
-    pub fn requires_unsafe_confirmation(&self) -> bool {
-        self.confirm_unsafe
+    /// The repair of the damaged parts, once there is a checksum to prove it with.
+    fn damaged_only(&self) -> Option<RepairDecision> {
+        mdm_engine::verify::Hash::parse(&self.checksum).map(RepairDecision::Unsafe)
     }
 
-    /// Start on the unsafe confirmation step (offscreen screenshot hook).
-    pub fn requiring_unsafe_confirmation(mut self) -> Self {
-        self.confirm_unsafe = true;
-        self
-    }
-
-    /// The unsafe button: the first click asks for confirmation, the second chooses it.
-    fn unsafe_clicked(&mut self) -> Outcome<RepairDecision> {
-        if self.confirm_unsafe {
-            Outcome::Done(RepairDecision::Unsafe)
+    /// What Enter chooses: the damaged parts with a checksum, the whole file while the box is
+    /// empty, and nothing on text that isn't a checksum (a slip there must not throw away what
+    /// was downloaded).
+    fn on_enter(&self) -> Option<RepairDecision> {
+        if self.checksum.trim().is_empty() {
+            Some(RepairDecision::Safe)
         } else {
-            self.confirm_unsafe = true;
-            Outcome::Open
+            self.damaged_only()
         }
     }
 
@@ -8860,33 +8867,27 @@ impl RepairChoice {
         let saved = model::size(self.saved);
         let missing = model::size(self.missing);
         let total = model::size(self.saved + self.missing);
-        let confirm = self.confirm_unsafe;
-        let mut want_unsafe = false;
-        let text = if confirm {
-            crate::i18n::t(
-                "Unsafe repair keeps bytes it did not check. The file may stay damaged or mix two versions, and stays unverified unless a checksum verifies it. Repair anyway?",
-            )
-            .to_owned()
-        } else {
-            format!(
-                "{}\n\n{}\n\n{}",
-                crate::i18n::fmt(crate::i18n::t("Repair {file}?"), &[("file", &file)]),
-                crate::i18n::fmt(
-                    crate::i18n::t(
-                        "Saved: {saved}. Missing: {missing}. Safe repairs up to {total} again, verifying every saved byte and keeping none unchecked."
-                    ),
-                    &[("saved", &saved), ("missing", &missing), ("total", &total),],
-                ),
+        let text = format!(
+            "{}\n\n{}\n\n{}",
+            crate::i18n::fmt(crate::i18n::t("Repair {file}?"), &[("file", &file)]),
+            crate::i18n::fmt(
                 crate::i18n::t(
-                    "Unsafe saves bandwidth: it fetches only detected damage and missing ranges, but may leave damage and marks the result unverified.",
+                    "What is on the disk ({saved}) doesn't match what the server sends now. MDM can download the whole file again ({total}), so that nothing damaged stays in it."
                 ),
-            )
-        };
-        let out = question(
+                &[("saved", &saved), ("total", &total)],
+            ),
+            crate::i18n::fmt(
+                crate::i18n::t(
+                    "With the file's checksum from its site, MDM can download only the damaged parts and the {missing} still missing. The checksum then proves that the file is whole."
+                ),
+                &[("missing", &missing)],
+            ),
+        );
+        question(
             ctx,
             &key,
             title,
-            [580.0, 230.0 + extra],
+            [580.0, 250.0 + extra],
             false,
             winui::BG(),
             |ui, o| {
@@ -8898,82 +8899,85 @@ impl RepairChoice {
                     &text,
                     winui::TEXT(),
                     o.x + 564.0,
-                    13.0,
+                    16.0,
                 );
-                grow_to(ui.ctx(), &key, lines, 5);
-                let by = (20.0 + lines as f32 * 16.0 + 12.0).max(165.0) + extra;
-                if confirm {
-                    let yes = winui::button(
-                        ui,
-                        r(o, 16.0, by, 200.0, 23.0),
-                        "Repair anyway",
-                        ButtonKind::Normal,
-                        false,
-                        None,
-                    )
-                    .clicked();
-                    let no = winui::button(
-                        ui,
-                        r(o, 224.0, by, 110.0, 23.0),
-                        "Cancel",
-                        ButtonKind::Default,
-                        false,
-                        None,
-                    )
-                    .clicked();
-                    if no || winui::escape_pressed(ui) || winui::enter_pressed(ui) {
-                        Outcome::Closed
-                    } else if yes {
-                        Outcome::Done(RepairDecision::Unsafe)
+                grow_to(ui.ctx(), &key, lines, 7);
+                let y = (20.0 + lines as f32 * 16.0 + 8.0).max(140.0);
+                winui::text(
+                    &p,
+                    o.x + 16.0,
+                    o.y + y + 10.0,
+                    crate::i18n::t("Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):"),
+                    winui::TEXT(),
+                );
+                winui::edit(
+                    ui,
+                    r(o, 16.0, y + 20.0, 548.0, 23.0),
+                    &mut self.checksum,
+                    true,
+                    false,
+                );
+                let by = y + 60.0;
+                let part = self.damaged_only();
+                let enter = self.on_enter();
+                let labels = [
+                    (crate::i18n::mark("Download the whole file again"), 190.0),
+                    (crate::i18n::mark("Download only the damaged parts"), 210.0),
+                    (crate::i18n::mark("Cancel"), 90.0),
+                ];
+                let at = winui::buttons_to_right(&p, 564.0, 8.0, &labels, 240.0);
+                let whole = winui::button(
+                    ui,
+                    r(o, at[0].0, by, at[0].1, 23.0),
+                    labels[0].0,
+                    if enter == Some(RepairDecision::Safe) {
+                        ButtonKind::Default
                     } else {
-                        Outcome::Open
-                    }
+                        ButtonKind::Normal
+                    },
+                    false,
+                    None,
+                )
+                .clicked();
+                let parts = winui::why_disabled(
+                    winui::button(
+                        ui,
+                        r(o, at[1].0, by, at[1].1, 23.0),
+                        labels[1].0,
+                        if part.is_some() {
+                            ButtonKind::Default
+                        } else {
+                            ButtonKind::Disabled
+                        },
+                        false,
+                        None,
+                    ),
+                    part.is_none(),
+                    "Paste the checksum the download's page gives",
+                )
+                .clicked();
+                let cancel = winui::button(
+                    ui,
+                    r(o, at[2].0, by, at[2].1, 23.0),
+                    labels[2].0,
+                    ButtonKind::Normal,
+                    false,
+                    None,
+                )
+                .clicked();
+                if cancel || winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else if let (true, Some(part)) = (parts, part) {
+                    Outcome::Done(part)
+                } else if whole {
+                    Outcome::Done(RepairDecision::Safe)
+                } else if let (true, Some(choice)) = (winui::enter_pressed(ui), enter) {
+                    Outcome::Done(choice)
                 } else {
-                    let safe = winui::button(
-                        ui,
-                        r(o, 16.0, by, 190.0, 23.0),
-                        "Verify all (safe)",
-                        ButtonKind::Default,
-                        false,
-                        None,
-                    )
-                    .clicked();
-                    let unsafe_ = winui::button(
-                        ui,
-                        r(o, 214.0, by, 210.0, 23.0),
-                        "Repair with unchecked bytes",
-                        ButtonKind::Normal,
-                        false,
-                        None,
-                    )
-                    .clicked();
-                    let cancel = winui::button(
-                        ui,
-                        r(o, 432.0, by, 132.0, 23.0),
-                        "Cancel",
-                        ButtonKind::Normal,
-                        false,
-                        None,
-                    )
-                    .clicked();
-                    if cancel || winui::escape_pressed(ui) {
-                        Outcome::Closed
-                    } else if safe || winui::enter_pressed(ui) {
-                        Outcome::Done(RepairDecision::Safe)
-                    } else if unsafe_ {
-                        want_unsafe = true;
-                        Outcome::Open
-                    } else {
-                        Outcome::Open
-                    }
+                    Outcome::Open
                 }
             },
-        );
-        if want_unsafe {
-            self.unsafe_clicked()
-        } else {
-            out
-        }
+        )
     }
 }
 
@@ -10544,24 +10548,35 @@ impl GroupDone {
 mod tests {
     use super::*;
 
-    /// The unsafe repair choice takes two separate clicks before it can start.
+    /// Repairing only the damaged parts can be chosen only with a checksum: typed, or the one
+    /// the download has. The server's own, which only warns, doesn't count.
     #[test]
-    fn unsafe_repair_needs_a_second_confirmation() {
-        let mut choice = RepairChoice::new(
-            1,
-            "archive.part".into(),
-            mdm_engine::RepairOffer {
-                saved: 1_000,
-                missing: 500,
-            },
+    fn repairing_only_the_damage_needs_a_checksum() {
+        use mdm_engine::verify::{Hash, Origin};
+        let offer = mdm_engine::RepairOffer {
+            saved: 1_000,
+            missing: 500,
+        };
+        let hash = Hash::parse("md5:d41d8cd98f00b204e9800998ecf8427e").unwrap();
+        let ask = |known| RepairChoice::new(1, "archive.part".into(), offer.clone(), known);
+        let mut choice = ask(None);
+        assert_eq!(choice.damaged_only(), None);
+        assert_eq!(choice.on_enter(), Some(RepairDecision::Safe));
+        choice.checksum = "not a checksum".into();
+        assert_eq!(choice.damaged_only(), None);
+        assert_eq!(choice.on_enter(), None, "a slip starts nothing over");
+        choice.checksum = hash.display();
+        assert_eq!(
+            choice.damaged_only(),
+            Some(RepairDecision::Unsafe(hash.clone()))
         );
-        assert!(!choice.requires_unsafe_confirmation());
-        assert!(matches!(choice.unsafe_clicked(), Outcome::Open));
-        assert!(choice.requires_unsafe_confirmation());
-        assert!(matches!(
-            choice.unsafe_clicked(),
-            Outcome::Done(RepairDecision::Unsafe)
-        ));
+        assert_eq!(choice.on_enter(), choice.damaged_only());
+        assert!(ask(Some(&hash)).damaged_only().is_some());
+        let servers = Hash {
+            origin: Origin::Server,
+            ..hash.clone()
+        };
+        assert_eq!(ask(Some(&servers)).damaged_only(), None);
     }
 
     /// #3391: Open on an extracted and removed archive answers with the folder its files went

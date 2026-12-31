@@ -6,7 +6,7 @@
 //! looked at 64 bytes, and the finished file held parts of both.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -540,7 +540,7 @@ async fn strict_resume_offers_repair_without_auto_fixing() {
     assert_eq!(offer.missing, SIZE - after_state.downloaded());
 }
 
-/// A mismatch writes a bounded diagnostic report beside the state with the failing offset and
+/// A mismatch writes a bounded diagnostic report in the folder named for them with the failing offset and
 /// request/response summary, without cookies or authorization headers.
 #[tokio::test]
 async fn mismatch_writes_bounded_diagnostics_without_secrets() {
@@ -558,20 +558,32 @@ async fn mismatch_writes_bounded_diagnostics_without_secrets() {
     let mut saved = ResumeState::load(&d.state).unwrap();
     saved.bytes_from = Some(saved.final_url.clone());
     saved.write(&d.state).unwrap();
-    let diag = mdm_engine::state::diag_path(&d.state);
-    assert!(!diag.exists(), "no report before a mismatch");
+    let own = tempfile::tempdir().unwrap();
+    let reports = own.path().join("resume-reports");
+    let beside = |d: &Path| -> std::collections::BTreeSet<_> {
+        std::fs::read_dir(d.parent().unwrap())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect()
+    };
+    let before = beside(&d.state);
     let mut headers = reqwest::header::HeaderMap::new();
     headers.insert(
         reqwest::header::COOKIE,
         "session=topsecret".parse().unwrap(),
     );
-    let err = Download::resume(d.state.clone(), headers, Options::default())
+    let opts = Options {
+        report_dir: Some(reports.clone()),
+        ..Options::default()
+    };
+    let err = Download::resume(d.state.clone(), headers, opts)
         .unwrap()
         .wait()
         .await
         .unwrap_err();
     assert!(matches!(err, Error::FileChanged), "{err}");
-    let path = mdm_engine::state::diag_path(&d.state);
+    assert_eq!(beside(&d.state), before, "nothing beside the download");
+    let path = mdm_engine::report::path(&reports, &d.state);
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(!text.contains("topsecret"), "no request credentials");
     assert!(text.len() < 256 * 1024, "bounded report");
@@ -618,6 +630,7 @@ async fn successful_download_leaves_no_diagnostics() {
         Options {
             max_connections: 4,
             retry_delay: Duration::from_millis(20),
+            report_dir: Some(dir.path().join("resume-reports")),
             ..Options::default()
         },
     )
@@ -627,7 +640,7 @@ async fn successful_download_leaves_no_diagnostics() {
     assert!(std::fs::read(&out.path).unwrap() == *a);
     let state = mdm_engine::state::state_path(&out.path);
     assert!(!state.exists());
-    assert!(!mdm_engine::state::diag_path(&state).exists());
+    assert!(!dir.path().join("resume-reports").exists());
 }
 
 /// A state owned by another writer is refused until the owner releases it; the same resume
@@ -695,7 +708,6 @@ async fn safe_repair_redownloads_every_saved_byte() {
     .await
     .unwrap();
     assert_eq!(report.mode, mdm_engine::RepairMode::Safe);
-    assert!(!report.unverified);
     let after = ResumeState::load(&d.state).unwrap();
     assert_eq!(after.downloaded(), 0, "nothing stays unchecked");
     assert_eq!(after.segments.len(), 1);
@@ -738,8 +750,8 @@ fn checksum_of(data: &[u8]) -> mdm_engine::verify::Hash {
     }
 }
 
-/// Unsafe repair with a checksum stays unverified until the completed file is checked; a
-/// matching checksum marks the outcome verified, a mismatching one fails and keeps the data.
+/// The checksum an unsafe repair was started with is the finished file's judge: a file that
+/// matches completes, one that doesn't fails and keeps the data.
 #[tokio::test]
 async fn unsafe_repair_checksum_verifies_or_fails_completion() {
     const SIZE: u64 = 24 * MIB;
@@ -777,7 +789,7 @@ async fn unsafe_repair_checksum_verifies_or_fails_completion() {
         )
         .await
         .unwrap();
-        assert!(report.unverified);
+        assert_eq!(report.mode, mdm_engine::RepairMode::Unsafe);
         let after = ResumeState::load(&d.state).unwrap();
         assert!(after.repair_unverified);
         assert_eq!(after.checksum, Some(checksum));
@@ -794,7 +806,6 @@ async fn unsafe_repair_checksum_verifies_or_fails_completion() {
         if matching {
             let out = result.unwrap_or_else(|e| panic!("{e}"));
             assert!(std::fs::read(&out.path).unwrap() == *a);
-            assert!(!out.repair_unverified, "matching checksum verifies");
         } else {
             assert!(
                 matches!(result, Err(Error::ChecksumMismatch(_))),
@@ -803,21 +814,120 @@ async fn unsafe_repair_checksum_verifies_or_fails_completion() {
             assert!(part.exists(), "the data is kept");
             assert!(
                 ResumeState::load(&d.state).unwrap().repair_unverified,
-                "a failed verification stays unverified"
+                "a failed check still asks for a checksum"
             );
         }
     }
 }
 
+fn with_checksum(data: &[u8]) -> Options {
+    Options {
+        checksum: Some(checksum_of(data)),
+        max_connections: 8,
+        retry_delay: Duration::from_millis(20),
+        max_retries: 3,
+        ..Options::default()
+    }
+}
+
+/// Without a checksum an unsafe repair doesn't start, the server's own announcement included
+/// (it only warns), and a state repaired so doesn't go on once its checksum is gone.
+#[tokio::test]
+async fn an_unsafe_repair_needs_a_checksum() {
+    let a = first(24 * MIB);
+    let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    let mut state = ResumeState::load(&d.state).unwrap();
+    state.bytes_from = Some(state.final_url.clone());
+    state.write(&d.state).unwrap();
+    let before = std::fs::read(&d.state).unwrap();
+    let mut servers = with_checksum(&a);
+    servers.checksum.as_mut().unwrap().origin = mdm_engine::verify::Origin::Server;
+    let none = Options {
+        checksum: None,
+        ..with_checksum(&a)
+    };
+    for opts in [none.clone(), servers] {
+        let r = mdm_engine::repair_state(
+            &d.state,
+            Default::default(),
+            opts.clone(),
+            mdm_engine::RepairMode::Unsafe,
+        )
+        .await;
+        assert!(
+            matches!(&r, Err(Error::BadState(why)) if why.contains("checksum")),
+            "{r:?}"
+        );
+        let opts = Options {
+            repair: Some(mdm_engine::RepairMode::Unsafe),
+            ..opts
+        };
+        let r = Download::resume(d.state.clone(), Default::default(), opts)
+            .unwrap()
+            .wait()
+            .await;
+        assert!(
+            matches!(&r, Err(Error::BadState(why)) if why.contains("checksum")),
+            "{r:?}"
+        );
+        assert_eq!(std::fs::read(&d.state).unwrap(), before, "nothing changed");
+    }
+    assert_eq!(s.asked("/new").len(), 0, "and nothing was asked");
+    let mut state = ResumeState::load(&d.state).unwrap();
+    state.repair_unverified = true;
+    state.write(&d.state).unwrap();
+    let r = Download::resume(d.state.clone(), Default::default(), none)
+        .unwrap()
+        .wait()
+        .await;
+    assert!(
+        matches!(&r, Err(Error::BadState(why)) if why.contains("checksum")),
+        "{r:?}"
+    );
+}
+
+/// Damage between the places a big download is compared at isn't found by an unsafe repair:
+/// the checksum stops the file from completing, and a safe repair then makes it whole.
+#[tokio::test]
+async fn damage_an_unsafe_repair_misses_never_completes() {
+    let a = first(64 * MIB);
+    let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
+    let d = stopped(&s, &a, 7 * MIB, Validators::default());
+    let mut state = ResumeState::load(&d.state).unwrap();
+    state.bytes_from = Some(state.final_url.clone());
+    state.write(&d.state).unwrap();
+    let opts = with_checksum(&a);
+    let repair = |mode| mdm_engine::repair_state(&d.state, Default::default(), opts.clone(), mode);
+    // Where it compares: a first repair of the whole bytes asks for those places only.
+    let r = repair(mdm_engine::RepairMode::Unsafe).await.unwrap();
+    assert!(r.ranges.is_empty(), "nothing is damaged yet: {r:?}");
+    let asked: Vec<(u64, u64)> = s.asked("/new").iter().filter_map(|x| x.range).collect();
+    let at = (MIB..6 * MIB)
+        .step_by(4096)
+        .find(|at| asked.iter().all(|&(from, to)| *at < from || *at >= to))
+        .expect("a place it doesn't compare");
+    let part = mdm_engine::naming::part_path(&d.dest);
+    let mut bytes = std::fs::read(&part).unwrap();
+    bytes[at as usize] ^= 0xff;
+    std::fs::write(&part, &bytes).unwrap();
+    let r = repair(mdm_engine::RepairMode::Unsafe).await.unwrap();
+    assert!(r.ranges.is_empty(), "the damage isn't found: {r:?}");
+    let resume = || Download::resume(d.state.clone(), Default::default(), opts.clone()).unwrap();
+    let r = resume().wait().await;
+    assert!(matches!(r, Err(Error::ChecksumMismatch(_))), "{r:?}");
+    assert!(!d.dest.exists(), "it isn't given as finished");
+    repair(mdm_engine::RepairMode::Safe).await.unwrap();
+    let out = resume().wait().await.unwrap();
+    assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
+}
+
 /// Choosing a repair mode on the resume runs that repair and then continues the download.
 #[tokio::test]
-async fn resume_with_repair_mode_completes_with_expected_verification() {
+async fn resume_with_repair_mode_completes() {
     const SIZE: u64 = 24 * MIB;
     let a = first(SIZE);
-    for (mode, unverified) in [
-        (mdm_engine::RepairMode::Safe, false),
-        (mdm_engine::RepairMode::Unsafe, true),
-    ] {
+    for mode in [mdm_engine::RepairMode::Safe, mdm_engine::RepairMode::Unsafe] {
         let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
         let d = stopped(&s, &a, 700_000, Validators::default());
         let part = mdm_engine::naming::part_path(&d.dest);
@@ -835,6 +945,7 @@ async fn resume_with_repair_mode_completes_with_expected_verification() {
             retry_delay: Duration::from_millis(20),
             max_retries: 3,
             repair: Some(mode),
+            checksum: (mode == mdm_engine::RepairMode::Unsafe).then(|| checksum_of(&a)),
             ..Options::default()
         };
         let out = Download::resume(d.state.clone(), Default::default(), opts)
@@ -846,7 +957,6 @@ async fn resume_with_repair_mode_completes_with_expected_verification() {
             std::fs::read(&out.path).unwrap() == *a,
             "{mode:?}: whole file"
         );
-        assert_eq!(out.repair_unverified, unverified, "{mode:?}");
     }
 }
 
@@ -862,7 +972,7 @@ async fn unsafe_repair_refuses_validated_and_foreign_states() {
     let r = mdm_engine::repair_state(
         &marked.state,
         Default::default(),
-        Options::default(),
+        with_checksum(&a),
         mdm_engine::RepairMode::Unsafe,
     )
     .await;
@@ -873,7 +983,7 @@ async fn unsafe_repair_refuses_validated_and_foreign_states() {
     let r = mdm_engine::repair_state(
         &foreign.state,
         Default::default(),
-        Options::default(),
+        with_checksum(&a),
         mdm_engine::RepairMode::Unsafe,
     )
     .await;
@@ -902,6 +1012,7 @@ async fn unsafe_repair_refuses_a_new_version_sharing_a_prefix() {
         &d.state,
         Default::default(),
         Options {
+            checksum: Some(checksum_of(&b)),
             max_connections: 8,
             retry_delay: Duration::from_millis(20),
             max_retries: 3,
@@ -959,6 +1070,7 @@ async fn damaged_bytes_on_disk_are_fetched_again_not_the_whole_file() {
     state.write(&d.state).unwrap();
     let before = d.saved.downloaded();
     let opts = Options {
+        checksum: Some(checksum_of(&a)),
         max_connections: 8,
         retry_delay: Duration::from_millis(20),
         max_retries: 3,
@@ -972,10 +1084,9 @@ async fn damaged_bytes_on_disk_are_fetched_again_not_the_whole_file() {
     )
     .await
     .unwrap();
-    assert!(report.unverified, "unsafe repair keeps unverified bytes");
     assert!(
         ResumeState::load(&d.state).unwrap().repair_unverified,
-        "the state carries the unverified marker"
+        "the state says that only a checksum can tell"
     );
     let bad_len = bad.1 - bad.0;
     assert!(
@@ -1012,6 +1123,7 @@ async fn repair_refuses_a_file_that_differs_everywhere() {
     saved.write(&d.state).unwrap();
     let state = std::fs::read(&d.state).unwrap();
     let opts = Options {
+        checksum: Some(checksum_of(&a)),
         max_connections: 8,
         retry_delay: Duration::from_millis(20),
         max_retries: 3,

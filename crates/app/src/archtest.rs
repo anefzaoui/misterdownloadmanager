@@ -1332,7 +1332,6 @@ mod tests {
             finishing: None,
             kept: None,
             checksum_warning: None,
-            repair_unverified: false,
             mirrors: Vec::new(),
         };
         snap.kept = Some(Arc::new(state));

@@ -1044,9 +1044,6 @@ pub struct Item {
     /// The explicit repair mode chosen after a changed-file mismatch; persisted for the list.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repair_mode: Option<mdm_engine::RepairMode>,
-    /// Completed after an unsafe repair without a verifying checksum.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub repair_unverified: bool,
     /// Its archive's damaged parts were just downloaded again (#1661): the test that follows is
     /// the last, never a second re-fetch. Memory only.
     #[serde(skip)]
@@ -1387,7 +1384,6 @@ fn tool_snapshot(p: mdm_tools::video::Progress, url: &Url) -> mdm_engine::Snapsh
         finishing: p.merging.flatten(),
         kept: None,
         checksum_warning: None,
-        repair_unverified: false,
         mirrors: Vec::new(),
     }
 }
@@ -2196,7 +2192,6 @@ impl Item {
             damaged: false,
             checksum_warning: None,
             repair_mode: None,
-            repair_unverified: false,
             refetched: false,
             move_from: None,
             list_bytes: 0,
@@ -2552,12 +2547,8 @@ impl Item {
                 // in its row, its log and Download complete. Each completion says it anew.
                 if status == Status::Complete {
                     self.checksum_warning = s.checksum_warning;
-                    self.repair_unverified = s.repair_unverified;
                     if let Some(warning) = self.checksum_warning_text(false) {
                         self.note(warning);
-                    }
-                    if self.repair_unverified {
-                        self.note(Self::unverified_repair_text());
                     }
                 }
                 for n in &notices {
@@ -2880,40 +2871,25 @@ impl Item {
         })
     }
 
-    /// Whether this completed download came from an unsafe repair that no checksum has verified.
-    pub fn unverified_repair(&self) -> bool {
-        self.repair_mode == Some(mdm_engine::RepairMode::Unsafe) && self.repair_unverified
-    }
-
-    fn unverified_repair_text() -> &'static str {
-        crate::i18n::t(
-            "Repaired without checking every byte: damage may remain. Verify a checksum to confirm the file",
-        )
-    }
-
-    /// The repair mode and verification state shown in the list, Properties and logs.
+    /// How a completed file was repaired, for the list, Properties and logs.
     pub fn repair_text(&self, short: bool) -> Option<String> {
         if self.status != Status::Complete || self.testing || self.damaged {
             return None;
         }
-        match self.repair_mode? {
-            mdm_engine::RepairMode::Safe => Some(if short {
-                crate::i18n::t("Repaired").to_owned()
-            } else {
-                crate::i18n::t("Repaired: every saved byte was downloaded again and verified")
-                    .to_owned()
-            }),
-            mdm_engine::RepairMode::Unsafe if self.repair_unverified => Some(if short {
-                crate::i18n::t("Unverified").to_owned()
-            } else {
-                Self::unverified_repair_text().to_owned()
-            }),
-            mdm_engine::RepairMode::Unsafe => Some(if short {
-                crate::i18n::t("Verified").to_owned()
-            } else {
-                crate::i18n::t("Repaired; the checksum verified the file").to_owned()
-            }),
-        }
+        let mode = self.repair_mode?;
+        Some(
+            match mode {
+                _ if short => crate::i18n::t("Repaired"),
+                mdm_engine::RepairMode::Safe => {
+                    crate::i18n::t("Repaired: the whole file was downloaded again")
+                }
+                // It completes only with a checksum that matches (the engine sees to it).
+                mdm_engine::RepairMode::Unsafe => {
+                    crate::i18n::t("Repaired: the damaged parts were downloaded again, and the file matches its checksum")
+                }
+            }
+            .to_owned(),
+        )
     }
 
     /// It completed though the file doesn't match the checksum its server announced (#2064):
@@ -3025,11 +3001,6 @@ impl Item {
         }
         if let Some(damaged) = self.damaged_text(true) {
             return damaged;
-        }
-        if self.unverified_repair()
-            && let Some(repair) = self.repair_text(true)
-        {
-            return repair;
         }
         if let Some(warning) = self.checksum_warning_text(true) {
             return warning;
@@ -4130,20 +4101,21 @@ mod tests {
         assert_eq!(it.status_icon(), S::Seeding);
     }
 
-    /// A repaired file's row reports the mode and whether a checksum verified an unsafe result.
+    /// A repaired file's row says so, and its details how it was repaired.
     #[test]
-    fn repair_status_reports_mode_and_verification() {
+    fn repair_status_reports_the_mode() {
         let mut it = video_item(Some(100), 100, Status::Complete);
         it.video = None;
         it.repair_mode = Some(mdm_engine::RepairMode::Unsafe);
-        it.repair_unverified = true;
-        assert_eq!(it.status_text(), "Unverified");
-        assert!(it.repair_text(false).unwrap().contains("damage may remain"));
-        it.repair_unverified = false;
-        assert_eq!(it.status_text(), "Verified");
+        assert_eq!(it.status_text(), "Repaired");
+        assert!(
+            it.repair_text(false)
+                .unwrap()
+                .contains("matches its checksum")
+        );
         it.repair_mode = Some(mdm_engine::RepairMode::Safe);
         assert_eq!(it.status_text(), "Repaired");
-        assert!(it.repair_text(false).unwrap().contains("every saved byte"));
+        assert!(it.repair_text(false).unwrap().contains("whole file"));
         it.status = Status::Error;
         assert_eq!(it.repair_text(true), None, "only for a completed file");
     }

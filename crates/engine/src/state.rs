@@ -19,6 +19,13 @@ pub const VERSION: u32 = 1;
 /// the download folder. The key is the state path's canonical parent plus its file name, hashed
 /// with SHA-256.
 fn lock_path(state_file: &Path) -> PathBuf {
+    std::env::temp_dir()
+        .join("mdm-state-locks")
+        .join(format!("{}.lock", state_key(state_file)))
+}
+
+/// A name for `state_file` that is the same however its folder is written, and doesn't show it.
+pub(crate) fn state_key(state_file: &Path) -> String {
     use sha2::Digest;
     let abs = if state_file.is_absolute() {
         state_file.to_path_buf()
@@ -37,17 +44,7 @@ fn lock_path(state_file: &Path) -> PathBuf {
     if cfg!(windows) {
         key = PathBuf::from(key.to_string_lossy().to_ascii_lowercase());
     }
-    let digest = hex::encode(sha2::Sha256::digest(key.to_string_lossy().as_bytes()));
-    std::env::temp_dir()
-        .join("mdm-state-locks")
-        .join(format!("{digest}.lock"))
-}
-
-/// The bounded diagnostic report written beside a resume state after a mismatch.
-pub fn diag_path(state_file: &Path) -> PathBuf {
-    let mut path = state_file.as_os_str().to_os_string();
-    path.push(".diag.json");
-    PathBuf::from(path)
+    hex::encode(sha2::Sha256::digest(key.to_string_lossy().as_bytes()))
 }
 
 /// Held while a download, resume, or repair owns `state_file`; the OS releases it if the process
@@ -149,8 +146,8 @@ pub struct ResumeState {
     /// same file yet (`Ctx::vouched`). None in a state from before it was kept: not known either.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bytes_from: Option<Url>,
-    /// An unsafe repair kept bytes it did not check; kept through the resume so the result stays
-    /// visibly unverified until a checksum verifies it.
+    /// An unsafe repair kept bytes it did not check: the download goes on, and completes, only
+    /// with a checksum that proves the file.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub repair_unverified: bool,
 }

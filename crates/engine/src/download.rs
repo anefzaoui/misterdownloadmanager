@@ -210,9 +210,12 @@ pub struct Options {
     /// otherwise make each resume start over. Only an ETag then tells a changed file.
     pub ignore_mtime: bool,
     /// An explicit repair chosen for this resume (none: strict; a mismatch stops). Safe
-    /// re-downloads every saved byte; unsafe keeps sampled good bytes and marks the result
-    /// unverified.
+    /// re-downloads every saved byte; unsafe keeps the bytes that looked good at the places it
+    /// compared, and needs the file's checksum, which the finished file must match.
     pub repair: Option<RepairMode>,
+    /// Where a resume stopped by a mismatch leaves its report (`crate::report`): MDM's own
+    /// folder, never the one the file is saved in. None: no report.
+    pub report_dir: Option<PathBuf>,
     /// Give the finished file the server's date (IDM: "Set file creation date as provided by
     /// the server"): created and modified times from `Last-Modified`.
     pub server_time: bool,
@@ -374,6 +377,7 @@ impl Default for Options {
             host_limits: None,
             ignore_mtime: false,
             repair: None,
+            report_dir: None,
             server_time: false,
             replace_existing: false,
             ftp_passive: true,
@@ -1459,8 +1463,6 @@ pub struct Snapshot {
     /// hash's kind. The file is kept: a server's hash may be of the object as it stores it, not
     /// of what it sent. A hash the user gave, or a published one, fails the download instead.
     pub checksum_warning: Option<crate::verify::Algo>,
-    /// Done after an unsafe repair without a checksum confirming the file: bytes may remain damaged.
-    pub repair_unverified: bool,
     /// Its other addresses (`Options::mirrors`, #1693) and how each is doing; empty without.
     pub mirrors: Vec<crate::mirrors::MirrorView>,
 }
@@ -2211,9 +2213,6 @@ pub struct Outcome {
     /// The server never said the file's size, not even asked again: whether all of it arrived
     /// couldn't be checked (#2222; its log says so).
     pub size_unchecked: bool,
-    /// An unsafe repair kept bytes it did not check and no matching checksum verified the
-    /// finished file.
-    pub repair_unverified: bool,
 }
 
 /// A running download.
@@ -2411,7 +2410,6 @@ impl Download {
                 finishing: None,
                 kept: None,
                 checksum_warning: None,
-                repair_unverified: false,
                 mirrors: Vec::new(),
             }),
             seen: Default::default(),
@@ -2641,7 +2639,8 @@ struct Shared {
     /// How many connections it keeps open, changed while it runs (#2687,
     /// [`Download::set_connections`]), and which are open.
     wanted: crate::wanted::Wanted,
-    /// Bounded request/answer summary written beside the state if a mismatch stops a resume.
+    /// Bounded request/answer summary, written to `Options::report_dir` if a mismatch stops a
+    /// resume.
     diag: Diag,
 }
 
@@ -2740,7 +2739,8 @@ impl Drop for DiagRead<'_> {
 }
 
 impl Shared {
-    fn write_diag(&self, state_file: &Path) {
+    /// Leave the report of a resume of `state_file` that a mismatch stopped in `dir`.
+    fn write_diag(&self, state_file: &Path, dir: &Path) {
         let Ok(saved) = ResumeState::load(state_file) else {
             return;
         };
@@ -2780,7 +2780,7 @@ impl Shared {
             "events": events,
         });
         if let Ok(bytes) = serde_json::to_vec_pretty(&report) {
-            let _ = std::fs::write(crate::state::diag_path(state_file), bytes);
+            crate::report::write(dir, state_file, &bytes);
         }
     }
 }
@@ -4653,16 +4653,7 @@ async fn run_fresh(
     verify_part(shared, &dest, checksum.as_ref()).await?;
     let (file, size) = decode_part(shared, file, &dest, size, checksum.as_ref()).await?;
     let replace = replaces(&req.dest, &opts);
-    let out = finish(
-        shared,
-        file,
-        &dest,
-        size,
-        stamp,
-        replace,
-        opts.keep_state,
-        false,
-    )?;
+    let out = finish(shared, file, &dest, size, stamp, replace, opts.keep_state)?;
     Ok(Outcome {
         size_unchecked,
         ..out
@@ -4919,16 +4910,7 @@ async fn run_fresh_ftp(
     };
     verify_part(shared, &dest, opts.checksum.as_ref()).await?;
     let replace = replaces(&req.dest, &opts);
-    finish(
-        shared,
-        file,
-        &dest,
-        size,
-        stamp,
-        replace,
-        opts.keep_state,
-        false,
-    )
+    finish(shared, file, &dest, size, stamp, replace, opts.keep_state)
 }
 
 async fn run_resume(
@@ -4941,9 +4923,10 @@ async fn run_resume(
 ) -> Result<Outcome, Error> {
     let diag_shared = shared.clone();
     let diag_state = state_file.clone();
+    let report_dir = opts.report_dir.clone();
     let result = run_resume_inner(saved, state_file, headers, opts, shared, cancel).await;
-    if matches!(result, Err(Error::FileChanged)) {
-        diag_shared.write_diag(&diag_state);
+    if let (Err(Error::FileChanged), Some(dir)) = (&result, &report_dir) {
+        diag_shared.write_diag(&diag_state, dir);
     }
     result
 }
@@ -5004,6 +4987,10 @@ async fn run_resume_inner(
     } else {
         saved
     };
+    // Repaired without comparing every byte: only its checksum can tell whether it is whole.
+    if saved.repair_unverified && !proves(opts.checksum.as_ref().or(saved.checksum.as_ref())) {
+        return Err(bad(REPAIR_NEEDS_CHECKSUM));
+    }
     // It may be asked at once where its way led, without the addresses before.
     let mut opts = opts.after_https(saved.came_over_https);
     if state_file != state_path(&saved.dest) {
@@ -5031,7 +5018,6 @@ async fn run_resume_inner(
             size: saved.size,
             checksum_warning: None,
             size_unchecked: false,
-            repair_unverified: saved.repair_unverified,
         });
     }
     // The download began there: no credentials over plain HTTP if that was HTTPS.
@@ -5229,22 +5215,10 @@ async fn run_resume_inner(
         .flatten()
         .and_then(|lm| httpdate::parse_http_date(&lm).ok());
     let keep = ctx.opts.keep_state;
-    let repaired_unverified = saved.repair_unverified;
     segmented(ctx, saved, None).await?;
     verify_part(&shared, &dest, checksum.as_ref()).await?;
     let (file, size) = decode_part(&shared, file, &dest, size, checksum.as_ref()).await?;
-    let checksum_verified =
-        checksum.is_some() && shared.view.lock().unwrap().checksum_warning.is_none();
-    finish(
-        &shared,
-        file,
-        &dest,
-        size,
-        stamp,
-        replace,
-        keep,
-        repaired_unverified && !checksum_verified,
-    )
+    finish(&shared, file, &dest, size, stamp, replace, keep)
 }
 
 /// What a resume that stopped as changed can offer for a validator-less unfinished download.
@@ -5301,8 +5275,18 @@ fn state_lock_for(state_file: &Path, owner: &Path) -> Result<crate::state::State
 pub enum RepairMode {
     /// Safe: every saved byte is downloaded again, so no unchecked byte can survive.
     Safe,
-    /// Unsafe: only sampled damage and missing ranges are fetched; the rest stays unverified.
+    /// Unsafe: only the damage found at sampled places and what is missing are fetched. Needs the
+    /// file's checksum: the finished file is kept as complete only when it matches.
     Unsafe,
+}
+
+/// Why an unsafe repair, or the resume after one, doesn't go on without a checksum.
+const REPAIR_NEEDS_CHECKSUM: &str = "a repair that doesn't compare every byte needs the file's checksum, to prove the finished file is whole; give one, or repair it by downloading every byte again (safe)";
+
+/// Whether `hash` can prove a repaired file: one the user gave or the site published, which a
+/// file must match to complete. The server's own only warns (`check_part`).
+fn proves(hash: Option<&crate::verify::Hash>) -> bool {
+    hash.is_some_and(crate::verify::Hash::binding)
 }
 
 /// What [`repair_state`] found.
@@ -5317,8 +5301,6 @@ pub struct RepairReport {
     /// Bytes still to download once the state is repaired (the ranges above and what was never
     /// downloaded yet).
     pub missing: u64,
-    /// True when the repair kept bytes it did not check (`Unsafe`).
-    pub unverified: bool,
 }
 
 /// Repair an unfinished download whose server gives nothing to tell the file by, where resuming
@@ -5326,9 +5308,10 @@ pub struct RepairReport {
 ///
 /// `RepairMode::Safe` resets every saved byte to fetch again, so no unchecked byte survives.
 /// `RepairMode::Unsafe` compares the sampled places and overlap checks, keeps the bytes that
-/// agree, and leaves only the differing ranges (expanded to their edges) to fetch again; it
-/// marks the state unverified and refuses a state that differs in more than a quarter of the
-/// sampled places (`Error::FileChanged`). The state file is rewritten in place for the following
+/// agree, and leaves only the differing ranges (expanded to their edges) to fetch again. It needs
+/// the file's checksum (`Options::checksum`, else the one saved with the state) and refuses to
+/// start without: damage between the sampled places shows only there. It also refuses a state
+/// that differs in more than a quarter of the sampled places (`Error::FileChanged`). The state file is rewritten in place for the following
 /// resume, also from the app.
 pub async fn repair_state(
     state_file: &Path,
@@ -5353,6 +5336,9 @@ async fn repair_state_with_cancel(
         return Err(bad("does not belong to the file it names"));
     }
     let _state_lock = state_lock_for(state_file, &saved.dest)?;
+    if mode == RepairMode::Unsafe && !proves(opts.checksum.as_ref().or(saved.checksum.as_ref())) {
+        return Err(bad(REPAIR_NEEDS_CHECKSUM));
+    }
     if !supported(&saved.final_url) || crate::ftp::is_ftp(&saved.final_url) {
         return Err(bad("only an HTTP or HTTPS download can be re-checked"));
     }
@@ -5384,7 +5370,6 @@ async fn repair_state_with_cancel(
             ranges: (all > 0).then_some((0, all)).into_iter().collect(),
             again: all,
             missing: all,
-            unverified: false,
         });
     }
     let opts = opts.with_jar().after_https(saved.came_over_https);
@@ -5407,7 +5392,6 @@ async fn repair_state_with_cancel(
         again: ranges.iter().map(|(a, b)| b - a).sum(),
         missing: saved.size - saved.downloaded(),
         ranges,
-        unverified: true,
     })
 }
 
@@ -5698,7 +5682,6 @@ async fn decode_part(
 /// Flush and rename the part file to its final name. With `replace` (`Options::replace_existing`)
 /// a file at `dest` is replaced now, as the download completes. With `keep`
 /// (`Options::keep_state`), its last resume state is handed back ([`Snapshot::kept`]).
-#[allow(clippy::too_many_arguments)]
 fn finish(
     shared: &Shared,
     file: Arc<File>,
@@ -5707,7 +5690,6 @@ fn finish(
     stamp: Option<std::time::SystemTime>,
     replace: bool,
     keep: bool,
-    repair_unverified: bool,
 ) -> Result<Outcome, Error> {
     shared.every_byte_in();
     shared.set_state(State::Completing);
@@ -5810,13 +5792,11 @@ fn finish(
     }
     let _ = std::fs::remove_file(state);
     let checksum_warning = shared.view.lock().unwrap().checksum_warning;
-    shared.view.lock().unwrap().repair_unverified = repair_unverified;
     Ok(Outcome {
         path: dest,
         size,
         checksum_warning,
         size_unchecked: false,
-        repair_unverified,
     })
 }
 

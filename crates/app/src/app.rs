@@ -4423,8 +4423,7 @@ impl App {
                 it.status_icon()
             },
             // Its server's checksum didn't match the file kept (#2064).
-            warned: !extracting
-                && (it.checksum_warning_text(true).is_some() || it.unverified_repair()),
+            warned: !extracting && it.checksum_warning_text(true).is_some(),
             // A video before its first byte ("Starting..."): a turning ring, not a still icon.
             busy: !extracting && it.video_start().is_some() && it.list_downloaded() == 0,
             icon: file_icon(&it.file_name),
@@ -4442,11 +4441,6 @@ impl App {
                 .then(|| {
                     it.finishing(false)
                         .or_else(|| it.damaged_text(false))
-                        .or_else(|| {
-                            it.unverified_repair()
-                                .then(|| it.repair_text(false))
-                                .flatten()
-                        })
                         .or_else(|| it.checksum_warning_text(false))
                         .or_else(|| it.repair_text(false))
                         .or_else(|| {
@@ -6180,22 +6174,19 @@ impl App {
             }
             // Zip preview (#1775) from the newest Download File Info, as its Preview opens it.
             "zip-preview" => self.zip_preview_asked = Some(tab.parse().unwrap_or(0)),
-            // Off-screen copies only: the resume mismatch dialog and its unsafe confirmation
-            // step, for the help screenshots.
+            // Off-screen copies only: the resume mismatch dialog, without and with a checksum,
+            // for the help screenshots.
             "repair-dialog" if crate::offscreen() => {
-                let choice = dialogs::RepairChoice::new(
+                let known = mdm_engine::verify::Hash::parse(tab);
+                self.repair_ask = Some(dialogs::RepairChoice::new(
                     0,
                     "archive.rar".into(),
                     mdm_engine::RepairOffer {
                         saved: 1_640_000_000,
                         missing: 1_581_225_472,
                     },
-                );
-                self.repair_ask = Some(if tab == "unsafe" {
-                    choice.requiring_unsafe_confirmation()
-                } else {
-                    choice
-                });
+                    known.as_ref(),
+                ));
             }
             // MDM_CRASH_TEST=1 only (crash.rs): the crash reports' own check.
             "crash-test" => crate::crash::test(tab),
@@ -7499,6 +7490,7 @@ impl App {
             // The browser's cookies for each host the download goes through (#1540): the
             // address's, its redirects', where they ended; each to its own hosts only.
             cookie_jar: browser_jar(&context.cookie_jar),
+            report_dir: mdm_ipc::resume_reports_dir(),
             ..Options::default()
         };
         // A site rule's User-Agent is the user's choice for that site, above the browser's and
@@ -7927,7 +7919,6 @@ impl App {
         opts.repair = repair;
         if let Some(item) = self.items.iter_mut().find(|i| i.id == id) {
             item.repair_mode = repair;
-            item.repair_unverified = false;
         }
         // Its own settings, from its Properties (#1778): above the site rules' and Options'.
         if let Some(own) = self
@@ -16004,6 +15995,7 @@ impl App {
                         *id,
                         item.file_name.clone(),
                         offer,
+                        item.checksum.as_ref(),
                     ));
             }
         }
@@ -22343,7 +22335,15 @@ impl App {
                 crate::dialogs::Outcome::Done(decision) => {
                     let mode = match decision {
                         crate::dialogs::RepairDecision::Safe => mdm_engine::RepairMode::Safe,
-                        crate::dialogs::RepairDecision::Unsafe => mdm_engine::RepairMode::Unsafe,
+                        // Kept with the download, as Verify checksum… keeps one: the finished
+                        // file is checked against it.
+                        crate::dialogs::RepairDecision::Unsafe(hash) => {
+                            if let Some(item) = self.items.iter_mut().find(|i| i.id == choice.id) {
+                                item.checksum = Some(hash);
+                                self.dirty = true;
+                            }
+                            mdm_engine::RepairMode::Unsafe
+                        }
                     };
                     self.repair_modes.insert(choice.id, mode);
                     self.start(choice.id, true);

@@ -50,29 +50,28 @@ file changed on the server**. Right-click → **Redownload** starts again from t
 finished file is only replaced when the new download completes.
 
 On a site that gives no validators (many CDNs), MDM can only catch a mismatch when it compares
-new bytes with the bytes already on disk. When that check fails, MDM now asks how to repair the
-unfinished download instead of choosing for you:
+new bytes with the bytes already on disk. When that check fails, MDM asks how to repair the
+unfinished download:
 
-- **Verify all (safe)** — the default. Downloads every saved byte again to verify it against the
-  server, then continues. This keeps nothing unchecked, but uses roughly one full file of extra
-  traffic (the same as a Redownload).
-- **Repair with unchecked bytes (unsafe)** — for when you want to save bandwidth. It fetches only
-  the detected damage and the ranges still missing. It may miss damage outside the compared
-  bytes or mix two versions of the file; the download is marked **Unverified** unless a checksum
-  verifies it. This choice needs a second confirmation.
-- **Cancel** leaves the part file, the resume state and the changed-file error untouched.
+- **Download the whole file again**: nothing of what was saved stays, so nothing damaged can. It
+  uses as much traffic as a **Redownload**.
+- **Download only the damaged parts**: MDM compares places of the file with the server and
+  downloads again only where they differ, and what is still missing. Damage between those places
+  isn't found this way, so this needs the file's checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32,
+  from the site's download page). The finished file must match it: MDM never gives a file as
+  complete that doesn't.
+- **Cancel** leaves the unfinished file and the error as they were.
 
-If you know the file's checksum, give it in **Verify checksum…** (or `--checksum` on the command
-line) before repairing: a checksum that matches clears **Unverified**; one that doesn't stops the
-download and keeps the data. A mismatch in a state that has validators, points to a different
-address, or differs in more than a quarter of the compared bytes is refused rather than repaired.
+If the checksum doesn't match in the end, choose **Redownload**. MDM doesn't repair a download
+whose server can tell the file's version, whose address changed, or that differs from the server in
+more than a quarter of the places compared.
 
-When a mismatch is detected, MDM writes a small diagnostic report beside the resume state
-(`<file>.mdm.json.diag.json`). It records the failing offset, request ranges, response headers,
-HTTP version, connection id, exact peer IP and port, bytes read and response checksums, and
-recent connection events.
-Cookies, authorization headers and file contents are left out. Attach it to a bug report if the
-same file keeps failing after connection drops. See
+When a mismatch is found, MDM writes a small report in its own folder, never beside your
+download: `resume-reports` in `%APPDATA%\misterdownloadmanager` on Windows (in the `data` folder
+of a portable copy). It holds the place that differed, the ranges asked for, the server's
+addresses and answers, and the last connection events; no cookies, sign-ins or file contents. The
+newest 20 are kept. If the same file keeps failing after dropped connections, it helps to attach
+the report to a bug report. See
 [Reconnect corruption after connection loss](reconnect-corruption.md) for what the logs and
 bounded probes found.
 
