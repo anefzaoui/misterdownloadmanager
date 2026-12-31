@@ -228,7 +228,8 @@
     const n = Number(bytes);
     if (!Number.isFinite(n) || n <= 0) return "";
     const units = [["gigabyte", 2 ** 30], ["megabyte", 2 ** 20], ["kilobyte", 2 ** 10]];
-    const [unit, per] = units.find(([, u]) => n >= u) || ["byte", 1];
+    // From what the unit below would round to 1,024 of (as popup-ui.js).
+    const [unit, per] = units.find(([, u]) => n >= u * (1023.95 / 1024)) || ["byte", 1];
     try {
       return new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 1 }).format(n / per);
     } catch {
@@ -1766,8 +1767,9 @@ button:focus-visible { outline: none; }
       // Its own entry: the words between it and the links beside it, not past a { or }.
       const before = text.slice(Math.max(i ? marks[i - 1].index + marks[i - 1][0].length : 0, m.index - 80), m.index);
       const after = text.slice(end, Math.min(i + 1 < marks.length ? marks[i + 1].index : text.length, end + 80));
+      // The "\" of an escaped quote after it (JSON inside a script's string) isn't the address's.
       // "\/", "&" and "&amp;" undone in one pass: each once, never one made by another.
-      const url = m[0].replace(/\\\/|\\u0026|&amp;/gi, (e) => (e === "\\/" ? "/" : "&"));
+      const url = m[0].replace(/\\+$/, "").replace(/\\\/|\\u0026|&amp;/gi, (e) => (e === "\\/" ? "/" : "&"));
       const entry = `${before.split(/[{}]/).pop()} ${after.split(/[{}]/)[0]}`;
       return { url, height: streamHeight(url) || streamHeight(entry, true) };
     });
@@ -1812,9 +1814,10 @@ button:focus-visible { outline: none; }
   }
   // What the button sends for a video, and its look-up's key: what it plays (its blob:) when
   // nothing names it (#1092: what the tab played for it may still be offered), else the page (the
-  // stream it wrote for it, read as the look-up starts).
+  // stream it wrote for it, read as the look-up starts). Beside other players of the page, what it
+  // plays too: a post's video and the one it quotes have one page (#3244).
   const lookKey = (d) =>
-    d.url === null ? (d.blob ? `played ${d.blob}` : d.page ? `page ${location.href}` : null) : `${d.url} ${d.src}`;
+    d.url === null ? (d.blob ? `played ${d.blob}` : d.page ? `page ${location.href}` : null) : `${d.url} ${d.src}${d.beside ? ` ${d.blob}` : ""}`;
   // What download sends for the video now ({v, d, key}), kept a moment (the DOM walk is not free).
   let current = null;
   function describeNow(v) {
@@ -1901,6 +1904,7 @@ button:focus-visible { outline: none; }
       title: (og || document.title || "").trim(),
       url: c.d.url,
       at: c.d.at,
+      over: playedFacts(c.v),
       ...(c.d.embed ? { embed: true } : {}),
       ...(domSubs.length ? { subs: domSubs } : {}),
     };
@@ -2905,6 +2909,8 @@ button:focus-visible { outline: none; }
       // its look-up starts (pageStream), not here: this runs as the button follows the pointer.
       page: !embed && !file && !/^blob:/i.test(m.currentSrc || ""),
       ...(embed ? { embed: true } : {}),
+      // Named by the page alone, and not its only player (#3244).
+      ...(!file && !embed && url === location.href && !playedFacts(v).alone ? { beside: true } : {}),
       url,
       // The middle of the video: where the background asks the page's own player what it plays.
       at: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
@@ -3232,7 +3238,7 @@ button:focus-visible { outline: none; }
   async function useWindow(j, { direct = false, words = "" } = {}) {
     if (!firstWindow(j)) return;
     // Where the video is now, for the background to ask the page's player there.
-    const r = await send({ type: "video", ...j.asked, ...(direct ? { direct: true } : {}), at: middle(j.video, j.asked.at) });
+    const r = await send({ type: "video", ...j.asked, over: playedFacts(j.video), ...(direct ? { direct: true } : {}), at: middle(j.video, j.asked.at) });
     if (r.gone) return;
     if (r.ok) {
       lastShow = r.show || "";
