@@ -36,6 +36,8 @@
 //!   repair page
 //! - Rapidgator's on its own (`rapidgator`): a premium account's file pages, file hosts whose
 //!   links answer 404 once they expire
+//! - itch.io's on its own (`itch`): games' pages, their button, storage addresses that answer 403
+//!   once they expire
 //! - WeTransfer's on its own (`wetransfer`): short links, transfer pages, its API, a file host
 //!   whose signed addresses answer 403 once they expire
 //! - `GET /_log` — the request log as JSON; `DELETE /_log` clears it
@@ -67,7 +69,7 @@ use tokio::task::JoinHandle;
 
 use crate::content;
 use crate::faults::{CLEARANCE, Faults, challenge_page, every, has_cookie, parse_flag};
-use crate::{debrid, drive, lulustream, mediafire, pages, rapidgator, streams, wetransfer};
+use crate::{debrid, drive, itch, lulustream, mediafire, pages, rapidgator, streams, wetransfer};
 
 const CHUNK: u64 = 64 * 1024;
 
@@ -778,8 +780,8 @@ impl Drop for LabServer {
 /// Every address the routes don't have, by its Host header: MediaFire's host names go to the fake
 /// MediaFire (`mediafire`), Rapidgator's to the fake Rapidgator (`rapidgator`), the rest to the
 /// fake Google Drive (`drive`, which answers 404 for any host but Google's). LuluStream's go to
-/// the fake LuluStream (`lulustream`), with the request's body (its form's POST), and
-/// WeTransfer's to the fake WeTransfer (`wetransfer`), with its API's JSON.
+/// the fake LuluStream (`lulustream`), with the request's body (its form's POST), itch.io's to the
+/// fake itch.io (`itch`), with its button's, and WeTransfer's to the fake WeTransfer (`wetransfer`), with its API's JSON.
 async fn by_host(
     State(shared): State<Arc<Shared>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -799,6 +801,10 @@ async fn by_host(
     if rapidgator::HOSTS.contains(&name) {
         let (name, port) = (name.to_owned(), port.to_owned());
         return rapidgator::handle(shared, peer, method, uri, headers, &name, &port).await;
+    }
+    if itch::HOSTS.contains(&name) {
+        let (name, port) = (name.to_owned(), port.to_owned());
+        return itch::handle(shared, peer, method, uri, headers, &body, &name, &port).await;
     }
     if lulustream::HOSTS.contains(&name) {
         let (name, port) = (name.to_owned(), port.to_owned());
@@ -1138,6 +1144,15 @@ LULUSTREAM  a fake one for the engine's tests, on LuluStream's host names (resol
                             which, posted back, answers with the file's link lasting TTL s
   s1.lulu-files.test        /v/01/CODE_MODE/NAME?t=<expiry unix ms>: the file until then, 403 after
 
+ITCH.IO  a fake one for the engine's tests, on itch.io's host names (resolve lab-maker.itch.io and
+    itchio-mirror.lab.r2.cloudflarestorage.com to this server); hand-made pages (src/itch.rs)
+  games: free<USES>, bought<USES>; a file's number is its size in bytes
+  lab-maker.itch.io         /GAME, /GAME/download/ANY: a page with a token and its cookie (and, on
+                            a bought game's download page, the key); POST /GAME/file/SIZE with them:
+                            {"url": the file's address, good for USES requests} or
+                            {"errors": [...]}
+  itchio-mirror.lab...      /upload2/game/7/SIZE?...: the file so many times, 403 after
+
 WETRANSFER  a fake one for the engine's tests, on WeTransfer's host names (resolve wetransfer.com,
     we.tl and download.wetransfer.com to this server); hand-made answers (src/wetransfer.rs)
   transfer ids: lab<SIZE>t<TTL ms> padded with z to 46, e.g. lab4Mt60000zzz...; security hash 1a2b3c
@@ -1306,7 +1321,7 @@ async fn hop(RawQuery(q): RawQuery) -> Response {
     let content = format!("{wait}; url={to}");
     let mut resp = match m.get("how").map(String::as_str) {
         Some("header") => (
-            [(header::REFRESH, content)],
+            [(header::REFRESH, content.into_bytes())],
             Html("<p>Your download starts in a moment.</p>".to_owned()),
         )
             .into_response(),
@@ -1317,7 +1332,9 @@ async fn hop(RawQuery(q): RawQuery) -> Response {
         ))
         .into_response(),
     };
-    if let Some(cookie) = m.get("cookie").and_then(|c| c.parse().ok()) {
+    // Its bytes: a cookie can have letters beyond ASCII.
+    if let Some(cookie) = (m.get("cookie")).and_then(|c| HeaderValue::from_bytes(c.as_bytes()).ok())
+    {
         resp.headers_mut().insert(header::SET_COOKIE, cookie);
     }
     resp
@@ -2381,7 +2398,8 @@ pub(crate) async fn serve(
         );
     }
     if let Some(cd) = content_disposition(&q, name) {
-        builder = builder.header(header::CONTENT_DISPOSITION, cd);
+        // Its bytes: a raw name can have letters beyond ASCII.
+        builder = builder.header(header::CONTENT_DISPOSITION, cd.into_bytes());
     }
 
     if method == Method::HEAD {
@@ -2546,7 +2564,7 @@ fn web_page(f: &Faults, name: Option<&str>, size: u64) -> Response {
         let name = name.unwrap_or("file.zip").replace(['"', '\\'], "_");
         builder = builder.header(
             header::CONTENT_DISPOSITION,
-            format!("attachment; filename=\"{name}\""),
+            format!("attachment; filename=\"{name}\"").into_bytes(),
         );
     }
     if let Some((_, body)) = other {
