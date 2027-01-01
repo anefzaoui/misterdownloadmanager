@@ -424,3 +424,82 @@ async fn a_close_delimited_answer_ended_by_a_reset_is_never_finished() {
         names(dir.path())
     );
 }
+
+/// A server sends eight bytes at a time. Even if it appends extra bytes after the
+/// range it named, the next eight have to come from the next range.
+async fn in_short_ranges(extra: bool, length: bool) {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let req = Request {
+        url: format!("http://{}/demo.bin", server.local_addr().unwrap())
+            .parse()
+            .unwrap(),
+        headers: Default::default(),
+        dest: Destination::Dir(dir.path().to_owned()),
+    };
+    let mut dl = Download::start(
+        req,
+        Options {
+            max_connections: 1,
+            ..Options::default()
+        },
+    );
+    let mut starts = Vec::new();
+    let out = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let (mut stream, _) = tokio::select! {
+                result = dl.wait_mut() => break result.unwrap(),
+                incoming = server.accept() => incoming.unwrap(),
+            };
+            let mut lines = BufReader::new(&mut stream).lines();
+            let mut from = 0usize;
+            while let Some(line) = lines.next_line().await.unwrap() {
+                if line.is_empty() {
+                    break;
+                }
+                if let Some(span) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
+                    from = span.split_once('-').unwrap().0.parse().unwrap();
+                }
+            }
+            starts.push(from);
+            let (part, tail) = match from {
+                0 => ("abcdefgh", "XXXXXXXXXXXXXXXX"),
+                8 => ("ijklmnop", "YYYYYYYY"),
+                16 => ("qrstuvwx", ""),
+                _ => panic!("unexpected ranges: {starts:?}"),
+            };
+            let tail = if extra { tail } else { "" };
+            let mut reply = format!(
+                "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {from}-{}/24\r\n\
+                 ETag: \"v1\"\r\nConnection: close\r\n",
+                from + 7
+            );
+            if length {
+                reply.push_str(&format!("Content-Length: {}\r\n", part.len() + tail.len()));
+            }
+            reply.push_str(&format!("\r\n{part}{tail}"));
+            stream.write_all(reply.as_bytes()).await.unwrap();
+        }
+    })
+    .await
+    .expect("the download finishes");
+    assert_eq!(
+        std::fs::read_to_string(out.path).unwrap(),
+        "abcdefghijklmnopqrstuvwx",
+        "ranges: {starts:?}"
+    );
+    assert_eq!(starts, [0, 8, 16]);
+}
+
+#[tokio::test]
+async fn extra_bytes_after_a_range_are_not_part_of_the_next_range() {
+    in_short_ranges(true, true).await;
+    in_short_ranges(true, false).await;
+}
+
+#[tokio::test]
+async fn a_shorter_range_can_be_followed_by_the_next_one() {
+    in_short_ranges(false, true).await;
+}

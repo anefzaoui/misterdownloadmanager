@@ -3101,9 +3101,21 @@ pub(crate) enum Body {
     /// A body whose first bytes were read already (to know the file's type, #800): they come
     /// first, then the rest.
     Prefixed(Option<bytes::Bytes>, Box<Body>),
+    /// Bytes left in the part the server named. Anything after them is outside that part.
+    Range(u64, Box<Body>),
 }
 
 impl Body {
+    /// A 206 may cover only the beginning of the requested range. Stop at that boundary
+    /// even when the body is longer, and remember to ask for the rest of the segment.
+    fn in_range(self, announced: u64, requested: u64) -> Self {
+        if announced == requested && self.len() == Some(announced) {
+            self
+        } else {
+            Body::Range(announced.min(requested), Box::new(self))
+        }
+    }
+
     /// The next bytes; None at the end.
     async fn chunk(&mut self) -> Result<Option<bytes::Bytes>, Error> {
         match self {
@@ -3120,6 +3132,16 @@ impl Body {
                 Some(b) => Ok(Some(b)),
                 None => Box::pin(rest.chunk()).await,
             },
+            Body::Range(0, _) => Ok(None),
+            Body::Range(left, rest) => {
+                let Some(mut chunk) = Box::pin(rest.chunk()).await? else {
+                    return Ok(None);
+                };
+                let n = (*left).min(chunk.len() as u64);
+                chunk.truncate(n as usize);
+                *left -= n;
+                Ok(Some(chunk))
+            }
         }
     }
 
@@ -3135,6 +3157,7 @@ impl Body {
                 .len()
                 .map(|n| n.saturating_add(first.as_ref().map_or(0, |b| b.len() as u64))),
             Body::Prefixed(_, rest) => rest.len(),
+            Body::Range(left, _) => Some(*left),
         }
     }
 
@@ -3142,7 +3165,7 @@ impl Body {
     /// its Content-Length); FTP's and the browser-like connection's are set when it opens.
     fn counts_down(&self) -> bool {
         match self {
-            Body::Http(_) => true,
+            Body::Http(_) | Body::Range(..) => true,
             Body::Ftp(_) | Body::Browser(_) => false,
             Body::Prefixed(_, rest) => rest.counts_down(),
         }
@@ -3165,6 +3188,8 @@ impl Body {
                 }
             }
             Body::Prefixed(_, rest) => Box::pin(rest.done(at_end)).await,
+            // Don't wait for bytes outside the range.
+            Body::Range(..) => {}
         }
     }
 }
@@ -4573,6 +4598,10 @@ async fn run_fresh(
             answer_time_unknown: AtomicBool::new(false),
             probe_answered: Some(probe_answered),
         });
+        let body = match range_len {
+            Some(len) => body.in_range(len, size),
+            None => body,
+        };
         match segmented(ctx, saved, Some(body)).await {
             Ok(()) => size,
             // The server ignores ranges and the probe's data can't be kept: start over on
@@ -8723,7 +8752,7 @@ enum Received {
     Complete(u64),
     /// Another connection took the segment over.
     Lost,
-    /// All of a capped request (`request_cap`) came, up to here; the segment goes on.
+    /// The requested or returned part ended here, but the segment goes on.
     More(u64),
 }
 
@@ -9517,7 +9546,7 @@ async fn request_part(
         }
         s => return Err(Error::Status(s)),
     }
-    let (start, _, total) = parse_content_range(&head.headers)?;
+    let (start, end, total) = parse_content_range(&head.headers)?;
     if start != from || total.is_some_and(|t| t != ctx.size) {
         return Err(Error::BadRange(format!(
             "asked {from}-{}, got {start}..",
@@ -9531,7 +9560,7 @@ async fn request_part(
     // The answer's own time: a comparison before it (`compare_kept`) isn't the server's.
     ctx.answered_in(took);
     Ok(PartAnswer {
-        body,
+        body: body.in_range(end.saturating_add(1).saturating_sub(start), to - from),
         same,
         marks: marks_of(&head),
         at: head.url,
@@ -9552,14 +9581,14 @@ async fn request_mirror(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Resul
     )
     .header(header::RANGE, format!("bytes={from}-{}", to - 1));
     let resp = cancellable(&ctx.cancel, async { Ok(req.send().await?) }).await?;
-    mirror_part(ctx, &Head::of(&resp), from)?;
-    Ok(Body::Http(resp))
+    let len = mirror_part(ctx, &Head::of(&resp), from)?;
+    Ok(Body::Http(resp).in_range(len, to - from))
 }
 
-/// Whether a mirror's answer is the part of the download's file from `from`: a 206 starting
+/// The length of a mirror's part of the download's file from `from`: a 206 starting
 /// there, of a file of the download's size, not a web page, and carrying no whole-file digest
 /// other than the download's.
-fn mirror_part(ctx: &Ctx, head: &Head, from: u64) -> Result<(), Error> {
+fn mirror_part(ctx: &Ctx, head: &Head, from: u64) -> Result<u64, Error> {
     match head.status {
         StatusCode::PARTIAL_CONTENT => {}
         s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
@@ -9575,14 +9604,14 @@ fn mirror_part(ctx: &Ctx, head: &Head, from: u64) -> Result<(), Error> {
     if ctx.validators.lock().unwrap().same_digest(&digests) == Some(false) {
         return Err(Error::FileChanged);
     }
-    let (start, _, total) = parse_content_range(&head.headers)?;
+    let (start, end, total) = parse_content_range(&head.headers)?;
     if total != Some(ctx.size) {
         return Err(Error::FileChanged);
     }
     if start != from {
         return Err(Error::BadRange(format!("asked {from}.., got {start}..")));
     }
-    Ok(())
+    Ok(end.saturating_add(1).saturating_sub(start))
 }
 
 /// How long the mirrors' comparison (`vet_mirrors`) may hold the download's other connections.
@@ -11093,8 +11122,14 @@ async fn receive(
                 }
                 return Ok(Received::Complete(end));
             }
-            // A capped request (`request_cap`) answered in full: the next one goes on.
-            None if ended && err.is_none() && out.pos >= to && ctx.opts.cap().is_some() => {
+            // A whole part, capped by us or the server. A reply that only repeated
+            // the overlap made no progress and must go through the usual retry limit.
+            None if ended
+                && err.is_none()
+                && out.pos > from
+                && (matches!(body, Body::Range(0, _))
+                    || out.pos >= to && ctx.opts.cap().is_some()) =>
+            {
                 return Ok(Received::More(out.pos));
             }
             None if ended => return Err(err.unwrap_or(Error::ShortBody)),
