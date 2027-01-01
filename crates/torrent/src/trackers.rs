@@ -377,6 +377,20 @@ pub fn filter_torrent(bytes: &[u8], proxied: bool) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// A .torrent with no trackers at all; everything else byte for byte, so its info hash is the
+/// same. None when it isn't a bencoded dictionary.
+pub fn without_trackers(bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut out = b"d".to_vec();
+    for (key, value) in tracker_entries(bytes)? {
+        if !matches!(key, b"announce" | b"announce-list") {
+            push_string(&mut out, key);
+            out.extend_from_slice(value);
+        }
+    }
+    out.push(b'e');
+    Some(out)
+}
+
 /// An `announce-list`'s tiers with only the trackers MDM may contact, and only the tiers left
 /// with one. None when it isn't a list of lists.
 fn kept(value: &[u8], proxied: bool) -> Option<Vec<Vec<&[u8]>>> {
@@ -883,6 +897,25 @@ mod tests {
             ),
             format!("{bare}&tr=https%3A%2F%2Fone.example%2Fannounce")
         );
+    }
+
+    /// A .torrent loses its trackers, one or a list, and nothing else.
+    #[test]
+    fn a_torrent_without_its_trackers_keeps_the_rest() {
+        let rest = "4:infod6:lengthi5e4:name1:ae8:url-list18:https://w.example/e";
+        let one = format!("d8:announce17:https://t.example{rest}");
+        let list = format!(
+            "d8:announce17:https://t.example13:announce-listll17:https://t.exampleee{rest}"
+        );
+        let none = format!("d{rest}");
+        for torrent in [&one, &list, &none] {
+            assert_eq!(
+                without_trackers(torrent.as_bytes()).as_deref(),
+                Some(none.as_bytes()),
+                "{torrent}"
+            );
+        }
+        assert_eq!(without_trackers(b"not a torrent"), None);
     }
 
     /// Only the hash, the name, the trackers and the web seeds go on: a file range (`so=`) and

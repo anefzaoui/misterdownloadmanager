@@ -688,8 +688,8 @@ pub struct Config {
     pub lab_peers: Vec<SocketAddr>,
     /// Trackers a magnet link's look-up may use when the link names none the session may
     /// contact (Torrent settings' own trackers, then the public tracker list, #1959, #1776):
-    /// added to the link for the look-up only. The torrent kept gets its trackers after the
-    /// metadata, as before. Empty: none.
+    /// added to the link for the look-up only, and never in the .torrent it gives
+    /// ([`Meta::torrent`]): whether the torrent is private is known only then. Empty: none.
     pub lookup_trackers: Vec<String>,
     /// The DHT's first nodes (`host:port`); None: librqbit's own (public routers). Tests and test
     /// tools name nodes on loopback.
@@ -1585,14 +1585,17 @@ impl Torrents {
         };
         // A test copy's local swarm (`Config::lab_peers`, empty outside tests).
         named.extend(self.lab_peers.iter().copied());
+        // Whether the link is looked up through trackers it doesn't name (`lookup_trackers`).
+        let mut lent = false;
         let add = match src {
             // Only the trackers MDM may contact (#40, `trackers`). A link that names none the
             // session may contact (a bare hash, or only UDP trackers behind a proxy) is looked
             // up through the session's own and public trackers when it has them: without the
             // DHT it would otherwise have no way to resolve peers at all.
             Source::Magnet(m) => {
-                let m = trackers::with_fallback_trackers(m, &self.lookup_trackers, self.proxied);
-                let m = trackers::filter_magnet(&m, self.proxied);
+                let own = trackers::filter_magnet(m, self.proxied);
+                let m = trackers::with_fallback_trackers(&own, &self.lookup_trackers, self.proxied);
+                lent = m != own;
                 if let Some(l) = lookup {
                     l.trackers
                         .store(trackers::in_magnet(&m).len(), Ordering::Relaxed);
@@ -1657,6 +1660,15 @@ impl Torrents {
                 padding: f.attrs().padding,
             })
             .collect();
+        // librqbit writes the link's trackers in the .torrent it makes. Those lent for the
+        // look-up go: a private torrent must never ask them (BEP 27), and a public one is given
+        // its own after this, as any other. They are all it has: a link that names a usable
+        // tracker is lent none.
+        let torrent = if lent {
+            trackers::without_trackers(&r.torrent_bytes).ok_or(TorrentError::NotATorrent)?
+        } else {
+            r.torrent_bytes.to_vec()
+        };
         Ok(Meta {
             name: r
                 .info
@@ -1666,7 +1678,7 @@ impl Torrents {
             info_hash: r.info_hash.as_string(),
             files,
             piece_length: r.info.lengths().default_piece_length(),
-            torrent: r.torrent_bytes.to_vec(),
+            torrent,
             peers,
         })
     }
@@ -7427,6 +7439,76 @@ mod tests {
         );
         assert!(!s.dht, "the proxy turns the DHT off: {s:?}");
         t.stop().await;
+    }
+
+    /// The trackers lent to a link's look-up ([`Config::lookup_trackers`]) aren't in the .torrent
+    /// it gives, private or public: a private torrent saved with them would ask them for as long
+    /// as it runs. The same for a link whose only tracker is named in a way librqbit doesn't read
+    /// (`TR=`). The session is a test's: the file list comes from a peer on this computer, and no
+    /// tracker is contacted.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_trackers_lent_to_a_look_up_stay_out_of_the_torrent() {
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("source");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(source.join("a.bin"), vec![3u8; 50_000]).unwrap();
+        std::fs::write(source.join("b.bin"), vec![4u8; 20_000]).unwrap();
+        let public = make_torrent(&source).await;
+        // The same one marked private, in its info dictionary (the last entry, and `private` its
+        // last key).
+        let mut private = public.clone();
+        let end = private.len() - 2;
+        assert_eq!(&private[end..], b"ee");
+        private.truncate(end);
+        private.extend_from_slice(b"7:privatei1eee");
+        assert!(trackers::private(&private) && !trackers::private(&public));
+
+        let seed = Torrents::start(offline(&tmp.path().join("seed")))
+            .await
+            .unwrap();
+        let t = Torrents::start(Config {
+            lab_peers: vec![seed.listen_addr().unwrap()],
+            lookup_trackers: vec!["https://192.0.2.1/announce".into()],
+            ..offline(&tmp.path().join("leech"))
+        })
+        .await
+        .unwrap();
+        for bytes in [public, private] {
+            let hash = seed
+                .add(&bytes, &source, None, Vec::new(), false)
+                .await
+                .unwrap();
+            until("the seed has it all", 15, || {
+                seed.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
+            })
+            .await;
+            for tracker in ["", "&TR=https%3A%2F%2F192.0.2.2%2Fannounce"] {
+                let link = format!("magnet:?xt=urn:btih:{hash}{tracker}");
+                let lookup = Lookup::default();
+                let meta = t
+                    .metadata(
+                        &Source::magnet(&link).unwrap(),
+                        Duration::from_secs(20),
+                        Some(&lookup),
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(lookup.status().trackers, 1, "lent to the look-up: {link}");
+                assert_eq!(meta.info_hash, hash);
+                assert_eq!(
+                    trackers::listed(&meta.torrent),
+                    Vec::<String>::new(),
+                    "{link}"
+                );
+                assert_eq!(
+                    trackers::private(&meta.torrent),
+                    trackers::private(&bytes),
+                    "{link}"
+                );
+            }
+        }
+        t.stop().await;
+        seed.stop().await;
     }
 
     /// A peer on this computer that the DHT names is left alone: like a tracker there
