@@ -2647,6 +2647,9 @@ struct Shared {
 /// Bounded request/response summary kept for a mismatch report; never bodies or request headers.
 #[derive(Default)]
 struct Diag {
+    /// Only a resume that may leave a report notes anything (`run_resume`): any other download
+    /// reads its bytes at no cost for it.
+    on: AtomicBool,
     responses: Mutex<std::collections::VecDeque<serde_json::Value>>,
     mismatches: Mutex<Vec<serde_json::Value>>,
 }
@@ -2657,6 +2660,9 @@ const DIAG_EVENTS: usize = 24;
 
 impl Diag {
     fn response(&self, conn: Option<WorkerId>, from: u64, to: u64, head: &Head) {
+        if !self.on.load(Ordering::Relaxed) {
+            return;
+        }
         let h = &head.headers;
         let text = |name: header::HeaderName| header_text(h, name);
         let entry = serde_json::json!({
@@ -2684,18 +2690,18 @@ impl Diag {
             diag: self,
             conn,
             bytes: 0,
-            hash: 0xcbf2_9ce4_8422_2325,
+            crc: self.on.load(Ordering::Relaxed).then(crc32fast::Hasher::new),
         }
     }
 
-    fn end(&self, conn: WorkerId, bytes: u64, hash: u64) {
+    fn end(&self, conn: WorkerId, bytes: u64, crc: u32) {
         let mut q = self.responses.lock().unwrap();
         if let Some(entry) = q.iter_mut().rev().find(|e| {
             e.get("conn").and_then(serde_json::Value::as_u64) == Some(conn as u64)
                 && e.get("bytes").is_none()
         }) {
             entry["bytes"] = serde_json::json!(bytes);
-            entry["checksum"] = serde_json::json!(format!("fnv64:{hash:016x}"));
+            entry["checksum"] = serde_json::json!(format!("crc32:{crc:08x}"));
         }
     }
 
@@ -2719,22 +2725,24 @@ struct DiagRead<'a> {
     diag: &'a Diag,
     conn: WorkerId,
     bytes: u64,
-    hash: u64,
+    /// None when nothing is noted.
+    crc: Option<crc32fast::Hasher>,
 }
 
 impl DiagRead<'_> {
     fn feed(&mut self, chunk: &[u8]) {
-        self.bytes += chunk.len() as u64;
-        for &b in chunk {
-            self.hash ^= u64::from(b);
-            self.hash = self.hash.wrapping_mul(0x0000_0100_0000_01b3);
+        if let Some(crc) = &mut self.crc {
+            self.bytes += chunk.len() as u64;
+            crc.update(chunk);
         }
     }
 }
 
 impl Drop for DiagRead<'_> {
     fn drop(&mut self) {
-        self.diag.end(self.conn, self.bytes, self.hash);
+        if let Some(crc) = self.crc.take() {
+            self.diag.end(self.conn, self.bytes, crc.finalize());
+        }
     }
 }
 
@@ -4924,6 +4932,10 @@ async fn run_resume(
     let diag_shared = shared.clone();
     let diag_state = state_file.clone();
     let report_dir = opts.report_dir.clone();
+    shared
+        .diag
+        .on
+        .store(report_dir.is_some(), Ordering::Relaxed);
     let result = run_resume_inner(saved, state_file, headers, opts, shared, cancel).await;
     if let (Err(Error::FileChanged), Some(dir)) = (&result, &report_dir) {
         diag_shared.write_diag(&diag_state, dir);
@@ -5311,8 +5323,11 @@ pub struct RepairReport {
 /// agree, and leaves only the differing ranges (expanded to their edges) to fetch again. It needs
 /// the file's checksum (`Options::checksum`, else the one saved with the state) and refuses to
 /// start without: damage between the sampled places shows only there. It also refuses a state
-/// that differs in more than a quarter of the sampled places (`Error::FileChanged`). The state file is rewritten in place for the following
-/// resume, also from the app.
+/// that differs in more than a quarter of the sampled places (`Error::FileChanged`). With so
+/// little saved that all of it would be compared, comparing asks the server for every saved byte
+/// and then for the damaged ones again: the whole file is fetched instead, as by `Safe`, which the
+/// report then says. The state file is rewritten in place for the following resume, also from the
+/// app.
 pub async fn repair_state(
     state_file: &Path,
     headers: HeaderMap,
@@ -5353,6 +5368,11 @@ async fn repair_state_with_cancel(
     if !repair_eligible(&saved, &opts) {
         return Err(Error::FileChanged);
     }
+    let mode = if saved.downloaded() <= crate::kept::WHOLE {
+        RepairMode::Safe
+    } else {
+        mode
+    };
     if mode == RepairMode::Safe {
         let all = saved.size;
         saved.segments = vec![crate::planner::SavedSegment {

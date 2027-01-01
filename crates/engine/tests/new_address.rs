@@ -611,7 +611,7 @@ async fn mismatch_writes_bounded_diagnostics_without_secrets() {
     );
     assert!(response["peer_port"].as_u64().unwrap() > 0, "peer port");
     assert!(response["bytes"].as_u64().unwrap() > 0, "bytes read");
-    assert!(response["checksum"].as_str().unwrap().starts_with("fnv64:"));
+    assert!(response["checksum"].as_str().unwrap().starts_with("crc32:"));
 }
 
 /// A normal download creates no diagnostic report.
@@ -759,10 +759,10 @@ async fn unsafe_repair_checksum_verifies_or_fails_completion() {
     let correct = checksum_of(&a);
     for matching in [true, false] {
         let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
-        let d = stopped(&s, &a, 700_000, Validators::default());
+        let d = stopped(&s, &a, 1_400_000, Validators::default());
         let part = mdm_engine::naming::part_path(&d.dest);
         let mut bytes = std::fs::read(&part).unwrap();
-        let bad = (700_000u64 - 32, 700_000u64);
+        let bad = (1_400_000u64 - 32, 1_400_000u64);
         for b in &mut bytes[bad.0 as usize..bad.1 as usize] {
             *b ^= 0xff;
         }
@@ -922,6 +922,52 @@ async fn damage_an_unsafe_repair_misses_never_completes() {
     assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
 }
 
+/// With little saved, all of it would be compared, which asks for every saved byte and then for
+/// the damaged ones again: an unsafe repair then fetches the whole file, without comparing first.
+#[tokio::test]
+async fn an_unsafe_repair_of_little_saved_fetches_the_whole_file_once() {
+    const SIZE: u64 = 24 * MIB;
+    let a = first(SIZE);
+    let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
+    let d = stopped(&s, &a, 700_000, Validators::default());
+    let part = mdm_engine::naming::part_path(&d.dest);
+    let mut bytes = std::fs::read(&part).unwrap();
+    bytes[350_000] ^= 0xff;
+    std::fs::write(&part, &bytes).unwrap();
+    let mut state = ResumeState::load(&d.state).unwrap();
+    state.bytes_from = Some(state.final_url.clone());
+    state.write(&d.state).unwrap();
+    let opts = with_checksum(&a);
+    let report = mdm_engine::repair_state(
+        &d.state,
+        Default::default(),
+        opts.clone(),
+        mdm_engine::RepairMode::Unsafe,
+    )
+    .await
+    .unwrap();
+    assert_eq!(report.mode, mdm_engine::RepairMode::Safe, "{report:?}");
+    assert!(s.asked("/new").is_empty(), "nothing is compared first");
+    let after = ResumeState::load(&d.state).unwrap();
+    assert_eq!(after.downloaded(), 0);
+    assert_eq!(after.checksum, opts.checksum, "still checked at the end");
+    let out = Download::resume(d.state.clone(), Default::default(), opts)
+        .unwrap()
+        .wait()
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(std::fs::read(&out.path).unwrap() == *a, "the file is whole");
+    let asked: u64 = s
+        .asked("/new")
+        .iter()
+        .map(|x| x.range.map_or(0, |(from, to)| to - from))
+        .sum();
+    assert!(
+        (SIZE..SIZE + SIZE / 2).contains(&asked),
+        "one file's worth: {asked} vs {SIZE}"
+    );
+}
+
 /// Choosing a repair mode on the resume runs that repair and then continues the download.
 #[tokio::test]
 async fn resume_with_repair_mode_completes() {
@@ -929,10 +975,10 @@ async fn resume_with_repair_mode_completes() {
     let a = first(SIZE);
     for mode in [mdm_engine::RepairMode::Safe, mdm_engine::RepairMode::Unsafe] {
         let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
-        let d = stopped(&s, &a, 700_000, Validators::default());
+        let d = stopped(&s, &a, 1_400_000, Validators::default());
         let part = mdm_engine::naming::part_path(&d.dest);
         let mut bytes = std::fs::read(&part).unwrap();
-        let bad = (700_000u64 - 32, 700_000u64);
+        let bad = (1_400_000u64 - 32, 1_400_000u64);
         for b in &mut bytes[bad.0 as usize..bad.1 as usize] {
             *b ^= 0xff;
         }
@@ -1056,11 +1102,12 @@ async fn damaged_bytes_on_disk_are_fetched_again_not_the_whole_file() {
     const SIZE: u64 = 24 * MIB;
     let a = first(SIZE);
     let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
-    let d = stopped(&s, &a, 700_000, Validators::default());
+    let d = stopped(&s, &a, 1_400_000, Validators::default());
     let part = mdm_engine::naming::part_path(&d.dest);
     let mut bytes = std::fs::read(&part).unwrap();
-    // 200 000 bytes of the first part's saved bytes differ from the server's copy.
-    let bad = (100_288u64, 300_288u64);
+    // 200 000 bytes of the first part's saved bytes differ from the server's copy, the second
+    // place compared among them.
+    let bad = (300_288u64, 500_288u64);
     for b in &mut bytes[bad.0 as usize..bad.1 as usize] {
         *b ^= 0xff;
     }
@@ -1109,7 +1156,7 @@ async fn damaged_bytes_on_disk_are_fetched_again_not_the_whole_file() {
 async fn repair_refuses_a_file_that_differs_everywhere() {
     let a = first(24 * MIB);
     let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
-    let d = stopped(&s, &a, 700_000, Validators::default());
+    let d = stopped(&s, &a, 1_400_000, Validators::default());
     let part = mdm_engine::naming::part_path(&d.dest);
     let mut bytes = std::fs::read(&part).unwrap();
     for g in &d.saved.segments {

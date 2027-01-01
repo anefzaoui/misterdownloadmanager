@@ -59,10 +59,13 @@ unfinished download:
   downloads again only where they differ, and what is still missing. Damage between those places
   isn't found this way, so this needs the file's checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32,
   from the site's download page). The finished file must match it: MDM never gives a file as
-  complete that doesn't.
+  complete that doesn't. With 8 MB or less saved, it downloads the whole file again: comparing
+  would take longer.
 - **Cancel** leaves the unfinished file and the error as they were.
 
-If the checksum doesn't match in the end, choose **Redownload**. MDM doesn't repair a download
+If the checksum doesn't match in the end, first check the one you gave: right-click → **Verify
+checksum...** changes it, and **Resume** then checks the file again. If it was right, choose
+**Redownload**. MDM doesn't repair a download
 whose server can tell the file's version, whose address changed, or that differs from the server in
 more than a quarter of the places compared.
 
