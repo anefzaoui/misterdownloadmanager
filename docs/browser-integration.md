@@ -154,6 +154,11 @@ Socks → Use proxy/socks from a browser's request**, on by default; see
 [Options](options.md#proxy--socks)). Switched off, the extension reads nothing of the browser's
 proxy.
 
+**Mullvad Browser on Linux:** what MDM takes is downloaded by MDM, not by Mullvad Browser. A proxy
+set in that browser isn't used unless the switch above is on, and MDM asks your computer's own DNS,
+so the site can see your own internet address. A VPN for the whole computer covers MDM too. Tor
+Browser is left alone: its downloads stay in it.
+
 - **Firefox** asks you once, at the switch, to allow the extension to read the browser's proxy;
   switching it off takes that permission back. MDM gets the proxy the browser's own request for
   the file took, including the ones a VPN extension picks for each request.
@@ -245,6 +250,10 @@ Then choose which to send:
 looks each one up for its real name and size, and you tick there the ones to download.
 
 ## Right-click: Download with Mister Download Manager
+
+To hide a command from the browser's right-click menu, click the extension's toolbar button,
+open **Settings** and turn off that command under **More options**. All three commands are on
+by default. Your choices apply immediately in this browser and leave automatic capture alone.
 
 Right-click a link, a video, a sound or a picture and choose **Download with Mister Download Manager**. MDM downloads it whatever its type: you asked for it, so the file types list and the excluded sites don't apply here (they only decide which downloads MDM takes over by itself). A video that plays as a stream goes to the **Download video** window with the stream its player loaded (HLS or DASH), as the [button over videos](#the-download-button-over-videos) sends it, with your cookies for the stream's server and what the browser sent with the stream (its referrer and origin, else the page as the referrer).
 

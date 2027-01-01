@@ -4263,17 +4263,36 @@ if (FIREFOX && ext.webRequest && ext.webRequest.onHeadersReceived) {
 
 // ---- right-click menus -------------------------------------------------------------------
 
-// Created at install and update (removed first: they persist, and a second create fails), in
-// the browser's language (_locales, from the app's catalogs by tools/extension/locales.py).
-function createMenus() {
-  ext.contextMenus.removeAll(() => {
+// The entries persist. Rebuild them on install, update or a change in the popup (#4039).
+// Only the latest choice may add entries back if two switches change in quick succession.
+const MENU_DEFAULTS = { menuLink: true, menuSelected: true, menuAll: true };
+let menuRevision = 0;
+async function createMenus() {
+  const revision = ++menuRevision;
+  const show = await ext.storage.local.get(MENU_DEFAULTS);
+  if (revision !== menuRevision) return;
+  const rebuild = () => {
+    if (revision !== menuRevision) return;
     const add = (id, contexts, key) =>
       ext.contextMenus.create({ id, title: t(key), contexts }, () => void ext.runtime.lastError);
-    add("mdm-link", ["link", "video", "audio", "image"], "menu");
-    add("mdm-selected", ["selection"], "menu_selected");
-    add("mdm-all", ["page"], "menu_all");
-  });
+    if (show.menuLink) add("mdm-link", ["link", "video", "audio", "image"], "menu");
+    if (show.menuSelected) add("mdm-selected", ["selection"], "menu_selected");
+    if (show.menuAll) add("mdm-all", ["page"], "menu_all");
+  };
+  // Chrome before 123 takes a callback. The browser.* API returns a promise.
+  if (globalThis.browser) {
+    await ext.contextMenus.removeAll();
+    rebuild();
+  } else {
+    ext.contextMenus.removeAll(rebuild);
+  }
 }
+
+ext.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && Object.keys(MENU_DEFAULTS).some((key) => changes[key])) {
+    createMenus().catch(() => {});
+  }
+});
 
 // The links in the page (all of them, or those in the selection), collected in the page. Magnet
 // links come too (#2676): Link grabber lists them beside the web links, each torrent once.
@@ -4777,7 +4796,7 @@ ext.contextMenus.onClicked.addListener((info, tab) => awake(menuClicked(info, ta
 // ---- install, start, the toolbar popup ------------------------------------------------------
 
 ext.runtime.onInstalled.addListener(async (details) => {
-  createMenus();
+  createMenus().catch(() => {});
   // Hello: the app learns the extension is there (its offer window says Connected).
   const r = await refreshRules();
   if (details.reason === "install" && !r) {
@@ -4950,7 +4969,7 @@ async function playingVideo(sender, at) {
 // A site's name for comparing two addresses: without its www., mobile or other front host
 // (old.reddit.com is reddit.com), its short-link hosts as the site (fb.watch is Facebook's,
 // twitter.com is x.com).
-const SITE_ALIASES = { "fb.watch": "facebook.com", "twitter.com": "x.com" };
+const SITE_ALIASES = { "fb.watch": "facebook.com", "twitter.com": "x.com", "threads.net": "threads.com" };
 function siteKey(url) {
   const host = siteOf(url).replace(/^(www|m|mobile|web|touch|old|new|sh|music|geo|player)\./, "");
   return SITE_ALIASES[host] || host;
@@ -5012,7 +5031,9 @@ async function videoTarget(m, page, sender) {
   // (a webinar room's own is its presenter's camera).
   const embedded = !youtube && embeddedVideo(m, named);
   const post = !youtube && !embedded && Boolean(named) && named !== page;
-  const feed = !youtube && m.url === null;
+  // A YouTube recommendation (#3877) also has a feed's problem: the tab's title and
+  // streams belong to the main video. Keep its card's own address and the page as referrer.
+  const feed = youtube ? m.preview === true : m.url === null;
   // The video's own file (video.js leaves it out beside a post a big site's reader knows), or a
   // stream it plays, still goes as `src`, with the page for its Referer.
   const file = typeof m.src === "string" && /^https?:/i.test(m.src) ? m.src : "";
