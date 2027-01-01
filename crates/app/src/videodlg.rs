@@ -79,6 +79,10 @@ fn same_refreshed_choice(old: &Choice, new: &Choice) -> bool {
             && (!mdm_tools::resolve::is_audio(old) || old.ext == new.ext))
 }
 
+/// The label of the picture alone in this window ([`VideoDialog::lines`]) starts with this: its
+/// quality alone reads as the line of the same quality with its sound.
+const SILENT_LABEL: &str = "Video only, no sound · ";
+
 fn refreshed_choice_index(old: &Choice, choices: &[Choice]) -> Option<usize> {
     choices
         .iter()
@@ -223,6 +227,9 @@ pub struct VideoDialog {
     /// the one its choices are in.
     sound_langs: Vec<SoundLanguage>,
     sound_pick: usize,
+    /// The picture-alone line picked in the browser's quality menu ("Video only, no sound",
+    /// #1735), by its selector: listed here too while its page is looked up ([`Self::lines`]).
+    silent: Option<String>,
     /// The last video's choice (settings.video_subs), applied to each video looked up.
     pref: Subs,
     /// The clipboard's page address, read off the window's thread (#661).
@@ -449,6 +456,7 @@ impl VideoDialog {
             playlist_template: mdm_tools::playlist::TEMPLATE.into(),
             sound_langs: Vec::new(),
             sound_pick: 0,
+            silent: None,
             pref: Subs::default(),
             clip: Default::default(),
             part_on: false,
@@ -758,11 +766,7 @@ impl VideoDialog {
             .and_then(|l| langs.iter().position(|n| n.code == l.code));
         self.sound_pick = kept.or(preferred).unwrap_or(0);
         self.sound_langs = langs;
-        // With Subtitles only last when the page has subtitles (#2542).
-        let choices = mdm_tools::resolve::with_lines_alone(
-            mdm_tools::resolve::choices_in(&v, merge, self.sound_code()),
-            &v,
-        );
+        let choices = self.lines(&v, merge);
         // The best, as `video-get` takes it by default (#1240); on a phone, 1080p or less in
         // H.264 when there is one ([`phone_default`]).
         self.chosen = if self.phone {
@@ -809,10 +813,25 @@ impl VideoDialog {
         self.auto_look = false;
         self.quality_explicit = true;
         self.set_video_with_merge(video, preloaded.merge);
-        let (_, choices) = self.video.as_ref()?;
-        self.chosen = choices
-            .iter()
-            .position(|choice| choice.selector == add.selector)?;
+        // The browser's menu lists more than this window does: the sound of every language
+        // (`choices_by_language`), and the pictures alone (`silent_choices`). One of those opens
+        // here as it was picked, in its language or as a line of its own: not found, the pick was
+        // dropped and the whole page looked up again (#2731, #3570).
+        if self.line_of(&add.selector).is_none() {
+            let (v, _) = self.video.take()?;
+            let language = self.sound_langs.iter().position(|l| {
+                mdm_tools::resolve::choices_in(&v, preloaded.merge, Some(&l.code))
+                    .iter()
+                    .any(|c| c.selector == add.selector)
+            });
+            match language {
+                Some(i) => self.sound_pick = i,
+                None => self.silent = Some(add.selector.clone()),
+            }
+            let choices = self.lines(&v, preloaded.merge);
+            self.video = Some((v, choices));
+        }
+        self.chosen = self.line_of(&add.selector)?;
         // Subtitles only from the browser's video button (#2731): the language it asked for.
         if mdm_tools::resolve::subtitles_only(&add.selector) && !add.subs.langs.is_empty() {
             self.sub_pick = pick_for(&self.subs, &add.subs);
@@ -823,6 +842,29 @@ impl VideoDialog {
         self.folder = add.dest.parent()?.display().to_string();
         self.preloaded = Some(preloaded);
         Some(self)
+    }
+
+    /// The lines listed for video `v`: its qualities in the sound language chosen, the picture
+    /// alone picked in the browser's menu for this page, then the lines that save no video or
+    /// sound (Subtitles only last when the page has subtitles, #2542).
+    fn lines(&self, v: &Video, merge: bool) -> Vec<Choice> {
+        let mut choices = mdm_tools::resolve::choices_in(v, merge, self.sound_code());
+        if let Some(selector) = &self.silent
+            && self.page.trim() == self.from_browser
+            && let Some(mut line) = mdm_tools::resolve::silent_choices(v, merge)
+                .into_iter()
+                .find(|c| c.selector == *selector)
+        {
+            line.label = format!("{SILENT_LABEL}{}", line.label);
+            choices.push(line);
+        }
+        mdm_tools::resolve::with_lines_alone(choices, v)
+    }
+
+    /// The place in the list of the line that downloads `selector`.
+    fn line_of(&self, selector: &str) -> Option<usize> {
+        let (_, choices) = self.video.as_ref()?;
+        choices.iter().position(|c| c.selector == selector)
     }
 
     /// The sound language chosen (#1961), when the video has several.
@@ -844,10 +886,7 @@ impl VideoDialog {
             return;
         };
         let was = choices.get(self.chosen).map(|c| c.label.clone());
-        let again = mdm_tools::resolve::with_lines_alone(
-            mdm_tools::resolve::choices_in(&v, merge, self.sound_code()),
-            &v,
-        );
+        let again = self.lines(&v, merge);
         self.chosen = was
             .and_then(|l| again.iter().position(|c| c.label == l))
             .or_else(|| mdm_tools::resolve::pick(&again, None).map(|p| p.index))
@@ -1400,7 +1439,13 @@ impl VideoDialog {
                         .map(|slot| Preloaded {
                             slot: slot.clone(),
                             selector: c.selector.clone(),
-                            label: c.label.clone(),
+                            // As the look-up offers it: this window's own words for the picture
+                            // alone matched none of its lines, and the page was read once more.
+                            label: c
+                                .label
+                                .strip_prefix(SILENT_LABEL)
+                                .unwrap_or(&c.label)
+                                .to_owned(),
                             merge: self.tools.as_ref().is_some_and(|t| t.2.is_some()),
                         })
                 }),
@@ -4636,6 +4681,13 @@ pub(crate) fn sound_language_choices(chosen: &str) -> Vec<String> {
 /// A choice's label in the user's language: the audio choice's words translated, the rest (a
 /// resolution, a type) as they are, kept left to right.
 pub(crate) fn choice_label(label: &str) -> String {
+    if let Some(quality) = label.strip_prefix(SILENT_LABEL) {
+        return crate::i18n::fmt(
+            // i18n: a choice in the Download video window: the picture without its sound (a video file with no audio track); {quality} is its resolution, file type and codec (1080p MP4 · H.264)
+            crate::i18n::t("Video only, no sound · {quality}"),
+            &[("quality", &crate::i18n::ltr(quality))],
+        );
+    }
     if let Some(rest) = label.strip_prefix(mdm_tools::resolve::COMPATIBLE) {
         let height = rest.trim_start_matches([' ', '·']).trim();
         return crate::i18n::fmt(
@@ -5677,6 +5729,85 @@ mod tests {
             &d.part().unwrap().unwrap(),
         );
         assert_eq!(d.name, expected);
+    }
+
+    /// #2731 (#3570): every line the browser's menu offers opens this window on that line. The
+    /// pictures alone and the other languages' sounds weren't in its list: the pick was refused,
+    /// and the add-on opened the window for the whole page instead.
+    #[test]
+    fn every_line_of_the_browsers_menu_opens_on_that_line() {
+        const DUBBED: &str = r#"{"title":"A talk","language":"en","formats":[
+            {"format_id":"a-en","ext":"m4a","vcodec":"none","acodec":"mp4a","language":"en","filesize":1000},
+            {"format_id":"a-de","ext":"m4a","vcodec":"none","acodec":"mp4a","language":"de","filesize":1000},
+            {"format_id":"v360","ext":"mp4","height":360,"vcodec":"avc1","acodec":"none","filesize":3000},
+            {"format_id":"v720","ext":"mp4","height":720,"vcodec":"avc1","acodec":"none","filesize":7000}]}"#;
+        let video = mdm_tools::resolve::parse(DUBBED.as_bytes()).unwrap();
+        let ffmpeg = || {
+            Some(mdm_tools::Installed {
+                version: "test".into(),
+                exe: PathBuf::from("ffmpeg"),
+            })
+        };
+        let silent = mdm_tools::resolve::silent_choices(&video, true);
+        assert_eq!(silent.len(), 2);
+        let mut offered = mdm_tools::resolve::choices_by_language(&video, true, None);
+        assert!(offered.iter().any(|c| c.language.as_deref() == Some("de")));
+        offered.extend(silent.iter().cloned());
+        for choice in &offered {
+            let add = VideoAdd {
+                page: url::Url::parse("https://video.example/talk").unwrap(),
+                selector: choice.selector.clone(),
+                dest: std::env::temp_dir().join("mdm-browser-video").join("t.mp4"),
+                category: Category::Video,
+                size: choice.size,
+                start_now: false,
+                context: Default::default(),
+                subs: Subs::default(),
+                remember: None,
+                preloaded: Some(mdm_tools::video::Preloaded {
+                    slot: mdm_tools::video::InfoSlot::new(std::time::Instant::now()),
+                    selector: choice.selector.clone(),
+                    label: choice.label.clone(),
+                    merge: true,
+                }),
+                named: false,
+                duration: None,
+                part: None,
+                container: Default::default(),
+            };
+            let mut d = VideoDialog::blank(PathBuf::from("."))
+                .with_lookup(add, video.clone())
+                .unwrap_or_else(|| panic!("refused: {}", choice.label));
+            let line = |d: &VideoDialog| d.video.as_ref().unwrap().1[d.chosen].clone();
+            assert_eq!(line(&d).selector, choice.selector);
+            if let Some(code) = &choice.language {
+                assert_eq!(d.sound_code(), Some(code.as_str()));
+            }
+            // Its helpers read a moment later: still that line, and the menu's own look-up kept.
+            d.tools = Some((None, None, ffmpeg(), None));
+            d.refresh_video();
+            assert_eq!(line(&d).selector, choice.selector, "{}", choice.label);
+            assert!(d.preloaded.is_some());
+            assert!(d.error.is_none());
+            // The picture alone says so, not read as the same quality with its sound.
+            if silent.contains(choice) {
+                let said = choice_label(&line(&d).label);
+                assert!(said.starts_with("Video only, no sound"), "{said}");
+                assert!(said.contains(&choice.label), "{said}");
+            }
+            // Looked up again in the window: the download starts from that look-up, which knows
+            // the line by the label it offers it under.
+            d.preloaded = None;
+            d.info = Some(InfoSlot::new(std::time::Instant::now()));
+            let Some(VideoOut::One(add)) = d.added() else {
+                panic!("not added: {}", choice.label)
+            };
+            let again = add.preloaded.expect("the window's look-up goes with it");
+            assert_eq!(
+                (&again.selector, &again.label),
+                (&choice.selector, &choice.label)
+            );
+        }
     }
 
     #[test]
