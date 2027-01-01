@@ -99,8 +99,6 @@ fn open_folder_with(
 pub mod folders {
     use std::ffi::OsStr;
     use std::path::Path;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::RecvTimeoutError;
     use std::time::Duration;
 
@@ -154,7 +152,8 @@ pub mod folders {
 
     /// How long Explorer's windows are looked through. Each answers from its own thread, so one
     /// stuck on a network folder that doesn't answer would hold the look for as long.
-    pub const LOOK: Duration = Duration::from_secs(2);
+    /// Give a busy window half a second before opening the folder directly (#4103).
+    pub const LOOK: Duration = Duration::from_millis(500);
     /// How long the window found gets to come forward and select the file.
     pub const ACT: Duration = Duration::from_secs(5);
 
@@ -166,25 +165,30 @@ pub mod folders {
         act: Duration,
         job: impl FnOnce(&dyn Fn() -> bool) -> bool + Send + 'static,
     ) -> bool {
-        let (tx, rx) = std::sync::mpsc::channel();
-        let decided = Arc::new(AtomicBool::new(false));
-        let theirs = decided.clone();
+        enum Step {
+            Found,
+            Done(bool),
+        }
+        // With no buffer, Found is delivered only if we're still looking. A late
+        // worker cannot select a file after we've fallen back to another window.
+        let (tx, rx) = std::sync::mpsc::sync_channel(0);
         super::spawn("open windows", move || {
-            let done = job(&|| !theirs.swap(true, Ordering::AcqRel));
-            let _ = tx.send(done);
+            let done = job(&|| tx.send(Step::Found).is_ok());
+            let _ = tx.send(Step::Done(done));
         });
         match rx.recv_timeout(look) {
-            Ok(done) => done,
-            Err(RecvTimeoutError::Disconnected) => false,
-            Err(RecvTimeoutError::Timeout) => {
-                if !decided.swap(true, Ordering::AcqRel) {
-                    tracing::warn!("open folder: Explorer's windows didn't answer in {look:?}");
-                    return false;
-                }
-                rx.recv_timeout(act).unwrap_or_else(|_| {
+            Ok(Step::Done(done)) => done,
+            Ok(Step::Found) => match rx.recv_timeout(act) {
+                Ok(Step::Done(done)) => done,
+                _ => {
                     tracing::warn!("open folder: the open window didn't answer in {act:?}");
                     false
-                })
+                }
+            },
+            Err(RecvTimeoutError::Disconnected) => false,
+            Err(RecvTimeoutError::Timeout) => {
+                tracing::warn!("open folder: Explorer's windows didn't answer in {look:?}");
+                false
             }
         }
     }
@@ -389,6 +393,32 @@ pub mod folders {
             assert_eq!(shown, rx.recv().unwrap());
             assert!(in_time(Duration::from_secs(60), look, |_| true));
             assert!(!in_time(Duration::from_secs(60), look, |_| false));
+        }
+
+        /// #4103: a stalled lookup should give way to opening the folder directly,
+        /// and a stalled selection gets its own time from when it starts.
+        #[test]
+        fn a_stalled_explorer_does_not_spend_both_timeouts() {
+            for acting in [false, true] {
+                let (release, hold) = std::sync::mpsc::channel::<()>();
+                let (tx, rx) = std::sync::mpsc::channel();
+                let start = std::time::Instant::now();
+                let look = if acting { Duration::from_secs(2) } else { LOOK };
+                let shown = in_time(look, Duration::from_millis(50), move |go| {
+                    let permitted = acting && go();
+                    let _ = hold.recv();
+                    tx.send(permitted || go()).unwrap();
+                    false
+                });
+                let elapsed = start.elapsed();
+                drop(release);
+                assert!(!shown);
+                assert_eq!(rx.recv().unwrap(), acting);
+                assert!(
+                    elapsed < Duration::from_secs(1),
+                    "acting={acting}: {elapsed:?}"
+                );
+            }
         }
 
         /// A removed drive, a deleted folder: nothing to show, as before.
