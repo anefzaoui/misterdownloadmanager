@@ -1636,6 +1636,43 @@ fn one_file_is_put_in_place_safely() {
     );
 }
 
+/// 7-Zip writes names that Windows doesn't take: such a file is kept under a plain name, never
+/// over another, and what is in a renamed folder is checked too.
+#[test]
+fn check_tree_makes_odd_names_plain() {
+    let t = tempfile::tempdir().unwrap();
+    let mut names = vec![
+        ("intro.mp3", "intro.mp3"),
+        (" intro.mp3", "intro (1).mp3"),
+        ("v1.0/a.txt", "v1.0/a.txt"),
+        (" v1.0/ a.txt", "v1.0 (1)/a.txt"),
+    ];
+    if cfg!(unix) {
+        names.extend([
+            ("Part 1: Start.mp3", "Part 1_ Start.mp3"),
+            ("R.E.M./What's Up?.mp3", "R.E.M/What's Up_.mp3"),
+        ]);
+    }
+    for (name, _) in &names {
+        let path = t.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, name).unwrap();
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("/etc", t.path().join(" v1.0/link")).unwrap();
+
+    let cancel = std::sync::atomic::AtomicBool::new(true);
+    let cancelled = safe::check_tree(t.path(), 64, Some(&cancel));
+    assert!(matches!(cancelled, Err(Error::Cancelled)), "{cancelled:?}");
+    let bad = safe::check_tree(t.path(), 64, None).unwrap();
+    for (name, plain) in &names {
+        let kept = std::fs::read_to_string(t.path().join(plain)).ok();
+        assert_eq!(kept.as_deref(), Some(*name), "{plain}: {bad:?}");
+    }
+    assert_eq!(bad.len(), usize::from(cfg!(unix)), "only the link: {bad:?}");
+    assert!(!t.path().join("v1.0 (1)/link").is_symlink());
+}
+
 #[test]
 fn check_tree_and_move_out_keep_valid_long_names_and_reject_unsafe_ones() {
     let tmp = tempfile::tempdir().unwrap();
@@ -1653,13 +1690,8 @@ fn check_tree_and_move_out_keep_valid_long_names_and_reject_unsafe_ones() {
     std::fs::write(stage.join(&long_dir).join("inner.txt"), b"nested").unwrap();
     std::fs::write(stage.join(spoofing), b"evil").unwrap();
 
-    let bad = safe::check_tree(&stage, 64).unwrap();
-    assert_eq!(
-        bad.len(),
-        1,
-        "only the bidi-spoofing name should be removed: {bad:?}"
-    );
-    assert_eq!(bad[0].0, spoofing);
+    let bad = safe::check_tree(&stage, 64, None).unwrap();
+    assert_eq!(bad, [], "the bidi-spoofing name should be made plain");
     assert!(
         stage.join(&long_file).is_file(),
         "valid long file was deleted"
@@ -1668,7 +1700,7 @@ fn check_tree_and_move_out_keep_valid_long_names_and_reject_unsafe_ones() {
         stage.join(&long_dir).join("inner.txt").is_file(),
         "valid long folder was deleted"
     );
-    assert!(!stage.join(spoofing).exists());
+    assert!(stage.join("invoicefdp.exe").is_file());
 
     let dest = base.join("dest");
     std::fs::create_dir(&dest).unwrap();
@@ -1688,7 +1720,7 @@ fn check_tree_and_move_out_keep_valid_long_names_and_reject_unsafe_ones() {
         std::fs::read(dest.join(&long_dir).join("inner.txt")).unwrap(),
         b"nested"
     );
-    assert_eq!(seen.len(), 2);
+    assert_eq!(seen.len(), 3);
 
     // Also verify component validation directly for multi-byte CJK names (> 230 UTF-8 bytes)
     // and cross-platform unsafe names (Windows reserved devices, trailing dots, ADS, depth).

@@ -502,11 +502,37 @@ fn mark_all(dir: &Path, on_file: &mut dyn FnMut(&Path)) -> io::Result<u64> {
     Ok(n)
 }
 
-/// An external tool's output in the staging folder, checked as our own entries are: anything
-/// that is a link, or not a plain file or folder, is removed before anything is moved into
-/// place, and so is a name that isn't safe. Returns what was left out.
-pub fn check_tree(root: &Path, depth: usize) -> io::Result<Vec<(String, &'static str)>> {
-    let bad = scan(root, depth)?;
+/// An external tool's output in the staging folder, checked as our own entries are: a name that
+/// isn't safe is made so (numbered when that name is taken), and anything that is a link, or not
+/// a plain file or folder, is removed before anything is moved into place. Returns what was left
+/// out.
+pub fn check_tree(
+    root: &Path,
+    depth: usize,
+    cancel: Option<&AtomicBool>,
+) -> Result<Vec<(String, &'static str)>, Error> {
+    let bad = loop {
+        let bad = scan(root, depth)?;
+        let mut renamed = false;
+        for (path, _, why) in &bad {
+            if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                return Err(Error::Cancelled);
+            }
+            if matches!(*why, "unsafe name" | "drive or stream name") {
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                let mut to = path.with_file_name(mdm_engine::naming::sanitize(&name));
+                if fs::symlink_metadata(&to).is_ok() {
+                    to = numbered(&to, path.is_dir());
+                }
+                fs::rename(path, &to)?;
+                renamed = true;
+            }
+        }
+        // Scanned again after a rename: what is in a renamed folder hasn't been looked at.
+        if !renamed {
+            break bad;
+        }
+    };
     for (path, _, _) in &bad {
         let t = fs::symlink_metadata(path)?.file_type();
         if t.is_dir() {

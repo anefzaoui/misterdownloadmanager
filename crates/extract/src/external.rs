@@ -127,7 +127,7 @@ pub fn extract(
             },
         );
     }
-    for (name, why) in safe::check_tree(w.root(), 64)? {
+    for (name, why) in safe::check_tree(w.root(), 64, w.cancel())? {
         w.skip(&name, why);
     }
     w.wrote(Tally::of(w.root()));
