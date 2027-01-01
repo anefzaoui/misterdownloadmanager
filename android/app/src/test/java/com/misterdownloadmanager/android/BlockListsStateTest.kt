@@ -38,4 +38,50 @@ class BlockListsStateTest {
         assertTrue(BlockListsState.wanted(adBlock = false, asked = true))
         assertTrue(BlockListsState.wanted(adBlock = true, asked = false))
     }
+
+    private val sources = setOf("easylist.txt", "easyprivacy.txt")
+
+    @Test
+    fun `a refused list alone is tried again even with both old files on disk`() {
+        for (refused in sources) {
+            var pending: Set<String>? = null
+            val calls = mutableListOf<String>()
+            var loads = 0
+            fun attempt(names: Set<String>, fail: String?) = BlockListsState.update(
+                names,
+                remember = { pending = it },
+                fetch = { calls.add(it); it != fail },
+                rebuild = { loads++; true },
+            )
+            val forced = BlockListsState.needed(sources, null, force = true, due = false) { true }
+            assertFalse(attempt(forced!!, refused))
+            assertEquals(1, loads) // The list that arrived is already in use.
+            assertEquals(setOf(refused), pending)
+            calls.clear()
+            // An automatic retry or a restart, whether the previous full update was recent or not.
+            for (due in listOf(false, true)) {
+                assertEquals(setOf(refused), BlockListsState.needed(sources, pending, false, due) { true })
+            }
+            assertTrue(attempt(pending!!, null))
+            assertEquals(listOf(refused), calls)
+            assertEquals(2, loads)
+        }
+    }
+
+    @Test
+    fun `a failed rebuild is retried without downloading the same files`() {
+        var pending: Set<String>? = null
+        assertFalse(BlockListsState.update(sources, { pending = it }, { true }, { false }))
+        val retry = BlockListsState.needed(sources, pending, force = false, due = true) { true }
+        assertEquals(emptySet<String>(), retry)
+        assertTrue(BlockListsState.update(retry!!, {}, { error("unexpected download") }, { true }))
+    }
+
+    @Test
+    fun `a recent update cannot hide a missing file`() {
+        assertEquals(null, BlockListsState.needed(sources, null, false, false) { true })
+        val missing = BlockListsState.needed(sources, null, false, false) { it == "easylist.txt" }
+        assertEquals(setOf("easyprivacy.txt"), missing)
+        assertEquals(sources, BlockListsState.needed(sources, null, false, true) { true })
+    }
 }

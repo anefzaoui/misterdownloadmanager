@@ -97,6 +97,10 @@ browser opens and brought up to date every four days, while blocking is on; **Up
 in Settings does it now. The blocker is Brave's adblock-rust. It also hides the empty boxes ads
 leave in a page.
 
+If only one list arrives, MDM uses it right away. With blocking on, it tries the missing list
+again after two minutes and remembers which one it needs if you restart the app. The four days
+until the next update start when both lists have loaded.
+
 ## If pages stay black
 
 On some phones a page loads and its place on the screen stays black. MDM looks for that by itself:

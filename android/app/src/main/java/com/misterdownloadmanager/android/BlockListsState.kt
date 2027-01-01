@@ -29,4 +29,39 @@ object BlockListsState {
      * the person asks (`asked`, Update now), always.
      */
     fun wanted(adBlock: Boolean, asked: Boolean): Boolean = adBlock || asked
+
+    /**
+     * #2736: a retry needs the lists still missing from this update, even if an earlier
+     * copy is on disk. Null means nothing to do; an empty set means only the rebuild is due.
+     */
+    fun needed(
+        sources: Set<String>,
+        pending: Set<String>?,
+        force: Boolean,
+        due: Boolean,
+        fresh: (String) -> Boolean,
+    ): Set<String>? {
+        if (force || (pending == null && due)) return sources
+        val missing = sources.filterTo(mutableSetOf()) { it in pending.orEmpty() || !fresh(it) }
+        return missing.takeIf { it.isNotEmpty() || pending != null }
+    }
+
+    /** Use even a partial update now, but date it only once every list arrived and loaded. */
+    fun update(
+        needed: Set<String>,
+        remember: (Set<String>) -> Unit,
+        fetch: (String) -> Boolean,
+        rebuild: () -> Boolean,
+    ): Boolean {
+        var left = needed
+        remember(left)
+        for (name in needed) {
+            if (fetch(name)) {
+                left = left - name
+                remember(left)
+            }
+        }
+        if (left.isNotEmpty() && left == needed) return false
+        return rebuild() && left.isEmpty()
+    }
 }

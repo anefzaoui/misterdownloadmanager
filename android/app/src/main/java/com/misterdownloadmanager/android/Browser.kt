@@ -389,12 +389,12 @@ object Browser {
      * and keeps the result beside them, so a start loads it in milliseconds.
      *
      * A list that can't be downloaded never fails silently: each is tried three times (5 s, then
-     * 20 s apart), the whole update again after 2, 5, 15 and 30 minutes while the app runs, and
+     * 20 s apart), the missing lists again after 2, 5, 15 and 30 minutes while the app runs, and
      * until a list has ever loaded the shield and the settings say that blocking waits for them,
      * with Update now ([status]).
      */
     object Lists {
-        private val SOURCES = listOf(
+        private val SOURCES = mapOf(
             "easylist.txt" to "https://easylist.to/easylist/easylist.txt",
             "easyprivacy.txt" to "https://easylist.to/easylist/easyprivacy.txt",
         )
@@ -452,22 +452,36 @@ object Browser {
                             changed()
                         }
                     }
+                    val now = System.currentTimeMillis()
                     val last = prefs.getLong("listsUpdated", 0) * 1000
-                    if (force || !ready || System.currentTimeMillis() - last > EVERY_MS) {
+                    val needed = BlockListsState.needed(
+                        SOURCES.keys, prefs.getStringSet("listsPending", null), force, !ready || now - last > EVERY_MS,
+                    ) { name ->
+                        val file = File(dir, name)
+                        file.isFile && now - file.lastModified() <= EVERY_MS
+                    }
+                    if (needed != null) {
                         updating = true
                         changed()
-                        val got = SOURCES.count { (name, url) -> fetch(url, File(dir, name)) }
-                        if (got > 0) {
-                            val rules = BrowserNative.nativeAdblockLoad(dir.path, 1)
-                            if (rules >= 0) {
-                                ready = true
-                                prefs.edit()
-                                    .putLong("listsUpdated", System.currentTimeMillis() / 1000)
-                                    .putInt("listRules", rules)
-                                    .apply()
-                            }
+                        val complete = BlockListsState.update(
+                            needed,
+                            remember = { prefs.edit().putStringSet("listsPending", it).apply() },
+                            fetch = { name -> fetch(SOURCES.getValue(name), File(dir, name), force) },
+                            rebuild = {
+                                val rules = BrowserNative.nativeAdblockLoad(dir.path, 1)
+                                if (rules >= 0) {
+                                    ready = true
+                                    prefs.edit().putInt("listRules", rules).apply()
+                                }
+                                rules >= 0
+                            },
+                        )
+                        if (complete) {
+                            prefs.edit().remove("listsPending")
+                                .putLong("listsUpdated", System.currentTimeMillis() / 1000)
+                                .apply()
                         }
-                        failed = got < SOURCES.size
+                        failed = !complete
                         retry = failed
                     }
                 } catch (e: Throwable) {
@@ -494,9 +508,10 @@ object Browser {
          * `url` into `to` with MDM's own engine (its connections, its proxy), tried three times;
          * false if it couldn't be. The list already there stays until a new one is complete.
          */
-        private fun fetch(url: String, to: File): Boolean {
+        private fun fetch(url: String, to: File, force: Boolean): Boolean {
             for ((i, wait) in TRIES_MS.withIndex()) {
                 if (wait > 0) Thread.sleep(wait)
+                if (!BlockListsState.wanted(adBlock, force)) return false
                 val why = AppLink.fetchList(url, to.path) ?: return true
                 Log.w(TAG, "the block list $url (try ${i + 1} of ${TRIES_MS.size}): $why")
             }
