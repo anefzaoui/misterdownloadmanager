@@ -4,6 +4,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.PixelCopy
 import android.view.View
@@ -21,6 +23,7 @@ import java.lang.ref.WeakReference
  * - `picture-silent`, `page-silent`: `black`, and the screen's picture or the page never answers.
  * - `hang`: Android's drawing thread stops for good at the first page drawn once the browser has come
  *   to the front again (Android 14 and later): never in the window that is leaving as this is set.
+ * - `hang-behind`: the main thread stops for good as soon as the browser has left the front.
  */
 internal object DrawFault {
     @Volatile
@@ -32,10 +35,23 @@ internal object DrawFault {
 
     fun set(name: String) {
         Log.i(Browser.TAG, "test fault: $name")
+        if (name == "hang-behind") return hangBehind()
         fault = if (name == "none") "" else name
         since = 0L
         fronts = BrowserWatch.fronts
         BrowserTabs.all().forEach { it.web?.invalidate() }
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+
+    /** On the main thread, from [set]. */
+    private fun hangBehind() {
+        if (BrowserWatch.inFront) {
+            main.postDelayed(::hangBehind, 50)
+            return
+        }
+        Log.i(Browser.TAG, "test fault: the main thread hangs behind MDM's screen")
+        while (true) Thread.sleep(60_000) // sleep-ok: the hang is the fault being tested
     }
 
     fun draw(view: PageView, canvas: Canvas) {

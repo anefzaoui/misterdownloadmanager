@@ -92,6 +92,54 @@ settings_after_start() {
   done
 }
 
+# The English text `$2` in language `$1`, from its catalog (itself where it has none, as in the app).
+said() {
+  python3 -I -c '
+import sys
+path, english = sys.argv[1:]
+rows = (line.rstrip("\r\n").split("\t") for line in open(path, encoding="utf-8") if not line.startswith("#"))
+print(next((c[2] for c in rows if len(c) == 3 and c[0] == "" and c[1] == english and c[2]), english))' \
+    "$(dirname "$0")/../../i18n/$1.tsv" "$2"
+}
+
+# The browser standing still (#2736; android/README.md, "When the browser stands still"), acted by
+# the debug build (DrawFault's `hang`): what it says as it is opened again, in light and dark, then
+# why it stays closed, in dark and light. In an app started anew, which counts the times from 0.
+CLOSED_TEXT="The browser stopped responding several times, so MDM closed it. Your downloads go on. If it happens again, turn on \"Draw pages without the graphics chip\" in the browser's settings."
+stands_still() {
+  local lang=$1 n m text switch
+  text=$(said "$lang" "$CLOSED_TEXT")
+  switch=$(said "$lang" "Draw pages without the graphics chip")
+  # The message names a switch: by the name it has in Settings.
+  [[ "$text" == *"$switch"* ]] || fail "the message of a browser that stays closed doesn't name its switch as it is called ($lang): $switch"
+  # Read to its end (not grep -q: a pipe closed early is a failed adb).
+  browser_log() { adb logcat -d | grep -E "$1" > /dev/null; }
+  shown_again() {
+    adb logcat -d | awk '/the browser stood still and ends: *$/ { ended = 1 }
+      ended && /Displayed .*BrowserActivity/ { again = 1 } END { exit !again }'
+  }
+  for n in 1 2 3 4; do
+    case $n in 1 | 4) night no; m=light ;; *) night yes; m=dark ;; esac
+    adb logcat -c
+    show browser-fault-hang 2
+    adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+      --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "$LAB/gen/1K/stands-$n.html?html=1")" > /dev/null
+    wait_for 60 browser_log "test fault: the drawing thread .* hangs" || fail "the fault didn't stop the browser ($lang, $n)"
+    wait_for 60 browser_log "the browser stood still and ends: *$" || fail "the browser that stands still didn't end ($lang, $n)"
+    if [ "$n" -lt 3 ]; then
+      wait_for 40 shown_again || fail "the browser wasn't opened again ($lang, $n)"
+      # Its message stays for 4 s: the picture first. Then room for the page.
+      sleep 1
+      shot "$lang-$m-browser-opened-again"
+      sleep 5
+    else
+      wait_for 40 view_there "$text" || fail "MDM didn't say why its browser stays closed ($lang, $n)"
+      shot "$lang-$m-browser-stays-closed"
+      back
+    fi
+  done
+}
+
 # The app with its data cleared, in language `$1` (the first start's setup already answered),
 # started on an empty list.
 #
@@ -276,6 +324,7 @@ for lang in $LANGS; do
     sleep 4
   fi
   settings_after_start "$lang"
+  stands_still "$lang"
   adb shell run-as "$PKG" cat files/mdm/logs/mdm.log > "$OUT/$lang-app.log" 2> /dev/null || true
 done
 # What TalkBack reads (#2492): the app fresh on its empty Downloads screen and on Settings, with

@@ -206,6 +206,41 @@ tap_view() {
 # `cur=`, not the setting that asks for it.
 screen_is() { [[ "$(adb shell dumpsys window displays | tr -d '\r')" == *" cur=$1 "* ]]; }
 
+# The size of the picture on the screen now, as "1080x2400": what Android's compositor shows,
+# where `screen_is` is what the window manager asked of it.
+shown_size() {
+  adb exec-out screencap -p | python3 -I -c '
+import struct, sys
+png = sys.stdin.buffer.read()
+print("%dx%d" % struct.unpack(">II", png[16:24]) if len(png) > 24 else "no picture")'
+}
+shown_is() { [ "$(shown_size)" = "$1" ]; }
+# The compositor stopped once in the middle of these turns (CI run 53123809295, Android 16): every
+# picture from then on was the same one, of the size before, while the window manager and the apps
+# went on, and keys went to the window last shown. Nothing after that tests MDM, so it ends here,
+# under its own name.
+screen_follows() {
+  wait_for 20 shown_is "$1" \
+    || fail "the emulator's screen stands still: Android says $1, the picture is $(shown_size) (not MDM: see failed-compositor.txt)"
+}
+
+# The windows keys go to, as the input dispatcher has them (Android's FocusResolver.cpp):
+#   FocusedWindows:
+#     displayId=0, name='<number> <package>/<activity>'
+# It gets its windows from the compositor, later than the activity manager's "resumed": a key sent
+# in between goes to the window before. The state now alone: after an ANR the dump holds the state
+# at that time too, below it.
+key_windows() {
+  adb shell dumpsys input | tr -d '\r' \
+    | awk '/^ *FocusRequests:/ { over = 1 } /^ *FocusedWindows:/ { on = 1 } on && !over'
+}
+# One of them is `$1`'s (an activity's name).
+keys_go_to() {
+  local windows
+  windows=$(key_windows)
+  grep -qF "$1" <<< "$windows"
+}
+
 # Turns the display (`$1`: 0 upright, 1 on its side) and waits until it is `$2` (see `screen_is`).
 # Android turns it a moment after the setting. When the display's size changed in that moment, the
 # turn back was lost once and every later tap missed its button (CI run 51808355526, Android 14):
@@ -213,6 +248,7 @@ screen_is() { [[ "$(adb shell dumpsys window displays | tr -d '\r')" == *" cur=$
 turn_screen() {
   adb shell settings put system user_rotation "$1"
   wait_for 20 screen_is "$2" || fail "the screen didn't turn: $2 was asked for ($(adb shell dumpsys window displays | grep -m1 -o 'cur=[0-9x]*'))"
+  screen_follows "$2"
 }
 
 # The main button of a sheet of MDM's own (the last one across its foot): three quarters across
