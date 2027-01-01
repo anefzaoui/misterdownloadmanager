@@ -123,6 +123,10 @@ misterdownloadmanager-cli video-get -f "subs:" --subs en --auto-subs -o . <addre
 
 `--subs` takes the languages that `video-info` lists for the video. Leave out `--auto-subs` to get the subtitles the uploader wrote, instead of the site's automatic ones.
 
+Subtitles and thumbnails saved separately can share a title with an existing video.
+For example, `Talk.mp4`, `Talk.en.srt` and `Talk.jpg` can sit together. If `Talk.en.srt` already
+exists, another copy becomes `Talk (1).en.srt`. The existing files stay as they are.
+
 `--subs original` takes the language the video is spoken in: the uploader's subtitles in it when there are some, else the site's automatic ones in it, never a dub's or a translation; a video that has none is named, with that reason. When the site doesn't say which language that is, the command says so and takes the one the window would pick.
 
 A whole playlist or channel, each video in its own language, into a folder named after it:

@@ -1857,13 +1857,6 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 p.title.as_deref().unwrap_or("playlist"),
             ));
             std::fs::create_dir_all(&folder)?;
-            let ext = match container {
-                mdm_tools::video::Container::Mkv => "mkv",
-                mdm_tools::video::Container::Mp4 if subs_only => "srt",
-                mdm_tools::video::Container::Mp4 => {
-                    mdm_tools::resolve::mp3_quality(&format).map_or("mp4", |_| "mp3")
-                }
-            };
             let n = entries.len();
             let last = entries.iter().map(|e| e.index).max().unwrap_or(0);
             let width = mdm_tools::playlist::number_width(p.total.unwrap_or(0).max(last));
@@ -1903,13 +1896,13 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 } else {
                     let named = mdm_tools::playlist::fill(&name_template, e, width);
                     loop {
-                        let stem = saved
-                            .as_ref()
-                            .and_then(|s| s.begun(&e.url))
-                            .map_or_else(|| free_stem(&folder, &named, ext), str::to_owned);
-                        if let Some(s) = &mut saved {
-                            s.note(&e.url, &stem, None, &[]);
-                        }
+                        let stem = free_stem(
+                            &folder,
+                            &named,
+                            &format,
+                            container,
+                            saved.as_mut().map(|s| (s, e.url.as_str())),
+                        );
                         let job = mdm_tools::video::VideoJob::start_with(
                             &tool.exe,
                             &e.url,
@@ -2164,9 +2157,8 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 None => (url.clone(), Default::default()),
             };
             let container = video_container(container, ffmpeg.is_some(), &format)?;
-            let ext = saved_as(&format, container);
             let named = page_name(&name_template, &page.json, &v.title, 0, 2);
-            let stem = free_stem(&output, &named, ext);
+            let stem = free_stem(&output, &named, &format, container, None);
             let job = mdm_tools::video::VideoJob::start_with(
                 &tool.exe,
                 &address,
@@ -2491,14 +2483,36 @@ fn page_name(template: &str, page: &[u8], title: &str, number: u64, width: usize
     mdm_tools::playlist::fill(template, &entry, width)
 }
 
-/// `named` as a file name in `folder`, without its type: a stem no file there has, whatever the
-/// extension, as yt-dlp takes any `<stem>.*` there as its own (#32). `ext` only sizes the name.
-fn free_stem(folder: &std::path::Path, named: &str, ext: &str) -> String {
-    let name = format!("{}.{ext}", mdm_engine::naming::sanitize(named));
-    mdm_engine::naming::stem_destination(folder, &name, |_| false)
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "video".into())
+/// For media, yt-dlp takes any `<stem>.*` as its own (#32). Only reuse a list's own files.
+/// For subtitles or a thumbnail alone, the helper runs in a separate folder and numbers the
+/// finished file by its full suffix (#4010). Never record its siblings as files to resume.
+fn free_stem(
+    folder: &std::path::Path,
+    named: &str,
+    format: &str,
+    container: mdm_tools::video::Container,
+    list: Option<(&mut many::Saved, &str)>,
+) -> String {
+    let companion =
+        mdm_tools::resolve::subtitles_only(format) || mdm_tools::resolve::thumbnail_only(format);
+    let fresh = || {
+        let ext = saved_as(format, container);
+        let name = format!("{}.{ext}", mdm_engine::naming::sanitize(named));
+        let path = if companion {
+            mdm_engine::naming::stem_guess(folder, &name, false)
+        } else {
+            mdm_engine::naming::stem_destination(folder, &name, |_| false)
+        };
+        path.file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "video".into())
+    };
+    let Some((saved, page)) = list.filter(|_| !companion) else {
+        return fresh();
+    };
+    let stem = saved.begun(page).map_or_else(fresh, str::to_owned);
+    saved.note(page, &stem, None, &[]);
+    stem
 }
 
 /// Another file took the video's name while it waited: it is saved under another.
@@ -2806,11 +2820,13 @@ impl Asked {
             merge,
         });
         loop {
-            let stem = match saved.begun(&own) {
-                Some(name) => name.to_owned(),
-                None => free_stem(&self.output, &named, saved_as(&format, container)),
-            };
-            saved.note(&own, &stem, None, &[]);
+            let stem = free_stem(
+                &self.output,
+                &named,
+                &format,
+                container,
+                Some((saved, &own)),
+            );
             let job = mdm_tools::video::VideoJob::start_with(
                 &self.exe,
                 &address,
@@ -3694,6 +3710,27 @@ fn torrent_source(s: &str) -> anyhow::Result<mdm_torrent::Source> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #4010: a picture or subtitles can share a video's title, never its unfinished files.
+    #[test]
+    fn companions_keep_the_title_without_claiming_the_video() {
+        use mdm_tools::video::Container::Mp4;
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path();
+        std::fs::write(folder.join("Talk.mp4"), b"video").unwrap();
+        std::fs::write(folder.join("Talk.en.srt"), b"English").unwrap();
+        for format in ["subs:", "thumb:"] {
+            assert_eq!(free_stem(folder, "Talk", format, Mp4, None), "Talk");
+            let mut saved = many::Saved::open(None, folder, format.into()).unwrap();
+            let stem = free_stem(folder, "Talk", format, Mp4, Some((&mut saved, "page")));
+            assert_eq!(stem, "Talk");
+            assert_eq!(saved.begun("page"), None);
+        }
+        // The helper still needs the whole stem for a video or a conversion (#32).
+        for format in ["best", "mp3:0"] {
+            assert_eq!(free_stem(folder, "Talk", format, Mp4, None), "Talk (1)");
+        }
+    }
 
     /// #4041: the download ends between samples. Give the next tick a minute so a slow
     /// machine can finish the test without having to beat the real half-second interval.
