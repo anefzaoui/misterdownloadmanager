@@ -379,7 +379,7 @@ object Opener {
      * same, `image/&#42;` for pictures of several kinds, else any.
      */
     fun commonType(types: List<String>): String {
-        types.distinct().singleOrNull()?.let { return it }
+        types.distinct().singleOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
         val kind = types.map { it.substringBefore('/') }.distinct().singleOrNull()
         return if (kind.isNullOrEmpty()) "*/*" else "$kind/*"
     }
