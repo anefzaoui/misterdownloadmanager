@@ -7454,11 +7454,73 @@ mod tests {
         t.stop().await;
     }
 
+    /// A peer on this computer that gives `torrent`'s info dictionary to whoever asks for it
+    /// (BEP 9), a private torrent's too: a librqbit seed leaves those requests unanswered. It
+    /// speaks plainly, so the session asking it has encryption off.
+    async fn info_peer(torrent: &[u8]) -> SocketAddr {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        // An extended message (BEP 10): its length, 20, the extension's number, the rest.
+        fn message(id: u8, body: &[u8]) -> Vec<u8> {
+            let mut m = (body.len() as u32 + 2).to_be_bytes().to_vec();
+            m.extend([20, id]);
+            m.extend_from_slice(body);
+            m
+        }
+        async fn serve(mut s: tokio::net::TcpStream, info: Vec<u8>) -> std::io::Result<()> {
+            let size = info.len();
+            let mut hello = [0u8; 68];
+            s.read_exact(&mut hello).await?;
+            let mut answer = b"\x13BitTorrent protocol\0\0\0\0\0\x10\0\0".to_vec();
+            answer.extend_from_slice(&hello[28..48]);
+            answer.extend_from_slice(b"-MD0000-000000000000");
+            let offer = format!("d1:md11:ut_metadatai3ee13:metadata_sizei{size}ee");
+            answer.extend(message(0, offer.as_bytes()));
+            s.write_all(&answer).await?;
+            // The number the other side gave the extension, in its own offer.
+            let mut theirs = 0u8;
+            loop {
+                let mut m = vec![0u8; s.read_u32().await? as usize];
+                s.read_exact(&mut m).await?;
+                match m.as_slice() {
+                    [20, 0, offer @ ..] => {
+                        theirs = String::from_utf8_lossy(offer)
+                            .split_once("11:ut_metadatai")
+                            .and_then(|(_, n)| n.split_once('e'))
+                            .and_then(|(n, _)| n.parse().ok())
+                            .unwrap_or(0);
+                    }
+                    // Its one request: the dictionary fits in one piece.
+                    [20, 3, ..] => {
+                        let mut data =
+                            format!("d8:msg_typei1e5:piecei0e10:total_sizei{size}ee").into_bytes();
+                        data.extend_from_slice(&info);
+                        s.write_all(&message(theirs, &data)).await?;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        // `info` is the torrent's last entry.
+        let at = torrent.windows(6).position(|w| w == b"4:info").unwrap() + 6;
+        let info = torrent[at..torrent.len() - 1].to_vec();
+        assert!(info.len() <= 16 * 1024, "one piece: {}", info.len());
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((s, _)) = listener.accept().await {
+                tokio::spawn(serve(s, info.clone()));
+            }
+        });
+        addr
+    }
+
     /// The trackers lent to a link's look-up ([`Config::lookup_trackers`]) aren't in the .torrent
     /// it gives, private or public: a private torrent saved with them would ask them for as long
     /// as it runs. The same for a link whose only tracker is named in a way librqbit doesn't read
-    /// (`TR=`). The session is a test's: the file list comes from a peer on this computer, and no
-    /// tracker is contacted.
+    /// (`TR=`). The session is a test's: the file list comes from a peer on this computer
+    /// ([`info_peer`]), and no tracker is contacted.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn the_trackers_lent_to_a_look_up_stay_out_of_the_torrent() {
         let tmp = tempfile::tempdir().unwrap();
@@ -7474,29 +7536,20 @@ mod tests {
         assert_eq!(&private[end..], b"ee");
         private.truncate(end);
         private.extend_from_slice(b"7:privatei1eee");
-        assert!(trackers::private(&private) && !trackers::private(&public));
 
-        let seed = Torrents::start(offline(&tmp.path().join("seed")))
-            .await
-            .unwrap();
         let t = Torrents::start(Config {
-            lab_peers: vec![seed.listen_addr().unwrap()],
             lookup_trackers: vec!["https://192.0.2.1/announce".into()],
-            ..offline(&tmp.path().join("leech"))
+            encryption: Encryption::Disabled,
+            ..offline(&tmp.path().join("state"))
         })
         .await
         .unwrap();
-        for bytes in [public, private] {
-            let hash = seed
-                .add(&bytes, &source, None, Vec::new(), false)
-                .await
-                .unwrap();
-            until("the seed has it all", 15, || {
-                seed.stats(&hash).is_ok_and(|s| s.phase == Phase::Finished)
-            })
-            .await;
+        for (kind, bytes, is_private) in [("public", public, false), ("private", private, true)] {
+            let hash = info_hash_of(&bytes).unwrap();
+            let peer = info_peer(&bytes).await;
             for tracker in ["", "&TR=https%3A%2F%2F192.0.2.2%2Fannounce"] {
-                let link = format!("magnet:?xt=urn:btih:{hash}{tracker}");
+                let round = format!("{kind} torrent, tracker in the link: {tracker:?}");
+                let link = format!("magnet:?xt=urn:btih:{hash}&x.pe={peer}{tracker}");
                 let lookup = Lookup::default();
                 let meta = t
                     .metadata(
@@ -7505,23 +7558,18 @@ mod tests {
                         Some(&lookup),
                     )
                     .await
-                    .unwrap();
-                assert_eq!(lookup.status().trackers, 1, "lent to the look-up: {link}");
-                assert_eq!(meta.info_hash, hash);
+                    .unwrap_or_else(|e| panic!("{round}: {e}; {:?}", lookup.status()));
+                assert_eq!(lookup.status().trackers, 1, "{round}: lent to the look-up");
+                assert_eq!(meta.info_hash, hash, "{round}");
                 assert_eq!(
                     trackers::listed(&meta.torrent),
                     Vec::<String>::new(),
-                    "{link}"
+                    "{round}: in the torrent"
                 );
-                assert_eq!(
-                    trackers::private(&meta.torrent),
-                    trackers::private(&bytes),
-                    "{link}"
-                );
+                assert_eq!(trackers::private(&meta.torrent), is_private, "{round}");
             }
         }
         t.stop().await;
-        seed.stop().await;
     }
 
     /// A peer on this computer that the DHT names is left alone: like a tracker there
