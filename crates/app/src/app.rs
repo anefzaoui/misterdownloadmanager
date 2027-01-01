@@ -3660,17 +3660,10 @@ impl App {
         let public_trackers = crate::torrents::PublicTrackers::default();
         // Torrent settings from the start: a command at the first frame (a magnet link Windows
         // started MDM for) may start the session before the clock's first `torrent_tick`.
-        let mut torrent_cfg = crate::torrents::state_dir().and_then(|d| settings.torrent_config(d));
-        if let Some(cfg) = &mut torrent_cfg {
-            let public = settings
-                .torrent_public_trackers
-                .then(|| public_trackers.current(settings.public_trackers_list()))
-                .flatten()
-                .map(|(_, list)| list)
-                .unwrap_or_default();
-            cfg.lookup_trackers = settings.magnet_lookup_trackers(&public);
-        }
-        let torrent_host = crate::torrents::Host::new(torrent_cfg);
+        let torrent_host = crate::torrents::Host::new(crate::torrents::session_config(
+            &settings,
+            &public_trackers,
+        ));
         let mut queues = loaded.queues;
         if queues.len() < 2 {
             // The built-in queues' names are saved in English and translated where shown
@@ -6048,20 +6041,7 @@ impl App {
     }
 
     fn torrent_tick(&mut self) {
-        let mut cfg = crate::torrents::state_dir().and_then(|d| self.settings.torrent_config(d));
-        if let Some(cfg) = &mut cfg {
-            let public = self
-                .settings
-                .torrent_public_trackers
-                .then(|| {
-                    self.public_trackers
-                        .current(self.settings.public_trackers_list())
-                })
-                .flatten()
-                .map(|(_, list)| list)
-                .unwrap_or_default();
-            cfg.lookup_trackers = self.settings.magnet_lookup_trackers(&public);
-        }
+        let cfg = crate::torrents::session_config(&self.settings, &self.public_trackers);
         self.torrent_host.set_config(cfg);
         self.torrent_outcomes();
         // Finished, never asked: "Keep sharing?" (one question for all of them), before their

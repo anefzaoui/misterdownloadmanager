@@ -932,8 +932,8 @@ pub struct Torrents {
     /// A test copy's peers on this computer, asked by magnet look-ups too ([`Config::lab_peers`]).
     lab_peers: Vec<SocketAddr>,
     /// Trackers a magnet link's look-up adds when the link names none the session may contact
-    /// ([`Config::lookup_trackers`]).
-    lookup_trackers: Vec<String>,
+    /// ([`Config::lookup_trackers`]): changed while it runs ([`Torrents::set_lookup_trackers`]).
+    lookup_trackers: std::sync::RwLock<Vec<String>>,
     /// librqbit's saved state (`session.json`, and each torrent's .torrent and piece map).
     session_dir: PathBuf,
     /// Each checking torrent's bytes checked and when they last moved: librqbit leaves a check
@@ -1539,7 +1539,7 @@ impl Torrents {
             proxied,
             offline: cfg.offline,
             lab_peers: cfg.lab_peers.clone(),
-            lookup_trackers: cfg.lookup_trackers.clone(),
+            lookup_trackers: std::sync::RwLock::new(cfg.lookup_trackers.clone()),
             session_dir: cfg.state_dir.join("session"),
             checks,
             watch,
@@ -1594,7 +1594,11 @@ impl Torrents {
             // DHT it would otherwise have no way to resolve peers at all.
             Source::Magnet(m) => {
                 let own = trackers::filter_magnet(m, self.proxied);
-                let m = trackers::with_fallback_trackers(&own, &self.lookup_trackers, self.proxied);
+                let m = trackers::with_fallback_trackers(
+                    &own,
+                    &self.lookup_trackers.read().unwrap(),
+                    self.proxied,
+                );
                 lent = m != own;
                 if let Some(l) = lookup {
                     l.trackers
@@ -2361,6 +2365,15 @@ impl Torrents {
         let mut now = self.banned.write().unwrap();
         if *now != wanted {
             *now = wanted;
+        }
+    }
+
+    /// The trackers lent to the look-ups from now on ([`Config::lookup_trackers`]): the public
+    /// list came, or Torrent settings changed, while the session runs.
+    pub fn set_lookup_trackers(&self, list: &[String]) {
+        let mut now = self.lookup_trackers.write().unwrap();
+        if *now != list {
+            *now = list.to_vec();
         }
     }
 

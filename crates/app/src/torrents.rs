@@ -372,6 +372,24 @@ pub fn state_dir() -> Option<PathBuf> {
     mdm_ipc::data_dir().map(|d| d.join("torrents"))
 }
 
+/// The torrent session's settings now (`Settings::torrent_config`), with the trackers a magnet
+/// link that names no usable one is looked up through (`Settings::magnet_lookup_trackers`): the
+/// public list as last fetched, when its switch is on.
+pub fn session_config(
+    settings: &crate::settings::Settings,
+    public: &PublicTrackers,
+) -> Option<Config> {
+    let mut cfg = settings.torrent_config(state_dir()?)?;
+    let list = settings
+        .torrent_public_trackers
+        .then(|| public.current(settings.public_trackers_list()))
+        .flatten()
+        .map(|(_, list)| list)
+        .unwrap_or_default();
+    cfg.lookup_trackers = settings.magnet_lookup_trackers(&list);
+    Some(cfg)
+}
+
 pub fn torrent_file(hash: &str) -> Option<PathBuf> {
     state_dir().map(|d| d.join("files").join(format!("{hash}.torrent")))
 }
@@ -1656,8 +1674,12 @@ impl Host {
                 // Encryption (#2654) too, for the connections made from now on: the session
                 // needn't start again for it.
                 t.set_encryption(cfg.encryption);
+                // And the trackers lent to look-ups (#4093): a list turned on after a look-up
+                // failed, or fetched since, serves the next one.
+                t.set_lookup_trackers(&cfg.lookup_trackers);
                 if let Some(running) = self.running.lock().unwrap().as_mut() {
                     running.encryption = cfg.encryption;
+                    running.lookup_trackers = cfg.lookup_trackers.clone();
                 }
             }
         }
@@ -3428,6 +3450,40 @@ mod tests {
         s.torrent_proxy = true;
         let host = Host::new(s.torrent_config(dir.path().to_owned()));
         assert!(host.wanted.lock().unwrap().is_none());
+    }
+
+    /// #4093: trackers turned on (or fetched) while the session runs serve its next look-up, and
+    /// the session needn't start again for them. The session is a test's: it contacts no tracker.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn new_look_up_trackers_reach_the_running_session() {
+        let tmp = tempfile::tempdir().unwrap();
+        let config = |lookup_trackers: Vec<String>| Config {
+            dht: false,
+            offline: true,
+            lookup_trackers,
+            ..Config::new(tmp.path().join("state"))
+        };
+        let host = Host::new(Some(config(Vec::new())));
+        let started = host.wanted.lock().unwrap().clone().unwrap();
+        let t = Arc::new(Torrents::start(started.clone()).await.unwrap());
+        *host.cell.lock().await = Some(t.clone());
+        *host.running.lock().unwrap() = Some(started);
+
+        let link = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
+        let asked = async || {
+            let lookup = mdm_torrent::Lookup::default();
+            let src = mdm_torrent::Source::magnet(link).unwrap();
+            let res = t
+                .metadata(&src, std::time::Duration::from_secs(5), Some(&lookup))
+                .await;
+            assert!(res.is_err(), "nobody has it: {res:?}");
+            lookup.status().trackers
+        };
+        assert_eq!(asked().await, 0, "no list yet");
+        host.set_config(Some(config(vec!["https://192.0.2.1/announce".into()])));
+        assert_eq!(asked().await, 1, "the list set since");
+        assert!(!host.settings_changed(), "no new session for it");
+        t.stop().await;
     }
 
     #[test]
