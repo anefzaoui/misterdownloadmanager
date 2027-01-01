@@ -63,6 +63,8 @@ internal object DrawFault {
         fault = "black"
         val bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
         val request = PixelCopy.Request.Builder.ofWindow(view).setDestinationBitmap(bitmap).build()
+        // The next thing drawn waits for that thread, and the main thread with it: soon, by itself.
+        view.postInvalidateDelayed(1000)
         PixelCopy.request(request, { it.run() }) {
             Log.i(Browser.TAG, "test fault: the drawing thread (${Thread.currentThread().name}) hangs")
             while (true) Thread.sleep(60_000) // sleep-ok: the hang is the fault being tested

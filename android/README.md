@@ -269,10 +269,28 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   same task, with its chrome in Android's own views in MDM's colours (the phone's design tokens,
   `@color/mdm_*`, as the rest of the phone's screens). A WebView laid over the
   GameActivity's surface would fight it for input, the keyboard and the window's insets, and
-  egui can't draw inside a WebView. The tabs outlive the activity (`BrowserTabs`): when MDM's
+  egui can't draw inside a WebView.
+- **Why a process of its own** (`MdmApp.kt`, #2736): WebView draws with the phone's graphics
+  driver on its process's drawing thread, and a driver that stops there never gives it back. In
+  MDM's process that stopped the app and its downloads too. So `BrowserActivity` and every WebView
+  run in `:browser`; MDM's own process gives WebView up at its start (`disableWebView`), and
+  WebView's folder keeps its usual name, with its cookies and sign-ins. The two ask each other
+  through two content providers that no other app can reach (`Line.kt`): `AppLine` answers in
+  MDM's process (words, downloads, videos, links, the block lists' downloads), `BrowserLine` in the
+  browser's (its settings, cookies, clear data). **One writer per file:** the browser's process
+  writes `browser.xml`, the history and the compiled block lists; MDM's writes its list, settings
+  and sign-ins, and reads `browser.xml` as text only (`BrowserFigures.kt`: Android's own reading of
+  it may put an old backup back). Each process has its own copy of every static, Rust's too.
+- **When the browser stands still** (`BrowserWatch.kt`, `StandStill.kt`): with no sign of life from
+  its main thread for 8 s in front of the person (16 s just after it came there), it keeps its tabs
+  and ends itself. MDM opens it again at its tabs and says so; the third time within five minutes it
+  stays closed, and MDM names the switch that may help. A drawing thread that stops is noticed once
+  the page next draws, not before.
+- **The tabs outlive the screen** (`BrowserTabs`): when MDM's
   own screen comes in front, or Android makes the screen again, the next one takes the same
-  pages. If Android ended the process while the browser was in front, the app starts first and
-  opens the browser again with its tabs.
+  pages. If Android ended both processes, the app starts first and opens the browser again with
+  its tabs. If it ended only MDM's, the browser goes on, and a download it catches waits for MDM's
+  screen.
 - **The screen:** the address bar (search or address, the security sign, the shield with the
   page's blocked count) with its loading bar (WebView's real progress, shown after 300 ms and
   for 500 ms at least), the page, then Back, Forward, Reload or Stop, the tabs and the menu at
