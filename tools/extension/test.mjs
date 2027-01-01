@@ -3640,7 +3640,7 @@ function samplePage(html) {
 // including with a playlist. An unnamed card must not pick up the next one's link.
 {
   const { document, page, videos } = samplePage(readText("youtube-watch.html"));
-  assert.equal(videos.length, 5);
+  assert.equal(videos.length, 8);
   const source = readText("../../extension/video.js");
   const resolver = source.slice(source.indexOf("function videoPage(v) {"), source.indexOf("// ---- the video's own address: end."));
   const at = source.indexOf("  function describe(v, r) {");

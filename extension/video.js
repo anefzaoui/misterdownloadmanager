@@ -165,13 +165,13 @@
           const id = watch(url.pathname.split("/")[2]);
           if (id) return id;
         }
-        // A Short's or a live stream's own page (/shorts/<id>, /live/<id>). yt-dlp reads these as
-        // the same one video as watch?v=<id>.
-        const [, kind, pathId] = url.pathname.split("/");
-        if (kind === "shorts" || kind === "live") {
-          const id = watch(pathId);
-          if (id) return id;
-        }
+        // Shorts and live streams name their video in the path, on their own page and in cards.
+        const pathId = (link) => {
+          const [, kind, id] = link.pathname.split("/");
+          return kind === "shorts" || kind === "live" ? id : null;
+        };
+        const direct = watch(pathId(url));
+        if (direct) return direct;
         // Only the main player owns a watch page's address and video-id. Its recommendations
         // share the page and even ytd-watch-flexy, but each has its own card (#3877).
         const preview = watchPreview(v, url);
@@ -190,13 +190,14 @@
         for (let node = v, i = 0; node && i < 12; i += 1, node = upFrom(node)) {
           if (preview && (node.localName === "ytd-watch-flexy" || node.getAttribute?.("id") === "related" || manyVideos(node))) break;
           const ids = new Set();
-          const links = node.querySelectorAll?.('a[href*="/watch?"], a[href*="youtu.be/"]') || [];
+          const links = node.querySelectorAll?.('a[href*="/watch?"], a[href*="youtu.be/"], a[href*="/shorts/"], a[href*="/live/"]') || [];
           for (const a of node.localName === "a" ? [node, ...links] : links) {
             const link = linkTo(a.href);
             if (!link) continue;
             const host = siteName(link.hostname);
+            if (host !== "youtube.com" && host !== "youtu.be") continue;
             const id = host === "youtu.be" ? link.pathname.split("/")[1]
-              : host === "youtube.com" && link.pathname === "/watch" ? link.searchParams.get("v") : null;
+              : link.pathname === "/watch" ? link.searchParams.get("v") : pathId(link);
             if (watch(id)) ids.add(id);
           }
           if (ids.size === 1) return watch([...ids][0]);
