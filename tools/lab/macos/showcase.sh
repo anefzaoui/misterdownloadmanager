@@ -111,7 +111,7 @@ for mode in light dark; do
   screen "$dir/screen-progress.png"
   # The style themes: the main window in each, and the progress window in a few.
   tdir="$OUT/themes-$mode"; mkdir -p "$tdir"
-  for t in aqua metro emerald luna aero adwaita breeze native high-contrast classic; do
+  for t in aqua metro emerald obsidian-indigo lumen-glass lumen-lucide luna aero adwaita breeze native high-contrast classic; do
     mdm /show "theme:$t"; sleep 2.5; park
     shoot "$MAIN" "$tdir/main-$t.png"
     case $t in aqua|metro|luna|aero|emerald)

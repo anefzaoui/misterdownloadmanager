@@ -295,8 +295,16 @@ MDM follows your system: when Windows (or your desktop's light/dark preference o
 - **Emerald**: a white canvas with one near-black ink and a ladder of
   neutral greys for structure, emerald fills that always carry near-black text rather than white,
   6-point corners on every control, and Metro's one-colour icons.
+- **Obsidian Indigo**: cool slate surfaces, near-black at night, with an indigo accent, soft
+  corners and filled icons in colour.
+- **Lumen Glass**: near-white surfaces (dark glass at night), a sky blue accent, pale blue
+  selections, rounder corners, and white signs on round glass icons.
+- **Lumen Lucide**: Lumen Glass's colours and shapes with plain outline icons.
 
-![View → Theme open: Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua and Emerald, and Open themes folder](images/help/view-theme.webp)
+Obsidian Indigo, Lumen Glass and Lumen Lucide were made for MDM by
+[@castrohpl](https://github.com/castrohpl), icons included.
+
+![View → Theme open: Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua, Emerald, Obsidian Indigo, Lumen Glass and Lumen Lucide, and Open themes folder](images/help/view-theme.webp)
 *View → Theme switches at once, keeping the layout.*
 
 <!-- pictures -->

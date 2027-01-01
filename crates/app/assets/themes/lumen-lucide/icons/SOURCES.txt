@@ -1,0 +1,18 @@
+The Lumen Lucide theme's icon set.
+
+Drawn for Mister Download Manager by @castrohpl (https://github.com/castrohpl): outlines in colour, in the manner of the Lucide set.
+Original work by its author, with nothing copied from another icon set or program, offered in
+https://github.com/anefzaoui/misterdownloadmanager/discussions/4073. GPL-3.0-or-later, as MDM
+(its LICENSE, at the top of the repository).
+
+None of Lucide's drawings (ISC, https://lucide.dev) is in it: every shape was compared with
+Lucide's own, and none is the same.
+
+Changed for MDM: amber and green
+deepened (#dd7600, #14a44d) and the darker blue lightened (#0f7bdb), seen on both sides (3:1);
+the small (16/) icons made of lines and squares set on whole pixels.
+
+Each file is a colour drawing (SVG) named for the need MDM uses it for
+(crates/app/src/themeicons.rs lists them), at two sizes: 16/<need>.svg (up to 20 pixels) and
+24/<need>.svg (above). The title bar's buttons are the title bar's own shapes
+(crates/app/src/winui.rs).

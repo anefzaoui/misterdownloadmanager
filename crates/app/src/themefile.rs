@@ -299,6 +299,9 @@ fn load_in(
             .unwrap_or(false);
         if crate::themeicons::load_folder(id, &icons, mono) {
             loaded.theme.icon_set = Some(id.to_owned().into());
+            if value.get("icon-badges").is_none() {
+                loaded.theme.icon_badges = true;
+            }
         } else {
             loaded
                 .warnings
@@ -498,6 +501,10 @@ pub fn parse(
         }
         Some(_) => warnings.push("contrast: \"normal\" or \"high\"".into()),
     }
+    // Whether the tree's marks are needed goes with the icons, not with the theme inherited.
+    if top.contains_key("icon-set") {
+        theme.icon_badges = true;
+    }
     for (key, value) in top {
         match key.as_str() {
             // `chrome` after the rest: over the title bar `[controls]` names.
@@ -506,6 +513,10 @@ pub fn parse(
             "icon-set" => match value.as_str() {
                 Some(name) => theme.icon_set = Some(name.to_owned().into()),
                 None => warnings.push("icon-set: a set's name".into()),
+            },
+            "icon-badges" => match value.as_bool() {
+                Some(b) => theme.icon_badges = b,
+                None => warnings.push("icon-badges: true or false".into()),
             },
             "icons" => match value.as_str().and_then(IconStyle::from_key) {
                 Some(s) => theme.icons = s,
@@ -853,6 +864,27 @@ mod tests {
         assert!(load_file(&dir.join("child.txt")).is_err());
         assert!(load_in(&dir, "a", 0).is_err());
         assert_eq!(load_in(&dir, "classic", 0).unwrap().theme, CLASSIC);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The marks over Finished and Queues: drawn unless the file says no; a theme that brings
+    /// other icons than the one it inherits starts with them again.
+    #[test]
+    fn icon_badges_go_with_the_icons() {
+        let dir = temp_dir("badges");
+        let write = |name: &str, text: &str| std::fs::write(dir.join(name), text).unwrap();
+        write("plain.toml", "name = \"Plain\"");
+        write("off.toml", "icon-set = \"metro\"\nicon-badges = false");
+        write("kept.toml", "inherits = \"off\"");
+        write("own.toml", "inherits = \"off\"\nicon-set = \"breeze\"");
+        write("bad.toml", "icon-badges = \"no\"");
+        let read = |id: &str| load_in(&dir, id, 0).unwrap();
+        assert!(read("plain").theme.icon_badges);
+        assert!(!read("off").theme.icon_badges);
+        assert!(!read("kept").theme.icon_badges);
+        assert!(read("own").theme.icon_badges);
+        assert!(read("bad").theme.icon_badges);
+        assert_eq!(read("bad").warnings, ["icon-badges: true or false"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

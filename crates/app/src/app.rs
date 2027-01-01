@@ -17295,6 +17295,27 @@ impl App {
         items.push(Radio("Aqua", Cmd::Theme("aqua"), true, on("aqua")));
         // i18n: View → Theme: a style theme's name (a white canvas, emerald fills, 6-point corners), a name: keep "Emerald" as written
         items.push(Radio("Emerald", Cmd::Theme("emerald"), true, on("emerald")));
+        // i18n: View → Theme: a style theme's name (cool slate surfaces, an indigo accent, filled icons), a name: keep "Obsidian Indigo" as written
+        items.push(Radio(
+            "Obsidian Indigo",
+            Cmd::Theme("obsidian-indigo"),
+            true,
+            on("obsidian-indigo"),
+        ));
+        // i18n: View → Theme: a style theme's name (near-white or dark glass surfaces, a sky blue accent, round glass icons), a name: keep "Lumen Glass" as written
+        items.push(Radio(
+            "Lumen Glass",
+            Cmd::Theme("lumen-glass"),
+            true,
+            on("lumen-glass"),
+        ));
+        // i18n: View → Theme: a style theme's name (Lumen Glass's colours with plain outline icons), a name: keep "Lumen Lucide" as written
+        items.push(Radio(
+            "Lumen Lucide",
+            Cmd::Theme("lumen-lucide"),
+            true,
+            on("lumen-lucide"),
+        ));
         let wal = crate::themefile::PYWAL;
         for e in self.theme_list.iter().filter(|e| e.path.is_some()) {
             if !files {

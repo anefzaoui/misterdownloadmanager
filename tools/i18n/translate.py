@@ -74,7 +74,8 @@ KEEP = ["Mister Download Manager", "MDM", "IDM", "Internet Download Manager", "W
         "GitHub", "librqbit", "URL", "HTTP", "HTTPS", "FTP", "SOCKS", "MD5", "SHA-1", "SHA-256",
         "DNS", "TLS", "TCP", "UDP", "IP", "Cloudflare", "Google", "Quad9", "AdGuard", "NextDNS",
         "IPv4", "IPv6", "ftps://", "OpenGL", "Direct3D", "Adwaita", "Breeze", "Luna", "Aero",
-        "Aqua", "Vulkan", "Metal", "Metro", "Emerald", "pywal", "Wayland", "XWayland", "X11",
+        "Aqua", "Vulkan", "Metal", "Metro", "Emerald", "Obsidian Indigo",
+        "Lumen Glass", "Lumen Lucide", "pywal", "Wayland", "XWayland", "X11",
         "aria2", "RPC", "Click'n'Load", "User-Agent", "SAN"]
 
 # The script a language's text must contain (a letter of it), from Unicode character names.

@@ -1,0 +1,276 @@
+# Lumen Glass: one of Mister Download Manager's built-in themes, by @castrohpl.
+# Cool near-white surfaces (dark glass at night), a sky blue accent, pale blue selections, round
+# corners and an icon set of its own: a white sign on a round glass button, one colour for each
+# meaning (lumen-glass/icons, drawn for this theme).
+
+name = "Lumen Glass"
+icon-set = "lumen-glass"
+# Finished and Queues have icons of their own: no check or pages drawn over them.
+icon-badges = false
+icons = "color"
+
+[controls]
+field-focus = "ring"
+check = "fluent"
+button = "fluent"
+progress = "bar"
+scroll = "overlay"
+caption = "metro"
+focus = "ring"
+
+[chrome]
+base = "windows11"
+
+[chrome.caption]
+align = "centre"
+icon = true
+
+[chrome.corners]
+top = 8
+
+[sizes]
+radius = 8
+"radius.button" = 8
+"radius.part" = 5
+"radius.check" = 5
+"radius.flyout" = 12
+"radius.menu-item" = 8
+"radius.egui" = 8
+"radius.popup" = 10
+border = 1
+"focus-line" = 2
+"list.row" = 22
+"list.header" = 27
+
+[seeds.light]
+background = "#f8f8f9"
+surface = "#ffffff"
+header = "#fafbfc"
+text = "#18191d"
+accent = "#0570cc"
+selection = "#e2f2ff"
+error = "#c81e45"
+warning = "#a85600"
+success = "#147643"
+
+[light]
+# The title bar and the menu bar.
+caption = "#f3f4f6"
+"caption.inactive" = "#f8f8f9"
+"caption.text" = "#18191d"
+"caption.text.inactive" = "#6a6f77"
+"caption.hot" = "#18191d12"
+"caption.pressed" = "#18191d20"
+"caption.close" = "#ff354e"
+"caption.close.text" = "#ffffff"
+
+menubar = "#f3f4f6"
+"menubar.bottom" = "#f3f4f6"
+"menubar.hot" = "#e2f2ff"
+"menubar.open" = "#d4ebff"
+"menubar.line" = "#e6e8ec"
+
+# The toolbar.
+"toolbar.line" = "#e6e8ec"
+"toolbar.line.light" = "#ffffff"
+"toolbar.hot" = "#e2f2ff"
+"toolbar.hot.faint" = "#ecf7ff"
+"toolbar.hot.edge" = "#b8dfff"
+"toolbar.hot.border" = "#b8dfff"
+"toolbar.pressed" = "#cfe9ff"
+
+# Buttons, the accent one filled.
+button = "#ffffff"
+"button.hot" = "#f4f9ff"
+"button.pressed" = "#e2f2ff"
+"button.border" = "#d9dde4"
+"button.bottom" = "#c5cbd6"
+"button.default.border" = "#078cff"
+"button.default.bottom" = "#0570cc"
+"button.text" = "#18191d"
+"button.text.pressed" = "#4a4e58"
+"button.disabled" = "#f1f2f4"
+"button.disabled.border" = "#e5e7eb"
+
+"button.accent" = "#0570cc"
+"button.accent.hot" = "#0462b5"
+"button.accent.pressed" = "#03539b"
+"button.accent.bottom" = "#03539b"
+"button.accent.text" = "#ffffff"
+"button.accent.text.pressed" = "#e8f4ff"
+
+# Text boxes, check boxes and the focus ring.
+"field.border" = "#d6dbe3"
+"field.bottom" = "#88919e"
+
+check = "#ffffff"
+"check.hot" = "#f2f8ff"
+"check.pressed" = "#e2f2ff"
+"check.border" = "#828b98"
+"check.border.hot" = "#078cff"
+"check.border.pressed" = "#0570cc"
+"check.on" = "#0570cc"
+"check.on.hot" = "#0462b5"
+"check.on.pressed" = "#03539b"
+"check.mark" = "#ffffff"
+
+"focus.ring" = "#078cff"
+
+# Selections, the download list, column headers, the categories tree and the kind chips.
+"selection.text" = "#045cb0"
+"selection.muted" = "#3f5d7a"
+"selection.inactive" = "#edf1f5"
+
+header = "#fafbfc"
+"header.sep" = "#eaecf0"
+"header.line" = "#e4e7ec"
+"header.sorted" = "#ecf7ff"
+"header.sort-arrow" = "#078cff"
+"table.line" = "#eef0f2"
+"list.frame" = "#e4e7ec"
+"row.pressed" = "#d4ebff"
+"tree.lines" = "#e2e5eb"
+
+"chip.web" = "#e2f2ff"
+"chip.torrent" = "#e0f8e9"
+"chip.text" = "#18191d"
+
+# Progress bars, meters, connections and a torrent's pieces.
+"progress.bar" = "#078cff"
+"progress.track" = "#f2f4f6"
+"meter.fill" = "#078cff"
+"meter.track" = "#f2f4f6"
+"meter.edge" = "#d9dde4"
+"segments.done" = "#078cff"
+"segments.missing" = "#f2f4f6"
+"segments.start" = "#23cc65"
+"segments.border" = "#d9dde4"
+"pieces.have" = "#078cff"
+"pieces.partial" = "#8fd6db"
+"pieces.missing" = "#f2f4f6"
+
+# Menus and scroll bars.
+menu = "#ffffff"
+"menu.item" = "#ffffff"
+"menu.hot" = "#ebedf1"
+"menu.border" = "#dfe3ea"
+"menu.sep" = "#eef0f2"
+
+"scroll.track" = "#f8f8f9"
+"scroll.corner" = "#f8f8f9"
+"scroll.thumb" = "#868f9c"
+"scroll.thumb.hot" = "#6d7683"
+"scroll.thumb.pressed" = "#078cff"
+
+[seeds.dark]
+background = "#14161a"
+surface = "#1c1f25"
+header = "#20242c"
+text = "#f2f4f8"
+accent = "#4cb0ff"
+selection = "#183552"
+error = "#ff6b7f"
+warning = "#ffb433"
+success = "#34d878"
+
+[dark]
+caption = "#101216"
+"caption.inactive" = "#14161a"
+"caption.text" = "#f2f4f8"
+"caption.text.inactive" = "#7f8794"
+"caption.hot" = "#ffffff14"
+"caption.pressed" = "#ffffff22"
+"caption.close" = "#ff354e"
+"caption.close.text" = "#ffffff"
+
+menubar = "#101216"
+"menubar.bottom" = "#101216"
+"menubar.hot" = "#1c2d40"
+"menubar.open" = "#213a54"
+"menubar.line" = "#262a33"
+
+"toolbar.line" = "#262a33"
+"toolbar.line.light" = "#20242c"
+"toolbar.hot" = "#1a334d"
+"toolbar.hot.faint" = "#17293c"
+"toolbar.hot.edge" = "#2d5d8a"
+"toolbar.hot.border" = "#2d5d8a"
+"toolbar.pressed" = "#204266"
+
+button = "#232730"
+"button.hot" = "#2b303b"
+"button.pressed" = "#1e3752"
+"button.border" = "#343a47"
+"button.bottom" = "#414858"
+"button.default.border" = "#4cb0ff"
+"button.default.bottom" = "#269dff"
+"button.text" = "#f2f4f8"
+"button.text.pressed" = "#c6ccd8"
+"button.disabled" = "#1a1d23"
+"button.disabled.border" = "#272b34"
+
+"button.accent" = "#0570cc"
+"button.accent.hot" = "#0676d6"
+"button.accent.pressed" = "#045ca8"
+"button.accent.bottom" = "#034d8c"
+"button.accent.text" = "#ffffff"
+"button.accent.text.pressed" = "#e8f4ff"
+
+"field.border" = "#343a47"
+"field.bottom" = "#6b7588"
+
+check = "#20242c"
+"check.hot" = "#282e38"
+"check.pressed" = "#1d3854"
+"check.border" = "#747d8f"
+"check.border.hot" = "#4cb0ff"
+"check.border.pressed" = "#269dff"
+"check.on" = "#0570cc"
+"check.on.hot" = "#0780e6"
+"check.on.pressed" = "#045ca8"
+"check.mark" = "#ffffff"
+
+"focus.ring" = "#4cb0ff"
+
+"selection.text" = "#c7e7ff"
+"selection.muted" = "#96bede"
+"selection.inactive" = "#222730"
+
+header = "#20242c"
+"header.sep" = "#2b303b"
+"header.line" = "#262a33"
+"header.sorted" = "#1a2f45"
+"header.sort-arrow" = "#4cb0ff"
+"table.line" = "#242832"
+"list.frame" = "#2a2f3a"
+"row.pressed" = "#1e4266"
+"tree.lines" = "#2b303b"
+
+"chip.web" = "#183552"
+"chip.torrent" = "#143b27"
+"chip.text" = "#f2f4f8"
+
+"progress.bar" = "#2ea3ff"
+"progress.track" = "#292e38"
+"meter.fill" = "#2ea3ff"
+"meter.track" = "#292e38"
+"meter.edge" = "#383f4d"
+"segments.done" = "#2ea3ff"
+"segments.missing" = "#262b34"
+"segments.start" = "#34d878"
+"segments.border" = "#383f4d"
+"pieces.have" = "#2ea3ff"
+"pieces.partial" = "#1a6f87"
+"pieces.missing" = "#262b34"
+
+menu = "#1e2128"
+"menu.item" = "#1e2128"
+"menu.hot" = "#28303d"
+"menu.border" = "#333946"
+"menu.sep" = "#2a2f3a"
+
+"scroll.track" = "#14161a"
+"scroll.corner" = "#14161a"
+"scroll.thumb" = "#626c7f"
+"scroll.thumb.hot" = "#7d889c"
+"scroll.thumb.pressed" = "#4cb0ff"
