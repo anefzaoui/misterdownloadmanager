@@ -731,7 +731,7 @@ impl Error {
     }
 }
 
-/// How many times the first request of a download waits out a silent server (`Error::silent`,
+/// How many times a download waits out a silent server at the start (`Error::silent`,
 /// a whole `connect_timeout` or `read_timeout` each) before the download fails with why: twice,
 /// about a minute with the default timeouts. A server that let 30 s pass without a word rarely
 /// answers on the third try, and each try more kept the window on "Connecting..." for another
@@ -8394,6 +8394,7 @@ async fn stop_connections(ctx: &Ctx, set: &mut JoinSet<Result<(), Error>>) {
 async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<(), Error> {
     let mut after = None;
     let mut failures = 0u32;
+    let mut silences = 0;
     let mut busy = Busy::default();
     // Bytes this connection had received at its last failure: progress since resets the budget.
     let mut at_last_failure = 0u64;
@@ -8625,7 +8626,17 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 }
                 failures += 1;
                 since.get_or_insert_with(std::time::Instant::now);
-                if !keep_trying(&ctx.opts, failures, &e, since) {
+                // A fresh HTTP download can get the size and still wait for its first
+                // byte (#4148). Give it the same limit as a silent first request. Once
+                // any connection makes progress, keep the usual reconnect budget.
+                if e.silent()
+                    && ctx.ftp.is_none()
+                    && ctx.probe_answered.is_some()
+                    && ctx.shared.received.load(Ordering::Relaxed) == 0
+                {
+                    silences += 1;
+                }
+                if silences >= FIRST_SILENCES || !keep_trying(&ctx.opts, failures, &e, since) {
                     let others = ctx.shared.with_planner(|p| p.active_workers()) > 0;
                     ctx.shared
                         .conn(id, |c| c.status = ConnStatus::Failed(e.clone()));

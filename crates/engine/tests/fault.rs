@@ -314,6 +314,22 @@ async fn the_words_name_the_server_and_what_happened() {
 /// on "Connecting..." for over three minutes at the default 30 s.
 #[tokio::test]
 async fn a_silent_server_fails_the_download_after_two_silences() {
+    silent_download(None, 2).await;
+}
+
+/// #4148: the size arrives, but neither the first answer nor the retry sends any file data.
+#[tokio::test]
+async fn headers_alone_do_not_keep_a_silent_download_retrying() {
+    silent_download(Some(b""), 2).await;
+}
+
+#[tokio::test]
+async fn a_download_that_started_gets_its_usual_retries() {
+    silent_download(Some(b"x"), 3).await;
+}
+
+/// The server sends nothing, or the headers and a prefix of the file before going silent.
+async fn silent_download(prefix: Option<&'static [u8]>, tries: usize) {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -322,9 +338,21 @@ async fn a_silent_server_fails_the_download_after_two_silences() {
     let counter = asked.clone();
     tokio::spawn(async move {
         while let Ok((mut s, _)) = listener.accept().await {
-            counter.fetch_add(1, Ordering::SeqCst);
+            let first = counter.fetch_add(1, Ordering::SeqCst) == 0;
             tokio::spawn(async move {
                 let _ = s.read(&mut [0u8; 4096]).await;
+                if let Some(bytes) = prefix {
+                    let status = if first {
+                        "200 OK"
+                    } else {
+                        "206 Partial Content\r\nContent-Range: bytes 0-999/1000"
+                    };
+                    let reply = format!("HTTP/1.1 {status}\r\nContent-Length: 1000\r\n\r\n");
+                    let _ = s.write_all(reply.as_bytes()).await;
+                    if first {
+                        let _ = s.write_all(bytes).await;
+                    }
+                }
                 // sleep-ok: the server's silence is what the test is about; nothing waits on it.
                 tokio::time::sleep(Duration::from_secs(60)).await;
             });
@@ -339,6 +367,7 @@ async fn a_silent_server_fails_the_download_after_two_silences() {
     let opts = Options {
         read_timeout: Duration::from_millis(400),
         retry_delay: Duration::from_millis(10),
+        max_retries: 2,
         ..opts()
     };
     let dl = mdm_engine::Download::start(req, opts);
@@ -347,7 +376,11 @@ async fn a_silent_server_fails_the_download_after_two_silences() {
         .expect("the download ends");
     let err = got.expect_err("a silent server fails the download");
     let words = err.to_string();
-    assert_eq!(asked.load(Ordering::SeqCst), 2, "tries; the error: {words}");
+    assert_eq!(
+        asked.load(Ordering::SeqCst),
+        tries,
+        "tries; the error: {words}"
+    );
     assert!(
         words.starts_with(&format!("127.0.0.1:{port} did not answer in time")),
         "{words}"
