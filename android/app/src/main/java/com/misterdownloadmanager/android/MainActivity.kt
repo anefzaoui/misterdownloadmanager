@@ -530,11 +530,19 @@ class MainActivity : GameActivity() {
         return bundle.keySet().mapNotNull { k -> bundle.getString(k)?.let { k to it } }.toMap()
     }
 
-    /** A shared `.torrent` (16 MB at most, [Picker.copyAtMost]) copied into the cache, its path to the app. */
+    /** A shared `.torrent` (16 MB at most, [Picker.copyAtMost]) copied into the cache under its own name ([SharedTorrent]), its path to the app. */
     private fun torrent(uri: Uri) {
+        // An app that doesn't say the name still shares its file.
+        val name = try {
+            Picker.givenName(this, uri)
+        } catch (e: RuntimeException) {
+            Log.w("mdm", "a shared torrent's name: ${e.javaClass.simpleName}")
+            null
+        }
         try {
-            val dir = File(cacheDir, "shared").apply { mkdirs() }
-            val file = File(dir, "shared-${System.currentTimeMillis()}.torrent")
+            // A folder each: two files of the same name don't replace each other.
+            val dir = File(cacheDir, "shared/${System.currentTimeMillis()}").apply { mkdirs() }
+            val file = File(dir, SharedTorrent.name(name))
             if (Picker.copyAtMost(this, uri, file, Picker.MAX_COPY)) nativeFile(file.absolutePath)
         } catch (e: Exception) {
             Log.w("mdm", "shared torrent", e)
