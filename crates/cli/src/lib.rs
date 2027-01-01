@@ -341,7 +341,7 @@ enum Cmd {
         /// "mp3:0" (as for `video-get`); by default each video's best. "subs:" only the
         /// subtitles, those `--subs` names: videos without them are named at the end, and
         /// started again, it skips what is already saved.
-        #[arg(short, long, default_value = "bv*+ba/b")]
+        #[arg(short, long, default_value = PLAYLIST_BEST)]
         format: String,
         /// Folder to save into: a folder named after the list is made there.
         #[arg(short, long, default_value = ".")]
@@ -1710,7 +1710,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 }
             };
             let merge = mdm_tools::ffmpeg::installed_or_bundled(&dir).is_some();
-            let choices = mdm_tools::resolve::choices(&v, merge);
+            let choices = mdm_tools::resolve::choices_in_own_sound(&v, merge);
             // The subtitles a person would be offered (the automatic ones: the spoken
             // language's and English).
             let subs = mdm_tools::resolve::sub_choices(&v, "en");
@@ -1883,6 +1883,9 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     url: e.url.clone(),
                     title: Some(e.title.clone()),
                 };
+                // No quality asked: a Facebook video starts on its own sound, not on a dub.
+                let own = (format == PLAYLIST_BEST)
+                    .then(|| mdm_tools::resolve::own_sound_first(&format, &e.url));
                 let ended = if let Some(f) = saved.as_ref().and_then(|s| s.there(&e.url)) {
                     many::Ended::AlreadySaved(f, None)
                 } else if many::given_up(&e.url) {
@@ -1913,7 +1916,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                         let job = mdm_tools::video::VideoJob::start_with(
                             &tool.exe,
                             &e.url,
-                            &format,
+                            own.as_deref().unwrap_or(&format),
                             &folder,
                             &stem,
                             None,
@@ -2154,7 +2157,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             let ffmpeg = mdm_tools::ffmpeg::installed_or_bundled(&dir).map(|f| f.exe);
             // The qualities Download video lists for it (#1240), and the one it starts on, or
             // the height asked's nearest.
-            let choices = mdm_tools::resolve::choices(&v, ffmpeg.is_some());
+            let choices = mdm_tools::resolve::choices_in_own_sound(&v, ffmpeg.is_some());
             let format = match format {
                 Some(f) => f,
                 None => pick_quality(&v, &choices, quality, ffmpeg.is_some(), json)?,
@@ -3033,6 +3036,9 @@ fn parse_height(s: &str) -> Result<u32, String> {
         _ => Err(format!("{s:?} is not a height (such as 1080 or 720p)")),
     }
 }
+
+/// `playlist-get` without `-f`: each video's best.
+const PLAYLIST_BEST: &str = "bv*+ba/b";
 
 /// A quality as `video-info --json` lists it, and `video-get --json`'s error (#1240).
 fn choice_json(c: &mdm_tools::resolve::Choice) -> serde_json::Value {
