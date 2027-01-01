@@ -252,7 +252,12 @@ object Browser {
      * phone's. Asked together: the history shows hundreds.
      */
     fun times(times: List<Long>): List<String> {
-        val said = JSONArray(BrowserNative.nativeWhen(JSONArray(times).toString()))
+        val said = AppLink.times(JSONArray(times).toString())?.let { JSONArray(it) }
+        if (said == null) {
+            // MDM has ended meanwhile, or is busy: plain dates, in the language it had.
+            val plain = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, locale)
+            return times.map { plain.format(java.util.Date(it)) }
+        }
         return times.indices.map { said.optString(it) }
     }
 
