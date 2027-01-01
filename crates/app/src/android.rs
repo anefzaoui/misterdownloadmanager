@@ -434,9 +434,10 @@ fn release_unused_folders(data: &std::path::Path, history: &[String]) {
     }
     let (data, history) = (data.to_owned(), history.to_vec());
     crate::launch::spawn("folder access", move || {
-        let ask = |op: &str, path: &str| {
-            host().map_or(Err("no Android host".into()), |h| h.doc(op, path, None))
-        };
+        // The activity gives the host a moment after this start began (`MainActivity.onCreate`):
+        // not waited for, nearly every start found none and gave nothing back.
+        let host = HOST.wait();
+        let ask = |op: &str, path: &str| host.doc(op, path, None);
         let gone = give_back(&ask, &data, &history);
         CLOSED.lock().unwrap().extend(gone);
     });
@@ -467,8 +468,8 @@ fn give_back(
 ) -> Vec<String> {
     if let Some(used) = named_paths(data) {
         match ask("release", &serde_json::Value::from_iter(used).to_string()) {
-            Ok(Some(n)) if n != "0" => tracing::info!("folder access: {n} given back"),
-            Ok(_) => {}
+            // Said for 0 too: the smoke test sees by it that the system was asked.
+            Ok(n) => tracing::info!("folder access: {} given back", n.unwrap_or_default()),
             Err(e) => tracing::warn!("folder access: {e}"),
         }
     } else {
