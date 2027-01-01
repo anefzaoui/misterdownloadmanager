@@ -11663,6 +11663,10 @@ pub(crate) fn parse_content_range(h: &HeaderMap) -> Result<(u64, u64, Option<u64
         "*" => None,
         t => Some(t.parse().map_err(|_| bad())?),
     };
+    // Both ends are inclusive. An impossible range can't confirm the file's size either.
+    if b < a || total.is_some_and(|size| b >= size) {
+        return Err(bad());
+    }
     Ok((a, b, total))
 }
 
@@ -12524,6 +12528,25 @@ mod tests {
         );
         assert!(parse_content_range(&h).is_err());
     }
+
+    #[test]
+    fn content_range_must_run_forward_and_fit_the_file() {
+        let mut headers = HeaderMap::new();
+        for raw in [
+            "bytes 9-2/10",
+            "bytes 9-2/*",
+            "bytes 0-10/10",
+            "bytes 0-0/0",
+        ] {
+            headers.insert(header::CONTENT_RANGE, HeaderValue::from_static(raw));
+            let result = parse_content_range(&headers);
+            assert!(
+                matches!(result, Err(Error::BadRange(_))),
+                "{raw}: {result:?}"
+            );
+        }
+    }
+
     /// #1577: the whole file's digests an answer carries (the same whatever its range), and
     /// not what may describe only the part sent (`Content-MD5`) or isn't a digest.
     #[test]
@@ -12720,6 +12743,15 @@ mod end_check_tests {
     fn the_second_look_asks_from_the_last_byte() {
         assert_eq!(end_check_from(1000), 999);
         assert_eq!(end_check_from(0), 0);
+    }
+
+    #[test]
+    fn an_inconsistent_content_range_cannot_confirm_the_file_size() {
+        let first = HeaderMap::new();
+        let part = StatusCode::PARTIAL_CONTENT;
+        // The claimed total matches what arrived, but byte 1000 lies outside that file.
+        let reply = h(&[("content-range", "bytes 999-1000/1000")]);
+        assert_eq!(end_says(1000, &first, part, &reply), EndSays::Unknown);
     }
 
     #[test]
