@@ -1034,6 +1034,30 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 echo "Click'n'Load: a form, a script's submit, fetch and XMLHttpRequest taken; the site asked about once; nothing added, no port open"
 
+# A phone that leaves pages black and is busy as the graphics chip gets a page back (DrawFault's
+# `busy`, #2736): the screen still shows the picture drawn without the chip, and that must not
+# pass for the chip's. Last, as MDM then draws without the chip until this app is uninstalled.
+echo "== a page that stays black on a busy phone: found all the same"
+adb shell am start -n "$PKG/$ACTIVITY" --es "$TEST" "show:browser-fault-busy" > /dev/null
+sleep 2
+open_page "http://10.0.2.2:8090/gen/1K/black.html?html=1"
+# In this order since the fault was set: tried, given back, a picture of a drawn page, kept.
+busy_kept() {
+  adb logcat -d | awk '/test fault: busy/ { on = 1; n = 0 }
+    on && n == 0 && /page look: TRY/ { n = 1 }
+    on && n == 1 && /page look: AGAIN/ { n = 2 }
+    on && n == 2 && /page look: 0\.0 black/ { n = 3 }
+    on && n == 3 && /page look: KEEP/ { n = 4 }
+    END { exit n != 4 }'
+}
+wait_for 60 busy_kept || {
+  shot failed-black-busy
+  adb logcat -d | grep -E "page look|test fault" | tail -n 30 || true
+  fail "a page that stays black wasn't found on a busy phone, or its old picture was never looked at (above)"
+}
+shot 10-browser-black-kept
+adb logcat -d | grep -E "page look|test fault" | tail -n 14 || true
+
 app_log > "$OUT/full-app.log"
 adb logcat -d > "$OUT/full-logcat.txt" || true
 no_crash full
