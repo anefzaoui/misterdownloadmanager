@@ -30,7 +30,7 @@ How MDM starts and closes, the clipboard, the browsers it takes downloads from, 
 - [Which browsers MDM takes downloads from](options-general.md#browsers)
 - [Check that the browser reaches MDM](options-general.md#test-browser-integration)
 - [Let some downloads stay in the browser](options-general.md#keys)
-- [The browser's right-click menu (greyed)](options-general.md#context-menu)
+- [The browser's right-click menu](options-general.md#context-menu)
 - [The download button over videos](options-general.md#download-panels)
 
 ## File types

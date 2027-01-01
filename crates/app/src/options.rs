@@ -1983,11 +1983,6 @@ impl OptionsDialog {
             self.browser_rows
                 .type_to(ui, "browsers", browsers.len(), |i| browsers[i].0.clone());
         }
-        // Adding browsers and the browser menu editor are the extension's settings (M8): shown as
-        // IDM has them, not yet available.
-        let off = |ui: &mut Ui, rc: Rect, label: &str| {
-            winui::button_light(ui, rc, label, ButtonKind::Disabled, false)
-        };
         // Both as wide as their labels in this language (#192), within the group box.
         let [test_at, add_at] = winui::button_row(
             &p,
@@ -2001,10 +1996,12 @@ impl OptionsDialog {
         )[..] else {
             unreachable!("two buttons")
         };
-        off(
+        winui::button_light(
             ui,
             r(o, add_at.0, 337.0, add_at.1, 21.0),
-            crate::i18n::mark("Add browser..."),
+            "Add browser...",
+            ButtonKind::Disabled,
+            false,
         );
         // MDM's: what stands between a browser and MDM, checked in order.
         if winui::button_light(
@@ -2056,23 +2053,35 @@ impl OptionsDialog {
         // The last two rows only 7 px lower, not a whole row: the gap under Keys gives the rest,
         // so the panels row keeps its space above OK (#2661).
         let o = o - vec2(0.0, 8.0);
-        // Its button as the panels' below it: as wide as its label, the caption ending 6 px before
-        // it (a fixed 103 px button at 289 ran 24 px over the end of the caption).
-        let menu_at = fit_right("Edit...");
+        // Each browser profile keeps its own menu switches in the extension (#4131).
+        let menu_at = fit_right("Help");
         let label = crate::i18n::t("Customize MDM menu items in context menu of browsers");
-        let (rect, cut) = winui::text_right(
+        let (rect, cut) = winui::text_right_within(
             &p,
             o.x + menu_at.0 - 6.0,
             o.y + 428.0,
             label,
-            LIGHT_DISABLED(),
+            LIGHT_TEXT(),
+            o.x + 22.0,
         );
         if cut {
             winui::full_on_hover(ui, rect, ("general-right", 419), label);
         }
-        // i18n: verb: edit the item
-        let menu_edit = off(ui, r(o, menu_at.0, 415.0, menu_at.1, 21.0), "Edit...");
-        winui::name(&menu_edit, label);
+        let menu_help = winui::button_light(
+            ui,
+            r(o, menu_at.0, 415.0, menu_at.1, 21.0),
+            "Help",
+            ButtonKind::Normal,
+            false,
+        );
+        let help = crate::i18n::t("Help");
+        let topic = crate::i18n::isolate(label);
+        winui::name(&menu_help, &format!("{help} — {topic}"));
+        if menu_help.clicked() {
+            crate::help::open_page(
+                "browser-integration.md#right-click-download-with-mister-download-manager",
+            );
+        }
         // The download button over videos in the browsers (our own panel, Sub::Panels).
         let label = crate::i18n::t("Customize MDM Download panels in browsers");
         let panels_at = fit_right("Edit...");
@@ -9377,6 +9386,38 @@ mod tests {
         winui::install_fonts(&mut defs, None);
         ctx.set_fonts(defs);
         ctx
+    }
+
+    #[test]
+    fn browser_context_menu_has_its_own_enabled_help_button() {
+        use egui::accesskit::{Action, Role};
+        let ctx = context();
+        ctx.enable_accesskit();
+        let mut dialog =
+            OptionsDialog::new(&Settings::default(), std::path::Path::new("."), Vec::new());
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            dialog.general(ui, Pos2::ZERO)
+        });
+        out.textures_delta.clear();
+        let tree = out
+            .platform_output
+            .accesskit_update
+            .expect("AccessKit is on");
+        let caption = crate::i18n::t("Customize MDM menu items in context menu of browsers");
+        let button = tree
+            .nodes
+            .iter()
+            .map(|(_, n)| n)
+            .find(|n| n.role() == Role::Button && n.label().is_some_and(|s| s.contains(caption)))
+            .expect("the browser menu has a labelled button");
+        assert!(
+            !button.is_disabled() && button.supports_action(Action::Click),
+            "{button:?}"
+        );
+        assert!(
+            button.label().unwrap().contains(crate::i18n::t("Help")),
+            "{button:?}"
+        );
     }
 
     #[test]

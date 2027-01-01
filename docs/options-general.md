@@ -140,11 +140,13 @@ Use it when a click on a download link in the browser doesn't reach MDM.
 ![The Keys window: the key to hold while clicking a link to let the browser download it, and Also take files the browser would open](images/help/general-keys.webp)
 *Keys: the chosen key (Alt by default) keeps a download in the browser; the box decides about PDF, music and video.*
 
-## The browser's right-click menu (greyed) {#context-menu}
+## The browser's right-click menu {#context-menu}
 
-**Customize MDM menu items in context menu of browsers → Edit...** is greyed. In the browser,
-click the extension's toolbar button and open **Settings → More options** to choose which
-[right-click commands](browser-integration.md#right-click-download-with-mister-download-manager) to show.
+**Help** next to **Customize MDM menu items in context menu of browsers** opens the
+[right-click menu instructions](browser-integration.md#right-click-download-with-mister-download-manager).
+In your browser, click the MDM extension's toolbar button and open **Settings → More options**.
+Turn off individual commands or all three. Each browser profile saves its own choices.
+Automatic download capture stays as you set it.
 
 ## The download button over videos {#download-panels}
 
