@@ -656,9 +656,11 @@ echo "browser in a new process: WebView's library not loaded on the main thread,
 
 # MDM and its browser are two processes (#2736, MdmApp.kt): WebView is in the browser's only. Each
 # one's mapped files say what it loaded (the loader's own small library is in every app's).
+# The phone's own settings for WebView (GoogleWebViewOverlay.apk, an overlay of Android's resources)
+# are mapped into every app and aren't WebView.
 echo "== two processes: WebView in the browser's only"
 WEBVIEW_FILES='libwebviewchromium\.so|libmonochrome|[Tt]richrome|/[^ ]*[Ww]eb[Vv]iew[^ /]*\.apk'
-maps_of() { as_app cat "/proc/$1/maps" | tr -d '\r' | grep -oE "$WEBVIEW_FILES" | sort | uniq -c || true; }
+maps_of() { as_app cat "/proc/$1/maps" | tr -d '\r' | grep -vE '@overlay@|/overlay/' | grep -oE "$WEBVIEW_FILES" | sort | uniq -c || true; }
 in_browser=$(maps_of "$(browser_pid)")
 in_app=$(maps_of "$(app_pid)")
 [ -n "$in_browser" ] || fail "WebView's files aren't found in the browser's process: this check sees nothing"
