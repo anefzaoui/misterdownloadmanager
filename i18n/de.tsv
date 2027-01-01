@@ -9498,6 +9498,18 @@
 #. the phone's Browser page, until the app's own browser comes
 #, machine
 	The browser is coming soon	Der Browser kommt bald
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar: it had stopped responding, MDM closed it and opened it again at its tabs
+#, machine
+	The browser stopped responding and was opened again.	Der Browser hat nicht mehr reagiert und wurde wieder geöffnet.
+#. text in phonebrowser.rs
+#. the phone's browser: the same snackbar, when private tabs were open (they are never saved)
+#, machine
+	The browser stopped responding and was opened again. Its private tabs are closed.	Der Browser hat nicht mehr reagiert und wurde wieder geöffnet. Seine privaten Tabs sind geschlossen.
+#. text in phonebrowser.rs
+#. a message in MDM after its browser stopped responding three times in five minutes; the quoted words are the switch "Draw pages without the graphics chip"
+#, machine
+	The browser stopped responding several times, so MDM closed it. Your downloads go on. If it happens again, turn on "Draw pages without the graphics chip" in the browser's settings.	Der Browser hat mehrmals nicht mehr reagiert, deshalb hat MDM ihn geschlossen. Ihre Downloads laufen weiter. Wenn es wieder vorkommt, schalten Sie in den Einstellungen des Browsers „Seiten ohne den Grafikchip zeichnen“ ein.
 #. text in settingsnames.rs
 #. Import settings: no profile chosen: the browser's last used one
 #, machine

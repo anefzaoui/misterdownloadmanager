@@ -114,6 +114,18 @@ keep_evidence() {
     adb shell dumpsys gfxinfo "$PKG" | head -40
   } >> "$OUT/failed-state.txt" 2>&1
   adb exec-out screencap -p > "$OUT/failed-screen.png" 2>/dev/null
+  # A screen that stands still: what the compositor and the input dispatcher hold, and where
+  # SystemUI (it runs the turns and the windows' moves) was when Android called it not responding.
+  {
+    echo "-- the window keys go to"
+    timeout 30 "$ADB_BIN" shell dumpsys input | grep -A 3 -E 'FocusedWindows|FocusRequests'
+    echo "-- the last ANR, as the activity manager has it"
+    timeout 30 "$ADB_BIN" shell dumpsys activity lastanr
+    echo "-- the ANRs' stacks"
+    timeout 60 "$ADB_BIN" shell "su 0 sh -c 'cat /data/anr/anr_*'" | head -c 4000000
+    echo "-- the compositor"
+    timeout 60 "$ADB_BIN" shell dumpsys SurfaceFlinger
+  } > "$OUT/failed-compositor.txt" 2>&1
   echo "-- the end of the app's log:"
   tail -n 40 "$OUT/failed-app.log"
 }
@@ -516,6 +528,7 @@ turn_screen 0 "$upright"
 # A 10-inch tablet's screen (800 x 1280 dp), as a large screen or an unfolded phone gives it.
 adb shell wm size 1600x2560
 adb shell wm density 320
+screen_follows 1600x2560
 sleep 6
 shot 06-tablet
 turn_screen 1 2560x1600
@@ -525,6 +538,7 @@ turn_screen 0 1600x2560
 adb shell wm size reset
 adb shell wm density reset
 wait_for 20 screen_is "$upright" || fail "the screen isn't the phone's own again ($upright)"
+screen_follows "$upright"
 sleep 4
 now=$(adb shell pidof "$PKG" | tr -d '\r')
 [ -n "$now" ] || fail "the app ended when the screen turned or grew"
@@ -613,6 +627,9 @@ if webview_started; then
   adb logcat -d | grep -E "libwebviewchromium|sandboxed_process|mdm-browser" | head -n 20 || true
   fail "Browser settings made a page under them: WebView started (above)"
 fi
+wait_for 20 keys_go_to "BrowserActivity" \
+  || fail "keys don't go to Browser settings, which Android has in front (see failed-compositor.txt)"
+key_windows
 adb shell input keyevent KEYCODE_BACK
 wait_for 15 app_on || fail "Back from Browser settings didn't return to MDM's screen"
 echo "browser settings: shown alone, WebView not started; Back returned to MDM"
@@ -710,10 +727,10 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then
   # Each round has a log of its own, added to the evidence. The browser's own line alone (it ends
   # with a colon, its stack under it): MDM's process says the end too.
   ended() { adb logcat -d | grep -cE "the browser stood still and ends: *$" || true; }
-  hung() { adb logcat -d | grep -qE "test fault: the drawing thread .* hangs"; }
+  hung() { adb logcat -d | grep -E "test fault: the drawing thread .* hangs" > /dev/null; }
   stood() { [ "$(ended)" -ge 1 ]; }
   keep_round() {
-    adb logcat -d | tr -d '\r' | grep -E "mdm-browser|am_anr|ANR in|Displayed $PKG" | sed "s/^/$1: /" >> "$OUT/stand-still-log.txt" || true
+    adb logcat -d | tr -d '\r' | grep -E "mdm-browser|am_anr|ANR in|Killing [0-9]+:$PKG|Displayed $PKG" | sed "s/^/$1: /" >> "$OUT/stand-still-log.txt" || true
   }
   stop_drawing() { # the how manieth
     adb logcat -c
@@ -743,7 +760,7 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then
     sleep 2
     shot "10-browser-opened-again-$n"
     # A hang doesn't turn the graphics chip off: the page it came back with is drawn with it.
-    drawn() { adb logcat -d --pid "$(browser_pid)" | grep -qF "a page drawn $1 the graphics chip"; }
+    drawn() { adb logcat -d --pid "$(browser_pid)" | grep -F "a page drawn $1 the graphics chip" > /dev/null; }
     wait_for 30 drawn with || { shot "failed-drawn-$n"; fail "the page wasn't drawn with the graphics chip after the browser was opened again ($n)"; }
     sleep 6
     ! drawn without || fail "the browser turned the graphics chip off after it stood still ($n)"
@@ -771,6 +788,36 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then
   adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true > /dev/null
   wait_for 30 browser_on || fail "the browser doesn't open any more after it stayed closed"
   echo "the browser stood still three times: ended each time, opened again twice, then closed with the reason; MDM $app_before and its download went on"
+
+  # It stops once it has left the front, where nothing watches it: nobody waits for it there. (One
+  # that stops before it let go of the keys, Android ends after 5 s: "bg anr".) Once the
+  # person asks for it, its screen would never come, so it is watched from then on
+  # (BrowserWatch.expected) and ends all the same.
+  echo "== the browser stops behind MDM's screen: it ends once it is asked for"
+  adb shell input keyevent KEYCODE_HOME
+  adb shell am force-stop "$PKG" # MDM forgets the three times before
+  adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
+  wait_for 30 app_on || fail "MDM's screen didn't come after it was stopped"
+  open_page "http://10.0.2.2:8090/gen/1K/behind-1.html?html=1"
+  drawn_now() { adb logcat -d --pid "$(browser_pid)" | grep -F "a page drawn with the graphics chip" > /dev/null; }
+  wait_for 40 drawn_now || fail "the browser didn't draw its page before the fault"
+  browser_before=$(browser_pid)
+  adb logcat -c
+  adb shell am start -n "$PKG/$ACTIVITY" --es "$TEST" "show:browser-fault-hang-behind" > /dev/null
+  hung_behind() { adb logcat -d | grep -F "test fault: the main thread hangs behind MDM's screen" > /dev/null; }
+  wait_for 30 hung_behind || { keep_round behind; fail "this tests nothing: the browser didn't stop behind MDM's screen"; }
+  sleep 20
+  [ "$(ended)" = 0 ] && [ "$(browser_pid)" = "$browser_before" ] || { keep_round behind; fail "the browser ended while nobody waited for it"; }
+  app_on || fail "MDM's screen isn't in front while its browser stands still behind it"
+  open_page "http://10.0.2.2:8090/gen/1K/behind-2.html?html=1"
+  wait_for 60 stood || { shot failed-behind; keep_round behind; fail "the browser that had stopped behind MDM's screen didn't end once it was asked for"; }
+  opened_anew() { browser_on && [ -n "$(browser_pid)" ] && [ "$(browser_pid)" != "$browser_before" ]; }
+  wait_for 40 opened_anew || { shot failed-behind; keep_round behind; fail "the browser wasn't opened again after it had stopped behind MDM's screen"; }
+  wait_for 30 drawn_now || { shot failed-behind; keep_round behind; fail "the browser opened again draws no page"; }
+  shot 10-browser-stopped-behind
+  keep_round behind
+  grep -E "^behind: .*(hangs|stands still|stood still|opened again|Displayed|ANR in|Killing)" "$OUT/stand-still-log.txt" || true
+  echo "the browser that stopped behind MDM's screen was left alone for 20 s, ended once it was asked for, and was opened again"
 else
   echo "note: no stopped drawing thread before Android 14 (DrawFault)"
 fi
