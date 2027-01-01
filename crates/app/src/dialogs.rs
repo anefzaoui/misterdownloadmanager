@@ -1618,13 +1618,23 @@ fn dialog_window<T>(
     if matches!(out, Outcome::Open)
         && owned_by_main(ctx, key, || {
             let owned = owned_dialogs(ctx);
-            crate::unix::macos_front_window().is_some_and(|front| works_in_main(front, &owned))
+            let front = crate::unix::macos_front_window();
+            let at = front.as_ref().map(|w| w.number);
+            let of_main = front.is_some_and(|front| works_in_main(front, &owned));
+            // For the Mac runner's look at dialogs left behind the main window (#2735).
+            tracing::debug!(
+                "dialog {id:?} opens: the main window's: {of_main}; MDM active: {}, its window in front: {at:?}, the main window's dialogs: {:?}",
+                !crate::unix::macos_another_app_active(),
+                owned.numbers(),
+            );
+            of_main
         })
     {
         let mut all = owned_dialogs(ctx);
         if all.add(vid, |taken| {
             crate::unix::macos_opening_window(&crate::i18n::os_text(title), taken)
         }) {
+            tracing::debug!("dialog {id:?}: its window is {:?}", all.numbers().last());
             ctx.data_mut(|d| d.insert_temp(egui::Id::unique(OWNED_DIALOGS), all));
         }
     }
@@ -1919,7 +1929,12 @@ pub fn keep_above_main(ctx: &egui::Context) {
             .frame(key, &owned, press, std::time::Instant::now())
     });
     if ask {
-        crate::unix::macos_keep_above_main(&owned.numbers());
+        let (order, lifted) = crate::unix::macos_keep_above_main(&owned.numbers());
+        tracing::debug!(
+            "the windows' order: {order:?}, front to back; put above the main window: {lifted:?}; the main window's dialogs: {:?}, key window {key:#x}, pressed in pass {press:?}, MDM active: {}",
+            owned.numbers(),
+            !crate::unix::macos_another_app_active(),
+        );
     }
     if let Some(after) = again {
         ctx.request_repaint_after_for(after, ViewportId::ROOT);

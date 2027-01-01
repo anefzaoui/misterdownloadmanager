@@ -7460,15 +7460,19 @@ pub fn macos_opening_window(title: &str, taken: &[isize]) -> Option<isize> {
 
 /// macOS: puts the main window's dialogs (`owned`, their windows' numbers) that are behind it
 /// right above it, in their own order (`dialogs::behind_main`); the keyboard stays where it is.
+/// Gives the numbers of MDM's windows on the screen as they were, front to back, and of those it
+/// moved.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
-pub fn macos_keep_above_main(owned: &[isize]) {
+pub fn macos_keep_above_main(owned: &[isize]) -> (Vec<isize>, Vec<isize>) {
     use objc2::msg_send;
     use objc2::runtime::AnyObject;
     let (wins, order): (Vec<*mut AnyObject>, Vec<crate::dialogs::MacWindow>) =
         macos_windows(true).into_iter().unzip();
+    let numbers = order.iter().map(|w| w.number).collect();
+    let mut lifted = Vec::new();
     let Some(main) = order.iter().find(|w| w.title == crate::MAIN_TITLE) else {
-        return;
+        return (numbers, lifted);
     };
     for i in crate::dialogs::behind_main(&order, owned) {
         // SAFETY: on the main thread (`macos_windows` gives windows only there), an NSWindow of
@@ -7476,7 +7480,9 @@ pub fn macos_keep_above_main(owned: &[isize]) {
         unsafe {
             let _: () = msg_send![wins[i], orderWindow: 1isize, relativeTo: main.number];
         }
+        lifted.push(order[i].number);
     }
+    (numbers, lifted)
 }
 
 /// macOS: whether MDM's titled window named `title` is miniaturized into the Dock now (None: no
