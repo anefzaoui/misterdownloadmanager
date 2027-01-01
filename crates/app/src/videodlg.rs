@@ -2028,7 +2028,7 @@ impl VideoDialog {
                     // The icon of the file this choice gives, then the format ("2160p MP4 ·
                     // VP9 · 60 fps · HDR", left to right); its size at the trailing edge: exactly
                     // that of the streams it downloads, or "~" before an estimate (#801).
-                    let file = format!("video.{}", c.ext);
+                    let file = choice_icon_file(c);
                     let kind = crate::fileicons::Kind::File(&file);
                     crate::fileicons::paint_at(
                         ui,
@@ -4577,6 +4577,18 @@ pub(crate) fn plain_tool_error(e: &str) -> String {
     if out.is_empty() { e.to_owned() } else { out }
 }
 
+/// The file name used only to look up the icon beside a format.
+fn choice_icon_file(c: &Choice) -> String {
+    let file = format!("video.{}", c.ext);
+    // WebM can hold sound alone (#4058). Keep the format's own audio icon when it has one,
+    // otherwise ask for the same icon as the MP3 choices.
+    if mdm_tools::resolve::is_audio(c) && crate::fileicons::kind_name(&file) != "audio-x-generic" {
+        "audio.mp3".into()
+    } else {
+        file
+    }
+}
+
 /// A choice's size as its line shows it, and as a screen reader says it: the bytes of the
 /// streams it downloads, or an estimate marked as one ("~532 MB", "about 532 MB"; #801).
 pub(crate) fn choice_size(c: &Choice) -> (String, String) {
@@ -6964,6 +6976,23 @@ mod tests {
             codec: codec.map(str::to_owned),
             ..Default::default()
         }
+    }
+
+    /// #4058: WebM can be a video or just its sound. A missing height alone says neither.
+    #[test]
+    fn the_icon_follows_the_sound_only_choice() {
+        let icon = |c: Choice| crate::fileicons::kind_name(&choice_icon_file(&c));
+        assert_eq!(
+            icon(choice(None, None, "webm", "251/ba")),
+            "audio-x-generic"
+        );
+        assert_eq!(
+            icon(choice(Some(720), Some("VP9"), "webm", "247+251")),
+            "video-x-generic"
+        );
+        assert_eq!(icon(choice(None, None, "webm", "18")), "video-x-generic");
+        assert_eq!(icon(choice(None, None, "xyz", "18")), "text-x-generic");
+        assert_eq!(icon(choice(None, None, "m4a", "140/ba")), "audio-x-generic");
     }
 
     /// The phone starts on 1080p or less, in H.264 when there is one: not YouTube's 4K in AV1
