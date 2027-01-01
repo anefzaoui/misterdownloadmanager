@@ -4697,6 +4697,20 @@ function explain(why) {
   ext.tabs.create({ url: `${HELP}#${at}` }).catch(() => {});
 }
 
+// A playlist's own link (#2737), not a video opened from a playlist. YouTube's endless
+// mixes can't be listed; its curated Music lists can (as in ipc::pages::video_in_playlist).
+function youtubePlaylist(link) {
+  if (!isWeb(link)) return false;
+  try {
+    const u = new URL(link);
+    if (!/^(?:(?:www|m|music)\.)?youtube\.com$/.test(u.hostname) || u.pathname !== "/playlist") return false;
+    const list = u.searchParams.get("list");
+    return /^[\w-]+$/.test(list || "") && (!list.startsWith("RD") || list.startsWith("RDCLAK"));
+  } catch {
+    return false;
+  }
+}
+
 // The right-click menu's items, clicked (named: tools/extension/e2e.mjs calls it in Chromium,
 // whose menus a headless browser can't open).
 async function menuClicked(info, tab) {
@@ -4749,6 +4763,16 @@ async function menuClicked(info, tab) {
     // The document it was clicked in, which the browser would name as the referrer: a frame's own
     // address (none of its own, about:srcdoc: the page's).
     const referrer = isWeb(info.frameUrl) ? info.frameUrl : info.pageUrl;
+    if (youtubePlaylist(info.linkUrl) && !videoKeptOff(url)) {
+      // Download video lists the linked playlist. Neither the tab's player nor its title
+      // belongs to that link, even when it surrounds a video thumbnail.
+      const reply = await download("video", {
+        video: true, explicit: true, url, referrer, private: incognito,
+        ...(await streamContext(tab && tab.id, url, { incognito, storeId })),
+      });
+      if (!reply.ok && reply.why !== "options") explain(reply.why);
+      return;
+    }
     const reply = await handOff({ url, referrer, page: info.pageUrl, incognito, storeId, explicit: true });
     if (!reply.ok) explain(reply.why);
     return;

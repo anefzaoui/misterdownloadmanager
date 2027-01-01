@@ -1586,6 +1586,37 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   assert.equal(failing.calls.filter((c) => c[0] === "openTab" && c[1].endsWith("#not-running")).length, 2);
   ok("context menus: explicit links, magnet links, a page's links, failures explained");
 }
+{
+  // #2737: a playlist's link, even around a thumbnail, opens the video's list in MDM.
+  const pageUrl = "https://blog.test/post";
+  const click = async (linkUrl, opts = {}) => {
+    const { api, calls, listeners } = fakeApi({ firefox: false, ...opts });
+    load(api, opts.firefox);
+    const tab = { id: 7, incognito: true, title: "Another video", url: pageUrl };
+    await listeners.menu({ menuItemId: "mdm-link", linkUrl, pageUrl, mediaType: "image", srcUrl: "https://blog.test/cover.jpg" }, tab);
+    const sent = natives(calls);
+    assert.equal(sent.length, 1, linkUrl);
+    const [m] = sent;
+    assert.deepEqual([m.url, m.explicit, m.private], [linkUrl, true, true]);
+    return m;
+  };
+  const list = "https://www.youtube.com/playlist?list=PLsample-1_2&si=abc";
+  for (const link of [list, "https://m.youtube.com/playlist?x=1&list=PLsample", "https://music.youtube.com/playlist?list=RDCLAK5uy_test"]) {
+    const m = await click(link, { firefox: link !== list });
+    assert.equal(m.video, true, "the playlist picker, not a file named playlist");
+    assert.deepEqual([m.src, m.title, m.direct], [undefined, undefined, undefined], "no thumbnail or tab title");
+  }
+  for (const link of [
+    "https://www.youtube.com/watch?v=example&list=PLsample",
+    "https://www.youtube.com/playlist?list=RDexample",
+    "https://www.youtube.com/playlist?list=",
+    "https://www.youtube.com/playlist?list=bad%20id",
+    "https://youtube.com.example.test/playlist?list=PLsample",
+    "https://files.test/archive.zip?list=PLsample",
+  ]) assert.equal((await click(link)).video, undefined, link);
+  assert.equal((await click(list, { videoExcludes: ["*://*.youtube.com/*"] })).video, undefined, "the store's exclusion still applies");
+  ok("#2737: right-click a YouTube playlist link to choose videos in MDM");
+}
 
 // The right-click menu in a frame (a file list or a player another site embeds): a link goes with
 // the frame's address as the referrer, as the browser sends it on a click; the page around it stays
