@@ -292,12 +292,13 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      * A download the page started, to MDM, which asks about it in its Add a link sheet (the
      * page's cookies and agent with it): null when it went, else why not.
      */
-    fun handOver(address: String, userAgent: String?, disposition: String?, mime: String?, length: Long): String? =
-        AppLink.send(
+    fun handOver(address: String, userAgent: String?, disposition: String?, mime: String?, length: Long): String? {
+        val name = PageDownloads.name(address, disposition) { URLUtil.guessFileName(address, null, mime) }
+        return AppLink.send(
             "download",
             JSONObject()
                 .put("url", address)
-                .put("name", fileName(address, disposition, mime))
+                .put("name", name ?: JSONObject.NULL)
                 .put("mime", mime ?: JSONObject.NULL)
                 .put("size", length)
                 .put("page", url)
@@ -307,6 +308,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
                 .put("ask", true)
                 .toString(),
         )
+    }
 
     private fun newPage(address: String) {
         page = address
@@ -746,20 +748,6 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
             if (!desktop) return mobile
             val chrome = Regex("Chrome/[\\d.]+").find(mobile)?.value ?: "Chrome/130.0.0.0"
             return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) $chrome Safari/537.36"
-        }
-
-        /** The file name a download gets: its Content-Disposition's (RFC 6266, `filename*` first), else its address's. */
-        fun fileName(url: String, disposition: String?, mime: String?): String {
-            if (disposition != null) {
-                Regex("filename\\*\\s*=\\s*([^']*)'[^']*'([^;]+)", RegexOption.IGNORE_CASE).find(disposition)?.let { m ->
-                    val charset = m.groupValues[1].ifBlank { "UTF-8" }
-                    runCatching { java.net.URLDecoder.decode(m.groupValues[2].trim().replace("+", "%2B"), charset) }
-                        .getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
-                }
-                Regex("filename\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE).find(disposition)?.let { return it.groupValues[1] }
-                Regex("filename\\s*=\\s*([^;\\s]+)", RegexOption.IGNORE_CASE).find(disposition)?.let { return it.groupValues[1] }
-            }
-            return URLUtil.guessFileName(url, null, mime)
         }
 
         /**

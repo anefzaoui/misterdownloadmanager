@@ -37,4 +37,27 @@ class PageDownloads(private val most: Int = 50) {
         }
         else -> To.NOWHERE
     }
+
+    companion object {
+        /** Prefer Content-Disposition (RFC 6266, `filename*` first). Null lets MDM ask the server. */
+        fun name(url: String, disposition: String?, guess: () -> String): String? {
+            if (disposition != null) {
+                Regex("filename\\*\\s*=\\s*([^']*)'[^']*'([^;]+)", RegexOption.IGNORE_CASE).find(disposition)?.let { m ->
+                    val charset = m.groupValues[1].ifBlank { "UTF-8" }
+                    runCatching { java.net.URLDecoder.decode(m.groupValues[2].trim().replace("+", "%2B"), charset) }
+                        .getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+                }
+                Regex("filename\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE).find(disposition)?.let { return it.groupValues[1] }
+                Regex("filename\\s*=\\s*([^;\\s]+)", RegexOption.IGNORE_CASE).find(disposition)?.let { return it.groupValues[1] }
+            }
+            val name = guess()
+            // A link like /files/example.iso/download can get a made-up .bin name.
+            // Passing that name to MDM would skip its check for the real file name.
+            if (name.equals("download.bin", ignoreCase = true) || name.equals("downloadfile.bin", ignoreCase = true)) {
+                val path = runCatching { java.net.URI(url).rawPath }.getOrNull()
+                if (path?.trimEnd('/')?.endsWith("/download", ignoreCase = true) == true) return null
+            }
+            return name
+        }
+    }
 }

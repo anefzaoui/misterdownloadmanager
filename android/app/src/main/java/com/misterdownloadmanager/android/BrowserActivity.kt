@@ -27,6 +27,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -1715,7 +1716,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         sheet { s ->
             s.addView(k.label(tr("Video found"), 22f).apply { setPaddingRelative(k.dp(24), 0, k.dp(24), k.dp(8)) })
             for (url in files) {
-                val name = BrowserTab.fileName(url, null, null)
+                val name = URLUtil.guessFileName(url, null, null)
                 s.addView(k.row(Glyph.Kind.DOWNLOAD, tr("Download this file"), name, null) {
                     (s.tag as? Dialog)?.dismiss()
                     downloadNow(t, url, name)

@@ -48,6 +48,9 @@ When a page starts a download, MDM shows its file name and size; tap **Download*
 MDM's downloads with the page's cookies, so files behind a sign-in download too, under their real
 name, and keep going in the background. **Show** in the message that follows opens MDM's list.
 
+For a link ending in `/download`, the browser sometimes guesses a name like `download.bin`.
+If the page supplied no file name, MDM checks with the server for a better name before you save.
+
 When a page plays a video, a **Video found** button appears over it: tap it for MDM's
 **Download video** window, to choose its quality.
 
