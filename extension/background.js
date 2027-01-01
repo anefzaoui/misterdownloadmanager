@@ -1634,8 +1634,9 @@ const headerOf = (d, name) => ((d.responseHeaders || []).find((h) => h.name.toLo
 // Infer extension and language code from a subtitle URL and its Content-Type.
 function subMeta(url, mime) {
   const cleanMime = String(mime || "").split(";")[0].trim().toLowerCase();
-  const extMatch = /\.([a-z0-9]{2,5})$/i.exec(pathOf(url));
-  const ext = (extMatch ? extMatch[1].toLowerCase() : SUB_TYPE_EXT[cleanMime] || "vtt").slice(0, 8);
+  // Only a subtitle's own extension: a script that serves one (`subtitle.php`) says its type.
+  const extMatch = SUB_EXT.exec(pathOf(url).toLowerCase());
+  const ext = (extMatch ? extMatch[1] : SUB_TYPE_EXT[cleanMime] || "vtt").slice(0, 8);
   let lang = "";
   try {
     const u = new URL(url);
@@ -2793,11 +2794,13 @@ function meansNothing(name) {
   const [stem, ext] = splitExtension(name);
   return !ext || isScriptName(name) || looksHashed(stem);
 }
-// A hash or a random token, not words (#345, #2730): 24 characters or more of letters, digits and
-// `=`, at most two `-` or `_`; hex digits only, or letters of which fewer than one in four is a
-// vowel (base64). Words carry vowels, so a long name run together (`MicrosoftEdgeEnterpriseX64`)
-// stays a name. The engine's `naming::looks_hashed` is the same test.
+// A hash or a random token, not words (#345, #2730, #3949): a standard UUID (`8-4-4-4-12` hex
+// digits, any case), or 24 characters or more of letters, digits and `=`, at most two `-` or `_`;
+// hex digits only, or letters of which fewer than one in four is a vowel (base64). Words carry
+// vowels, so a long name run together (`MicrosoftEdgeEnterpriseX64`) stays a name. The engine's
+// `naming::looks_hashed` is the same test.
 function looksHashed(stem) {
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(stem)) return true;
   if (!(stem.length >= 24 && /^[A-Za-z0-9=_-]+$/.test(stem) && (stem.match(/[-_]/g) || []).length <= 2)) return false;
   const core = stem.replace(/[^A-Za-z0-9]/g, "");
   if (/^[0-9A-Fa-f]+$/.test(core)) return true;
@@ -4262,17 +4265,36 @@ if (FIREFOX && ext.webRequest && ext.webRequest.onHeadersReceived) {
 
 // ---- right-click menus -------------------------------------------------------------------
 
-// Created at install and update (removed first: they persist, and a second create fails), in
-// the browser's language (_locales, from the app's catalogs by tools/extension/locales.py).
-function createMenus() {
-  ext.contextMenus.removeAll(() => {
+// The entries persist. Rebuild them on install, update or a change in the popup (#4039).
+// Only the latest choice may add entries back if two switches change in quick succession.
+const MENU_DEFAULTS = { menuLink: true, menuSelected: true, menuAll: true };
+let menuRevision = 0;
+async function createMenus() {
+  const revision = ++menuRevision;
+  const show = await ext.storage.local.get(MENU_DEFAULTS);
+  if (revision !== menuRevision) return;
+  const rebuild = () => {
+    if (revision !== menuRevision) return;
     const add = (id, contexts, key) =>
       ext.contextMenus.create({ id, title: t(key), contexts }, () => void ext.runtime.lastError);
-    add("mdm-link", ["link", "video", "audio", "image"], "menu");
-    add("mdm-selected", ["selection"], "menu_selected");
-    add("mdm-all", ["page"], "menu_all");
-  });
+    if (show.menuLink) add("mdm-link", ["link", "video", "audio", "image"], "menu");
+    if (show.menuSelected) add("mdm-selected", ["selection"], "menu_selected");
+    if (show.menuAll) add("mdm-all", ["page"], "menu_all");
+  };
+  // Chrome before 123 takes a callback. The browser.* API returns a promise.
+  if (globalThis.browser) {
+    await ext.contextMenus.removeAll();
+    rebuild();
+  } else {
+    ext.contextMenus.removeAll(rebuild);
+  }
 }
+
+ext.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && Object.keys(MENU_DEFAULTS).some((key) => changes[key])) {
+    createMenus().catch(() => {});
+  }
+});
 
 // The links in the page (all of them, or those in the selection), collected in the page. Magnet
 // links come too (#2676): Link grabber lists them beside the web links, each torrent once.
@@ -4592,14 +4614,15 @@ function selectedText() {
 
 // The web, FTP and magnet addresses written in `text`, each once, in order. What ends one is what
 // ends it in a copied text (the app's transfer.rs, `address_len` and `trim_address`), and also a
-// forum's closing tag ([/url]) and a comma or semicolon before another address. An address shown
-// shortened ("https://x.test/abc…") leads nowhere: left out. `cut`: the text may stop in the
+// forum's closing tag ([/url]) and a comma or semicolon before another address. So an apostrophe is
+// part of it (Don't.mp3), unless it quotes the address or belongs to the word round it. An address
+// shown shortened ("https://x.test/abc…") leads nowhere: left out. `cut`: the text may stop in the
 // middle of an address, so one it ends in is left out too.
 function textAddresses(text, cut = false) {
   const found = new Set();
   const start = /(blob:)?((?:https?|ftps?|ftpes):\/\/|magnet:\?)/gi;
   const starts = /^(?:https?:|ftps?:|ftpes:|magnet:)/i;
-  const ends = /[\s\x00-\x1f\x7f"'<>`{}|\\^“”‘’«»‹›「」『』（）【】《》〈〉，。、；：！？…]/;
+  const ends = /[\s\x00-\x1f\x7f"<>`{}|\\^“”‘’«»‹›「」『』（）【】《》〈〉，。、；：！？…]/;
   // Characters without a width, which pages put in long words to let them break.
   const unseen = /[\u00ad\u200b\u2060\ufeff]/;
   for (let m; (m = start.exec(text)); ) {
@@ -4612,6 +4635,8 @@ function textAddresses(text, cut = false) {
       if (c === "(") round++;
       else if (c === ")" && --round < 0) break;
       else if (c === "[" && text[end + 1] === "/") break;
+      // One right before the address, or what follows, shows that it ends a quoted text.
+      else if (c === "'" && (text[from - 1] === "'" || /^(?:[,;]|\/>)/.test(text.slice(end + 1, end + 3)) || text.endsWith("...", end))) break;
       else if (c === "[") square++;
       else if (c === "]" && --square < 0) break;
       else if (ends.test(c) && !unseen.test(c)) break;
@@ -4622,13 +4647,13 @@ function textAddresses(text, cut = false) {
     if (m[1] || text[end] === "…" || (cut && end === text.length)) continue;
     let url = text.slice(from, end).replace(new RegExp(unseen, "g"), "").replace(/&amp;/g, "&");
     if (/\.{3}$/.test(url)) continue;
-    url = url.replace(/[.,;:!?]+$/, "");
-    // Markdown's closing ** or __, when it opened right before.
-    const mark = text[from - 1];
-    if (mark === "*" || mark === "_" || mark === "~") {
-      while (url.endsWith(mark)) url = url.slice(0, -1);
-      url = url.replace(/[.,;:!?]+$/, "");
-    }
+    // What ends the sentence or the word round it (x.zip', x.zip's, Turkish x.zip'den), and
+    // Markdown's closing ** or __, when it opened right before; in any order.
+    const mark = /[*_~]/.test(text[from - 1]) ? text[from - 1] : "";
+    // Read from its end: `+$` would start again at every sign of a long run of them.
+    const back = [...url].reverse().join("");
+    const [tail] = back.match(new RegExp(`^(?:[.,;:!?${mark}]|\\p{Alphabetic}*')*`, "u"));
+    url = url.slice(0, url.length - tail.length);
     if (/^magnet:/i.test(url)) {
       // A torrent's only (its hash), as the app takes them.
       if (/[?&]xt(?:\.\d+)?=urn:bt[im]h:[a-z0-9]/i.test(url)) found.add(url);
@@ -4678,7 +4703,8 @@ async function menuClicked(info, tab) {
   const incognito = Boolean(tab && tab.incognito);
   const storeId = tab && tab.cookieStoreId;
   if (info.menuItemId === "mdm-link") {
-    const url = info.linkUrl || info.srcUrl;
+    // A link MDM can't take (javascript:, mailto:) round a picture or a player: its own address.
+    const url = /^(https?|ftps?|ftpes|blob):|^magnet:\?/i.test(info.linkUrl) ? info.linkUrl : info.srcUrl;
     // The tab's title, as the button's click sends it: the app names a video yt-dlp knows only
     // by its address (a stream's `master`, a long hash) after it (#345).
     const title = tabTitle(tab);
@@ -4772,7 +4798,7 @@ ext.contextMenus.onClicked.addListener((info, tab) => awake(menuClicked(info, ta
 // ---- install, start, the toolbar popup ------------------------------------------------------
 
 ext.runtime.onInstalled.addListener(async (details) => {
-  createMenus();
+  createMenus().catch(() => {});
   // Hello: the app learns the extension is there (its offer window says Connected).
   const r = await refreshRules();
   if (details.reason === "install" && !r) {
@@ -4945,7 +4971,7 @@ async function playingVideo(sender, at) {
 // A site's name for comparing two addresses: without its www., mobile or other front host
 // (old.reddit.com is reddit.com), its short-link hosts as the site (fb.watch is Facebook's,
 // twitter.com is x.com).
-const SITE_ALIASES = { "fb.watch": "facebook.com", "twitter.com": "x.com" };
+const SITE_ALIASES = { "fb.watch": "facebook.com", "twitter.com": "x.com", "threads.net": "threads.com" };
 function siteKey(url) {
   const host = siteOf(url).replace(/^(www|m|mobile|web|touch|old|new|sh|music|geo|player)\./, "");
   return SITE_ALIASES[host] || host;
@@ -5007,7 +5033,9 @@ async function videoTarget(m, page, sender) {
   // (a webinar room's own is its presenter's camera).
   const embedded = !youtube && embeddedVideo(m, named);
   const post = !youtube && !embedded && Boolean(named) && named !== page;
-  const feed = !youtube && m.url === null;
+  // A YouTube recommendation (#3877) also has a feed's problem: the tab's title and
+  // streams belong to the main video. Keep its card's own address and the page as referrer.
+  const feed = youtube ? m.preview === true : m.url === null;
   // The video's own file (video.js leaves it out beside a post a big site's reader knows), or a
   // stream it plays, still goes as `src`, with the page for its Referer.
   const file = typeof m.src === "string" && /^https?:/i.test(m.src) ? m.src : "";

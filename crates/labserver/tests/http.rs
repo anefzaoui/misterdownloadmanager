@@ -970,6 +970,7 @@ async fn help_lists_the_routes() {
         "once=1",
         "POST /form",
         "/formpage",
+        "/parts",
         "/cookie?set=",
         "csp=strict",
         "muted_loop",
