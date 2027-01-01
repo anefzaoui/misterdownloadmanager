@@ -186,6 +186,9 @@ pub struct VideoDialog {
     outdated_failed: bool,
     /// The yt-dlp in use is one the person picked (`helperstatus::Found::ytdlp_picked`).
     ytdlp_picked: bool,
+    /// The look-up found an Instagram post of photos ([`photo_post`]): Download a gallery's
+    /// (`take_photos`).
+    photos: bool,
     focused: bool,
     /// Download Now (true) or Later, once chosen.
     start_now: Option<bool>,
@@ -435,6 +438,7 @@ impl VideoDialog {
             runtime_failed: false,
             outdated_failed: false,
             ytdlp_picked: false,
+            photos: false,
             focused: false,
             start_now: None,
             auto_look: false,
@@ -1735,6 +1739,7 @@ impl VideoDialog {
             // A list being listed stops (dropped).
             self.list = None;
             self.error = None;
+            self.photos = false;
             self.runtime_failed = false;
             self.outdated_failed = false;
         }
@@ -2814,6 +2819,15 @@ impl VideoDialog {
         self.outdated_failed = !self.runtime_failed
             && mdm_tools::autoupdate::outdated(mdm_tools::autoupdate::Tool::YtDlp, e);
         self.error = Some(request_error(e, &browser));
+        self.photos = photo_post(&self.looked_up, e);
+    }
+
+    /// The page and the browser's context for it, once, when its look-up found a post of photos
+    /// (#2730): gallery-dl saves those, so Download a gallery takes it on in this window's place.
+    /// None when the address was changed since.
+    pub fn take_photos(&mut self) -> Option<(String, mdm_ipc::Command)> {
+        (std::mem::take(&mut self.photos) && self.page.trim() == self.looked_up)
+            .then(|| (self.looked_up.clone(), self.context()))
     }
 
     /// A YouTube Look up that failed with YouTube's "The page needs to be reloaded" on an
@@ -4232,6 +4246,25 @@ pub(crate) fn private_auth_error(e: &str) -> Option<String> {
     })
 }
 
+/// Whether yt-dlp's `error` for `page` says it is an Instagram post of photos (#2730): "There is
+/// no video in this post", or, for a post of several that starts with a photo (looked up signed
+/// in), "No video formats found". A post's address (`/p/`) says neither which it is.
+fn photo_post(page: &str, error: &str) -> bool {
+    let Ok(url) = url::Url::parse(page) else {
+        return false;
+    };
+    let host = url.host_str().unwrap_or_default();
+    if host.strip_prefix("www.").unwrap_or(host) != "instagram.com" {
+        return false;
+    }
+    let lower = error.to_ascii_lowercase();
+    lower.contains("there is no video in this post")
+        || (lower.contains("no video formats found")
+            && url
+                .path_segments()
+                .is_some_and(|mut s| s.any(|part| part == "p")))
+}
+
 /// Whose cookies a look-up actually used, for its error message as well as its arguments.
 pub(crate) fn request_error(e: &str, browser: &mdm_tools::proc::FromBrowser) -> String {
     if browser.private
@@ -4602,8 +4635,12 @@ pub(crate) fn choice_size(c: &Choice) -> (String, String) {
 /// A sound language's name (#1961): in its own words, then in English when they differ and the
 /// interface isn't in that language ("Deutsch · German", "हिन्दी · Hindi", "English"); the
 /// original marked, and an audio description said. A code MDM's table of languages doesn't know
-/// is shown as it is.
+/// is shown as it is; the original in a language the site doesn't name is only said to be that.
 pub(crate) fn sound_language_name(code: &str, original: bool) -> String {
+    if code == mdm_tools::resolve::UNNAMED {
+        // i18n: in Download video's Sound list and the browser's video menu: the video's own sound, whose language the site doesn't say, above the dubbed ones, named by their language
+        return crate::i18n::t("Original sound").to_owned();
+    }
     let lower = code.trim().to_ascii_lowercase();
     // YouTube's audio description is its language's code with `-desc`.
     let (lang, described) = match lower.strip_suffix("-desc") {
@@ -4836,6 +4873,47 @@ mod tests {
         assert!(message.contains("private window"));
         assert!(!request_error(refusal, &Default::default()).contains("Private-window downloads"));
         assert_eq!(private_auth_error("HTTP Error 500"), None);
+    }
+
+    /// #2730: an Instagram post of photos goes on to Download a gallery, with the browser's
+    /// sign-in for it; any other failure stays in this window.
+    #[test]
+    fn a_post_of_photos_goes_on_to_the_gallery() {
+        let after = |page: &str, error: &str| {
+            let context = mdm_ipc::Command {
+                cookies: Some("sessionid=1".into()),
+                dir: Some("asked".into()),
+                ..Default::default()
+            };
+            let mut d = VideoDialog::for_page(PathBuf::from("v"), page, context);
+            d.looked_up = d.page.clone();
+            d.look_up_failed(error);
+            d
+        };
+        let post = "https://www.instagram.com/p/DDmBy_zRria/";
+        let none = "yt-dlp failed: [Instagram] DDmBy_zRria: There is no video in this post";
+        let several = "yt-dlp failed: [Instagram] DDmBy_zRria: No video formats found!";
+        for said in [none, several] {
+            let mut d = after(post, said);
+            let (page, context) = d.take_photos().expect(said);
+            assert_eq!(page, post);
+            assert_eq!(context.cookies.as_deref(), Some("sessionid=1"));
+            assert_eq!(context.dir.as_deref(), Some("asked"), "its folder too");
+            assert!(d.take_photos().is_none(), "handed on once");
+        }
+        let sign_in = "yt-dlp failed: [Instagram] DDmBy_zRria: This content is only available for registered users";
+        assert!(after(post, sign_in).take_photos().is_none());
+        let reel = "https://www.instagram.com/reel/DDmBy_zRria/";
+        assert!(after(reel, several).take_photos().is_none());
+        assert!(
+            after("https://video.example/p/1", several)
+                .take_photos()
+                .is_none()
+        );
+        // Another address typed since: that one is looked up here.
+        let mut d = after(post, none);
+        d.page = "https://www.instagram.com/p/OTHER/".into();
+        assert!(d.take_photos().is_none());
     }
 
     /// #359: a Dailymotion player embedded in another site is looked up at the video's own page,
@@ -5846,6 +5924,7 @@ mod tests {
             direct: false,
             needs_js_runtime: false,
             page_titled: false,
+            dubs_named: false,
             picked: Vec::new(),
             thumbnail: false,
         };
@@ -6902,6 +6981,11 @@ mod tests {
         assert_eq!(sound_language_name("iw", false), "עברית · Hebrew");
         assert_eq!(sound_language_name("zh", false), "简体中文 · Chinese");
         assert_eq!(sound_language_name("xx-yy", false), "xx-yy");
+        // The original, its language not said (Facebook beside its dubs).
+        assert_eq!(
+            sound_language_name(mdm_tools::resolve::UNNAMED, true),
+            "Original sound"
+        );
         // Every language Options offers has a name.
         let offered = sound_language_choices("");
         assert!(offered.len() >= 31);

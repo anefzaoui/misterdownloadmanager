@@ -10,7 +10,8 @@ use url::Url;
 
 /// Whether `url` is a video's page on a site yt-dlp reads (YouTube, Vimeo, Dailymotion, Twitch,
 /// TikTok, X, Instagram, Facebook, Reddit, SoundCloud, Bilibili, Rumble), and the share links
-/// that lead to one video there (TikTok's short links, Facebook's `share/r/`, `share/v/`).
+/// that lead to one video there (TikTok's short links, Facebook's `share/r/`, `share/v/`); and a
+/// Threads post's page, whose video MDM reads itself (mdm-tools' `declared`).
 pub fn is_video_page(url: &Url) -> bool {
     let Some(host) = site(url) else {
         return false;
@@ -47,7 +48,12 @@ pub fn is_video_page(url: &Url) -> bool {
         "tiktok.com" => matches!(segs.as_slice(), [_, "video", _] | ["t", _]),
         "vm.tiktok.com" | "vt.tiktok.com" => segs.len() == 1,
         "x.com" | "twitter.com" => matches!(segs.as_slice(), [_, "status", _, ..]),
-        "instagram.com" => matches!(segs.as_slice(), ["reel" | "reels" | "p" | "tv", _, ..]),
+        // With the account's name first too, as Instagram's own pages give them. A post of photos
+        // goes on from the video look-up to gallery-dl (#2730).
+        "instagram.com" => matches!(
+            segs.as_slice(),
+            ["reel" | "reels" | "p" | "tv", _, ..] | [_, "reel" | "p", _, ..]
+        ),
         // `web.facebook.com` is the address Facebook gives in some countries. A reel's or a
         // video's share link (`share/r/<code>`, `share/v/<code>`, what the app's Share copies)
         // leads to the reel or video: yt-dlp follows it there. Taken as a file, Facebook answered
@@ -60,6 +66,12 @@ pub fn is_video_page(url: &Url) -> bool {
                 )
         }
         "fb.watch" => segs.len() == 1,
+        // A post, by its writer or by its code alone. Taken as a file, its page was saved (#2730).
+        "threads.com" | "threads.net" => match segs.as_slice() {
+            [user, "post", _, ..] => user.starts_with('@'),
+            ["t", _] => true,
+            _ => false,
+        },
         "reddit.com" | "old.reddit.com" => matches!(segs.as_slice(), ["r", _, "comments", _, ..]),
         "v.redd.it" => segs.len() == 1,
         "soundcloud.com" => segs.len() == 2,
@@ -304,6 +316,26 @@ mod tests {
         assert!(page("https://soundcloud.com/artist/track"));
     }
 
+    /// A Threads post was saved as its page (discussion #3556).
+    #[test]
+    fn a_threads_post_is_a_video_page() {
+        for post in [
+            "https://www.threads.com/@someone/post/DHV7vTivqWD",
+            "https://www.threads.net/@someone/post/DHV7vTivqWD?xmt=abc",
+            "https://www.threads.com/t/DHV7vTivqWD/",
+        ] {
+            assert!(page(post), "{post} should be a video page");
+        }
+        for not in [
+            "https://www.threads.com/",
+            "https://www.threads.com/@someone",
+            "https://www.threads.com/@someone/replies",
+            "https://www.threads.com/search?q=post",
+        ] {
+            assert!(!page(not), "{not} should not be a video page");
+        }
+    }
+
     /// What a phone's Share gives for a TikTok video (#3269) or a Facebook reel (#3277): a short
     /// link to the video, which goes to the video look-up as the video's own page does.
     #[test]
@@ -336,6 +368,15 @@ mod tests {
         ] {
             assert!(!page(not), "{not} should not be a video page");
         }
+    }
+
+    /// Instagram gives a post's address with its account's name too (#2730).
+    #[test]
+    fn an_instagram_post_under_its_accounts_name_is_a_video_page() {
+        assert!(page("https://www.instagram.com/someone/p/DDmBy_zRria/"));
+        assert!(page("https://www.instagram.com/some.one/reel/CWqAgUZgCku/"));
+        assert!(!page("https://www.instagram.com/someone/reels/"));
+        assert!(!page("https://www.instagram.com/someone/tagged/"));
     }
 
     #[test]

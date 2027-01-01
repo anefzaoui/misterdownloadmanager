@@ -1,0 +1,3 @@
+### Fixed
+
+- **Instagram: a post of photos goes to gallery-dl instead of failing in Download video** ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730), from [discussion #2275](https://github.com/anefzaoui/misterdownloadmanager/discussions/2275); thanks to [@barbaraskar](https://github.com/barbaraskar)): a post's link doesn't say whether it holds photos or a video. When yt-dlp finds no video in it, **Download a gallery** now opens in the window's place with the same link, and with the sign-in your browser passed for it. A post's link with the account's name in it (`instagram.com/someone/p/...`) is known too.

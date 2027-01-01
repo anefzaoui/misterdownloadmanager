@@ -48,7 +48,7 @@ pub use download::{
     repair_state, scoped_headers, supported,
 };
 pub use headertext::header_value;
-pub use html::{DeclaredVideo, DeclaredVideos};
+pub use html::{DeclaredVideo, DeclaredVideos, threads_post};
 pub use mirrors::{MirrorProblem, MirrorState, MirrorView};
 pub use net::{NetError, Route};
 pub use server::Server;
