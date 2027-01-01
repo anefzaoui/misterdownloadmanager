@@ -484,8 +484,9 @@ fn give_back(
 
 /// Every path under `/storage/` that MDM's own files name: the `.json` files in `data` and in
 /// the folders right under it, and their `.bak` copies (the list may be put back from one),
-/// whichever setting or record holds it, so that one added later is never missed. Only the drop list of folders used before (`folder_history`) isn't use: it keeps
-/// twenty, and nobody can take one off it. None when the list and settings (`downloads.json`)
+/// whichever setting or record holds it, so that one added later is never missed. Only the drop
+/// list of folders used before (`folder_history`) isn't use: it keeps twenty, and nobody can take
+/// one off it. None when the list and settings (`downloads.json`)
 /// aren't there or a file doesn't read: what is in use isn't known then.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn named_paths(data: &std::path::Path) -> Option<std::collections::BTreeSet<String>> {

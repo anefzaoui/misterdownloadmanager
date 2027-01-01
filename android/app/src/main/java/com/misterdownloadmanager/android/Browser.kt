@@ -242,6 +242,15 @@ object Browser {
         }
     }
 
+    /**
+     * `times` (ms since 1970) as MDM's own pages say them ("Today 10:42"), in its language, not the
+     * phone's. Asked together: the history shows hundreds.
+     */
+    fun times(times: List<Long>): List<String> {
+        val said = JSONArray(BrowserNative.nativeWhen(JSONArray(times).toString()))
+        return times.indices.map { said.optString(it) }
+    }
+
     /** `english` in the interface's language (crates/app/src/phonebrowser.rs lists them all). */
     fun tr(english: String): String = texts[english] ?: english
 
