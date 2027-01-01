@@ -4580,15 +4580,15 @@ async fn run_fresh(
             Err(Error::NoRanges) => {
                 *shared.planner.lock().unwrap() = None;
                 shared.view.lock().unwrap().resumable = Some(false);
-                let (head_len, resp_headers, body) = match &browser {
+                let (retry, body, sent_headers) = match &browser {
                     Some(b) => {
-                        let (head, body, _) = b.get(final_url, headers, false, cancel).await?;
+                        let (head, body, sent) = b.get(final_url, headers, false, cancel).await?;
                         crate::browserlike::check_first(&head, expects)?;
-                        (head.len, head.headers, body)
+                        (head, body, sent)
                     }
                     None => {
                         let agent = opts.site_agent();
-                        let (resp, ..) = get(
+                        let (resp, sent, _) = get(
                             &client0,
                             final_url,
                             headers,
@@ -4599,13 +4599,10 @@ async fn run_fresh(
                             cancel,
                         )
                         .await?;
-                        (
-                            resp.content_length(),
-                            resp.headers().clone(),
-                            Body::Http(resp),
-                        )
+                        (Head::of(&resp), Body::Http(resp), sent)
                     }
                 };
+                let head_len = retry.len;
                 if let Some(sent) = head_len {
                     not_the_file(opts.expected_size, sent)?;
                 }
@@ -4620,7 +4617,7 @@ async fn run_fresh(
                 };
                 let body = not_short_text_for_binary(
                     body,
-                    &resp_headers,
+                    &retry.headers,
                     head_len,
                     opts.expected_type.as_deref(),
                     opts.expected_size,
@@ -4628,7 +4625,24 @@ async fn run_fresh(
                     cancel,
                 )
                 .await?;
-                single_stream(body, &file, shared, opts.global.as_deref(), cancel).await?
+                let got =
+                    single_stream(body, &file, shared, opts.global.as_deref(), cancel).await?;
+                if head_len.is_none() && !shared.kept.load(Ordering::Relaxed) {
+                    size_unchecked = !check_end(
+                        got,
+                        &retry,
+                        Some(&head),
+                        &sent_headers,
+                        post.as_ref(),
+                        &client0,
+                        browser.as_deref(),
+                        &opts,
+                        shared,
+                        cancel,
+                    )
+                    .await?;
+                }
+                got
             }
             Err(e) => return Err(e),
         }
@@ -4650,8 +4664,8 @@ async fn run_fresh(
         if !kept {
             size_unchecked = !check_end(
                 got,
-                &head.headers,
-                &final_url,
+                &head,
+                None,
                 &headers,
                 post.as_ref(),
                 &client0,
@@ -7942,6 +7956,17 @@ fn end_check_from(got: u64) -> u64 {
     got.saturating_sub(1)
 }
 
+/// A version marker shared by two answers. Conflicting markers and different
+/// content codings are ruled out separately in `end_says`.
+fn same_end_version(first: &HeaderMap, other: &HeaderMap) -> bool {
+    let same = |name: header::HeaderName| {
+        let a = header_str(first, name.clone())?.trim();
+        (!a.is_empty() && a == header_str(other, name)?.trim()).then_some(a)
+    };
+    same(header::ETAG).is_some_and(|tag| !tag.starts_with("W/"))
+        || same(header::LAST_MODIFIED).is_some()
+}
+
 /// The answer (`status`, `headers`) to a request for the bytes from [`end_check_from`] on, after
 /// an answer whose headers were `first` ended at `got` bytes without saying its length (#2222):
 /// its size (a 206's Content-Range, a 200's Content-Length) against what arrived. An answer for
@@ -7977,22 +8002,11 @@ fn end_says(got: u64, first: &HeaderMap, status: StatusCode, headers: &HeaderMap
             _ => EndSays::Unknown,
         },
         StatusCode::OK => {
-            let same_version = || {
-                let strong = |h: &HeaderMap| {
-                    header_str(h, header::ETAG)
-                        .map(str::trim)
-                        .filter(|e| !e.starts_with("W/"))
-                        .map(str::to_owned)
-                };
-                let date = |h: &HeaderMap| {
-                    header_str(h, header::LAST_MODIFIED).map(|d| d.trim().to_owned())
-                };
-                matches!((strong(first), strong(headers)), (Some(a), Some(b)) if a == b)
-                    || matches!((date(first), date(headers)), (Some(a), Some(b)) if a == b)
-            };
             match header_str(headers, header::CONTENT_LENGTH).and_then(|n| n.trim().parse().ok()) {
                 Some(len) if len == got => EndSays::Whole,
-                Some(len) if len > got && same_version() => EndSays::Short(Some(len)),
+                Some(len) if len > got && same_end_version(first, headers) => {
+                    EndSays::Short(Some(len))
+                }
                 _ => EndSays::Unknown,
             }
         }
@@ -8012,8 +8026,8 @@ fn end_says(got: u64, first: &HeaderMap, status: StatusCode, headers: &HeaderMap
 #[allow(clippy::too_many_arguments)]
 async fn check_end(
     got: u64,
-    first: &HeaderMap,
-    url: &Url,
+    answer: &Head,
+    previous: Option<&Head>,
     headers: &HeaderMap,
     post: Option<&Bytes>,
     client: &Client,
@@ -8022,8 +8036,21 @@ async fn check_end(
     shared: &Shared,
     cancel: &CancellationToken,
 ) -> Result<bool, Error> {
+    let first = &answer.headers;
+    let url = &answer.url;
+    // A restart on one connection may lose the length the original GET gave us.
+    // Its old size alone cannot vouch for the new answer, even if it matches (#2222).
     let says = if post.is_some() {
         EndSays::Unknown
+    } else if let Some(p) = previous
+        && p.url == *url
+        && p.status == StatusCode::OK
+        && answer.status == StatusCode::OK
+        && same_end_version(first, &p.headers)
+        && let prior @ (EndSays::Whole | EndSays::Short(_)) =
+            end_says(got, first, p.status, &p.headers)
+    {
+        prior
     } else {
         let mut asked = headers.clone();
         asked.insert(header::RANGE, range_value_open(end_check_from(got)));
@@ -8062,7 +8089,7 @@ async fn check_end(
     match says {
         EndSays::Whole => {
             shared.event(format!(
-                "The server didn't say the file's size until asked again: {}, all of it arrived",
+                "The server confirmed the file's size: {}, all of it arrived",
                 disk::human(got)
             ));
             Ok(true)

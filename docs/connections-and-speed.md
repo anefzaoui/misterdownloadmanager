@@ -170,6 +170,10 @@ after it:
   tell. The file is finished as it came, and its log says the size couldn't be checked. If such
   a file turns out damaged, download it again, or check it against a checksum from its site.
 
+If a download starts over on one connection and the new answer omits the size, MDM also
+checks the earlier answer. A larger size counts as evidence of a cut only when the two
+answers identify the same version of the file.
+
 A cut that the server's answer itself shows (a chunked answer without its last chunk, an HTTPS
 connection closed without its own end, a size given and not reached) fails the download at once.
 

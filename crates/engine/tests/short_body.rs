@@ -131,6 +131,68 @@ async fn a_last_chunk_before_the_end_is_cut_short() {
     assert!(!dir.path().join("setup.exe").exists());
 }
 
+/// #2222: a fresh single connection after the first request breaks (#1859) can
+/// itself end early, even though it sends a clean last chunk.
+#[tokio::test]
+async fn a_restart_without_a_length_is_checked_too() {
+    for (faults, short, checked_again) in [
+        // The new answer has no version markers. Only a range can tell.
+        (
+            "no_length=chunked&end_after=1M&node=1&node_validators=none",
+            true,
+            true,
+        ),
+        // The same version: the original length suffices, even without ranges.
+        ("no_range=true&no_length=close&end_after=1M", true, false),
+        ("no_range=true&no_length=chunked", false, false),
+        // An equal length alone is no proof. Ask for the end of the new version.
+        ("no_length=chunked&node=1&node_validators=none", false, true),
+    ] {
+        let s = server("no_range=true&rate=8M&stall_at=1M&drop_after=2M").await;
+        let dir = tempfile::tempdir().unwrap();
+        let dest = Destination::Dir(dir.path().to_owned());
+        let req = request(&s, "/gen/3M/setup.exe?seed=43", dest);
+        let dl = Download::start(
+            req,
+            Options {
+                retry_delay: Duration::from_millis(50),
+                ..Options::default()
+            },
+        );
+        let deadline = Instant::now() + PATIENCE;
+        while dl.snapshot().resumable != Some(false) {
+            assert!(
+                Instant::now() < deadline,
+                "never learned ranges are unavailable"
+            );
+            // sleep-ok: bounded poll until the running probe has to finish on its own.
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        s.set_faults(Faults::parse(faults).unwrap());
+        let (result, events) = to_the_end(dl).await;
+        if short {
+            assert!(
+                matches!(result, Err(Error::ShortBody)),
+                "{faults}: {result:?} {events:?}"
+            );
+            assert!(!dir.path().join("setup.exe").exists());
+        } else {
+            let complete = result.unwrap();
+            assert!(!complete.size_unchecked);
+            holds(&complete.path, 43, 3 << 20);
+        }
+        let log = settled_log(&s).await;
+        let last = if short { (1 << 20) - 1 } else { (3 << 20) - 1 };
+        let asked = format!("bytes={last}-");
+        assert_eq!(
+            log.iter()
+                .any(|r| r.range.as_deref() == Some(asked.as_str())),
+            checked_again,
+            "{faults}: {log:?}"
+        );
+    }
+}
+
 /// A chunked answer cut without its last chunk is an error of its own: never finished, never
 /// asked again.
 #[tokio::test]
