@@ -389,7 +389,7 @@ impl DedupKey {
 /// yt-dlp's default `bv*+ba/b` pick and top-level `language` derived from the worst-first sorted
 /// format list. Returns `None` if a mixed-language combination produces a multi-language string
 /// (`en+de`) that we don't model directly.
-fn default_pick(formats: &[Format]) -> Option<(Vec<String>, Option<String>)> {
+pub(super) fn default_pick(formats: &[Format]) -> Option<(Vec<String>, Option<String>)> {
     let best_video = formats.iter().rev().find(|f| f.video);
     let best_audio = formats.iter().rev().find(|f| f.audio && !f.video);
     let chosen: Vec<&Format> = match (best_video, best_audio) {

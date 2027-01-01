@@ -11,8 +11,8 @@
 //! What yt-dlp does for HLS (`_parse_m3u8_formats_and_subtitles`, then the generic extractor's
 //! "Checking m3u8 live status"), mirrored here:
 //! - each `#EXT-X-MEDIA` audio rendition with a playlist of its own (`URI`) is a format of sound
-//!   alone, `<GROUP-ID>-<NAME>`, with no bitrate; a video rendition with its own (another camera)
-//!   isn't mirrored (None);
+//!   alone, `<GROUP-ID>-<NAME>`, in its LANGUAGE, with no bitrate; a video rendition with its
+//!   own (another camera) isn't mirrored (None);
 //! - each variant (`#EXT-X-STREAM-INF` and the address under it) is a format: its bitrate
 //!   AVERAGE-BANDWIDTH, else BANDWIDTH, / 1000; its RESOLUTION, FRAME-RATE and CODECS (none:
 //!   picture and sound both unknown); a variant whose AUDIO group's first rendition has a
@@ -82,6 +82,11 @@ struct Fmt {
     acodec: Option<String>,
     /// Kbit/s.
     tbr: Option<f64>,
+    /// The language a rendition of sound says it is in (its LANGUAGE).
+    language: Option<String>,
+    /// A rendition that says it isn't the default (`DEFAULT=NO`): yt-dlp ranks it below one that
+    /// is, or doesn't say (its `source_preference` -2).
+    not_default: bool,
 }
 
 impl Fmt {
@@ -126,6 +131,7 @@ impl Master {
             let (kind, group, name) = (kind.clone(), group.clone(), name.clone());
             let uri = media.get("URI").cloned();
             let language = media.get("LANGUAGE").cloned();
+            let not_default = media.get("DEFAULT").is_some_and(|d| d == "NO");
             groups.entry(group.clone()).or_default().push(media);
             match (kind.as_str(), uri) {
                 ("SUBTITLES", Some(_)) => {
@@ -145,6 +151,8 @@ impl Master {
                     vcodec: Some("none".into()),
                     acodec: None,
                     tbr: None,
+                    language: language.as_deref().and_then(crate::resolve::language_code),
+                    not_default,
                 }),
                 _ => {}
             }
@@ -215,6 +223,9 @@ impl Master {
                 vcodec,
                 acodec,
                 tbr: Some(rate),
+                // yt-dlp gives a variant none, whatever its group's renditions say.
+                language: None,
+                not_default: false,
             });
             if formats.len() > MAX_FORMATS {
                 return None;
@@ -296,6 +307,7 @@ impl Master {
                 hls: true,
                 vcodec: f.vcodec.clone(),
                 acodec: f.acodec.clone(),
+                language: f.language.clone(),
                 // SDR, as yt-dlp says of a picture of no HDR codec (the ones it reads as HDR
                 // are refused: `codecs`).
                 ..Default::default()
@@ -304,19 +316,32 @@ impl Master {
         if !ties_are_harmless(&formats) {
             return None;
         }
-        Some(Video {
+        let (picked, language) = dash::default_pick(&formats)?;
+        let mut v = Video {
             title: self.title.clone(),
             duration: Some(duration),
             formats,
             subtitles: crate::resolve::unnamed_tracks(self.subtitles.iter().cloned()),
             automatic: Vec::new(),
-            language: None,
+            language,
             direct: false,
             needs_js_runtime: false,
             page_titled: false,
-            picked: Vec::new(),
+            picked,
             thumbnail: false,
-        })
+        };
+        // Pictures with a sound of their own, in no language said, beside several that say one
+        // (the original in the variants, its dubs in playlists; or no CODECS): a choice by
+        // language (`resolve::choices_in`) would drop every such picture. None is said then.
+        if v.formats.iter().any(|f| f.video && f.audio)
+            && !crate::resolve::sound_languages(&v).is_empty()
+        {
+            for f in &mut v.formats {
+                f.language = None;
+            }
+            v.language = None;
+        }
+        Some(v)
     }
 }
 
@@ -613,8 +638,9 @@ fn origin(u: &Url) -> (String, Option<String>, Option<u16>) {
 }
 
 /// yt-dlp's order of a stream's formats, worst first (its format sorter's fields that tell them
-/// apart: picture or not, resolution, frame rate, codecs, bitrate, sound or not, ID). Ties left
-/// between formats that would make different choices are refused ([`ties_are_harmless`]).
+/// apart: picture or not, resolution, frame rate, codecs, bitrate, sound or not, the default sound
+/// or not, ID). Ties left between formats that would make different choices are refused
+/// ([`ties_are_harmless`]).
 fn worse_first(a: &Fmt, b: &Fmt) -> Ordering {
     let maybe = |x: Option<f64>, y: Option<f64>| match (x, y) {
         (Some(x), Some(y)) => x.total_cmp(&y),
@@ -637,6 +663,7 @@ fn worse_first(a: &Fmt, b: &Fmt) -> Ordering {
         .then(sound_rank(a.acodec.as_deref()).cmp(&sound_rank(b.acodec.as_deref())))
         .then(maybe(a.tbr, b.tbr))
         .then(a.audio().cmp(&b.audio()))
+        .then(b.not_default.cmp(&a.not_default))
         .then(a.id.cmp(&b.id))
 }
 
@@ -908,7 +935,7 @@ mod tests {
         }
         v
     }
-    use crate::resolve::{choices, sub_choices};
+    use crate::resolve::{choices, choices_by_language, sound_languages, sub_choices};
     use std::io::{BufRead, BufReader, Read, Write};
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
@@ -926,7 +953,7 @@ mod tests {
     /// yt-dlp read its length from (it says so in its log: "Checking m3u8 live status") and
     /// `yt-dlp -J`'s answer (2026.10.26), trimmed to what `resolve::parse` reads. Each case: the
     /// address it was served at, and the playlist yt-dlp asked for after it.
-    const CORPUS: [(&str, &str, &str); 9] = [
+    const CORPUS: [(&str, &str, &str); 10] = [
         // An audio rendition group, two variants with sound in it (the lab server's).
         (
             "lab",
@@ -938,6 +965,12 @@ mod tests {
         (
             "group",
             "http://127.0.0.1:8094/group.m3u8",
+            "http://127.0.0.1:8094/a/en.m3u8",
+        ),
+        // Three audio renditions, the default one not the last by name.
+        (
+            "default",
+            "http://127.0.0.1:8094/default.m3u8",
             "http://127.0.0.1:8094/a/en.m3u8",
         ),
         // Pictures alone, a variant of sound alone, I-frame playlists.
@@ -987,10 +1020,9 @@ mod tests {
     /// What MDM reads of each stream is what yt-dlp listed: the same title, duration, formats in
     /// the same order (IDs, heights, frame rates, codecs present, bitrates) and sizes, exactly
     /// (the duration is yt-dlp's `int(sum(EXTINF))`, summed in the same order, and the size the
-    /// same `tbr × duration × 125`: no tolerance), the same subtitle languages; so the same
-    /// choices, with and without merging. Only `language` isn't compared: yt-dlp takes it from
-    /// the format it would pick, and it matters only for automatic captions, which a stream
-    /// hasn't.
+    /// same `tbr × duration × 125`: no tolerance), the same sound and subtitle languages, the
+    /// same formats picked by default; so the same choices, with and without merging, in every
+    /// language.
     #[test]
     fn streams_are_read_as_yt_dlp_lists_them() {
         for (case, address, first) in CORPUS {
@@ -1013,17 +1045,26 @@ mod tests {
             assert_eq!(
                 ours,
                 Video {
-                    language: None,
                     page_titled: false,
                     ..theirs.clone()
                 },
                 "{case}"
+            );
+            assert_eq!(
+                sound_languages(&ours),
+                sound_languages(&theirs),
+                "{case}: sound languages"
             );
             for merge in [false, true] {
                 assert_eq!(
                     choices(&ours, merge),
                     choices(&theirs, merge),
                     "{case}, merge {merge}"
+                );
+                assert_eq!(
+                    choices_by_language(&ours, merge, Some("de")),
+                    choices_by_language(&theirs, merge, Some("de")),
+                    "{case}, merge {merge}, in German"
                 );
             }
             assert_eq!(
@@ -1169,6 +1210,83 @@ mod tests {
             v.formats.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(),
             ["2000-0", "2000-1"]
         );
+    }
+
+    /// A stream with its sound in `langs`, each a playlist of its own, and no DEFAULT among them.
+    fn dubbed(langs: &[(&str, &str)]) -> String {
+        let sounds: String = langs
+            .iter()
+            .map(|(name, code)| {
+                format!("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"{name}\",LANGUAGE=\"{code}\",URI=\"{code}.m3u8\"\n")
+            })
+            .collect();
+        format!(
+            "#EXTM3U\n{sounds}\
+            #EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720,CODECS=\"avc1.4d401f,mp4a.40.2\",AUDIO=\"audio\"\n\
+            v720.m3u8\n"
+        )
+    }
+
+    /// #1961: the sound's languages are read, so the one Options prefers is the one offered
+    /// first and downloaded, not the last by name.
+    #[test]
+    fn the_sound_comes_in_the_language_asked_for() {
+        let langs = [
+            ("English", "en"),
+            ("Korean", "ko"),
+            ("Portuguese", "pt-BR"),
+            ("Vietnamese", "vi"),
+        ];
+        let v = read(&dubbed(&langs), MEDIA).unwrap();
+        let mut codes: Vec<String> = sound_languages(&v).into_iter().map(|l| l.code).collect();
+        codes.sort();
+        assert_eq!(codes, ["en", "ko", "pt-BR", "vi"]);
+        for (wanted, code) in [("en", "en"), ("ko", "ko"), ("pt", "pt-BR")] {
+            let first = choices_by_language(&v, true, Some(wanted)).remove(0);
+            assert_eq!(first.height, Some(720));
+            assert_eq!(first.language.as_deref(), Some(code), "{wanted}");
+            assert!(
+                first.selector.contains(&format!("[language={code}]")),
+                "{}",
+                first.selector
+            );
+        }
+        // One language: nothing to choose, as before.
+        let one = read(&dubbed(&langs[..1]), MEDIA).unwrap();
+        assert!(sound_languages(&one).is_empty());
+        // No code a selector can name: not offered by it.
+        let odd = read(
+            &dubbed(&[("English", "en"), ("German", "de"), ("Odd", "x]y")]),
+            MEDIA,
+        )
+        .unwrap();
+        assert_eq!(sound_languages(&odd).len(), 2);
+    }
+
+    /// Variants that carry a sound of their own, in no language said, beside dubs in playlists:
+    /// every quality is still offered, whichever language Options prefers.
+    #[test]
+    fn a_picture_with_its_own_sound_stays_beside_dubs() {
+        let dubs = dubbed(&[("French", "fr"), ("German", "de")]);
+        // The original in the variants (a rendition without a playlist), the group's first.
+        let original = dubs.replacen(
+            "#EXTM3U\n",
+            "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"English\",LANGUAGE=\"en\",DEFAULT=YES\n",
+            1,
+        );
+        // No CODECS: what the variants hold isn't said.
+        let unsaid = dubs.replace(",CODECS=\"avc1.4d401f,mp4a.40.2\"", "");
+        for master in [original, unsaid] {
+            let v = read(&master, MEDIA).unwrap();
+            for wanted in [None, Some("en"), Some("de")] {
+                assert!(
+                    choices_by_language(&v, true, wanted)
+                        .iter()
+                        .any(|c| c.height == Some(720)),
+                    "{wanted:?}: no picture offered for\n{master}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -1596,7 +1714,6 @@ mod tests {
         assert_eq!(
             v,
             Video {
-                language: None,
                 page_titled: false,
                 ..theirs
             }
