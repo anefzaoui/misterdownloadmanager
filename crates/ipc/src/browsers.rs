@@ -59,8 +59,19 @@ pub struct Browser {
     /// branding only, not Chrome's) and on macOS ([`external_dirs`]).
     pub linux_user_external: bool,
     pub mac_user_external: bool,
-    /// The store's update service as it names it there.
+    /// The extension's ID in the store it offers it from, and the store's update service as it
+    /// names it there.
+    pub store_id: &'static str,
     pub store_update_url: &'static str,
+}
+
+/// Linux and macOS: an offer of the extension a browser reads at its start: `<dir>/<id>.json`,
+/// naming `update_url` ([`external_dirs`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExternalOffer {
+    pub dir: PathBuf,
+    pub id: &'static str,
+    pub update_url: &'static str,
 }
 
 const fn chromium(
@@ -82,6 +93,7 @@ const fn chromium(
         mac_hosts: None,
         linux_user_external: false,
         mac_user_external: false,
+        store_id: crate::extension::STORE_ID,
         store_update_url: crate::extension::STORE_UPDATE_URL,
     }
 }
@@ -103,6 +115,13 @@ impl Browser {
     const fn user_external(mut self, linux: bool, mac: bool) -> Browser {
         self.linux_user_external = linux;
         self.mac_user_external = mac;
+        self
+    }
+
+    /// It offers the extension from a store of its own, where its ID is `id` (Edge).
+    const fn own_store(mut self, id: &'static str, url: &'static str) -> Browser {
+        self.store_id = id;
+        self.store_update_url = url;
         self
     }
 
@@ -156,6 +175,7 @@ const fn gecko(
         mac_hosts: None,
         linux_user_external: false,
         mac_user_external: false,
+        store_id: crate::extension::STORE_ID,
         store_update_url: crate::extension::STORE_UPDATE_URL,
     }
 }
@@ -227,7 +247,12 @@ pub const BROWSERS: &[Browser] = &[
             "microsoft-edge-dev",
         ],
     )
-    .linux_system_in(&[ETC_EDGE]),
+    .linux_system_in(&[ETC_EDGE])
+    .user_external(true, true)
+    .own_store(
+        crate::extension::EDGE_STORE_ID,
+        crate::extension::EDGE_STORE_UPDATE_URL,
+    ),
     // Brave and Brave Origin (#253), each channel in its own folder (`-Beta`, `-Dev`, `-Nightly`),
     // all named "Brave" to the extension. On Linux each reads its own folder; on macOS all read
     // Chrome's (brave_main_delegate.cc); on Windows, Chromium's and Chrome's keys.
@@ -554,7 +579,7 @@ fn host_dirs_in(
 const USER_EXTERNAL: &str = "External Extensions";
 
 /// Linux and macOS: the folders whose `<id>.json`, naming the store's update service as the
-/// browser reading it names it (the second of each pair), makes it offer that extension at its
+/// browser reading it names it, makes it offer that extension at its
 /// next start ("New extension added", the user turning it on there), for this user (`home`,
 /// `config` = $XDG_CONFIG_HOME) or for everyone, each given only where its browser is.
 ///
@@ -563,14 +588,12 @@ const USER_EXTERNAL: &str = "External Extensions";
 /// home folder. For everyone, Chrome's: on macOS `/Library/Application Support/Google/Chrome/
 /// External Extensions` (chrome_paths.cc, DIR_EXTERNAL_EXTENSIONS), on Linux
 /// `/usr/share/google-chrome/extensions`. Helium reads macOS's too, and an entry there, read
-/// before its own, would win with Google's address: none is written there for it. Windows offers
-/// the extension through the registry (crates/nmhost).
-pub fn external_dirs(
-    home: &Path,
-    config: &Path,
-    mac: bool,
-    all_users: bool,
-) -> Vec<(PathBuf, &'static str)> {
+/// before its own, would win with Google's address: none is written there for it. Edge reads its
+/// own folders, for one user and for everyone, and gets its own store's copy (learn.microsoft.com,
+/// "Alternative ways to distribute an extension"), unless a profile there has the extension from
+/// elsewhere (`extension::other_copy_in`). Windows offers the extension through the registry
+/// (crates/nmhost).
+pub fn external_dirs(home: &Path, config: &Path, mac: bool, all_users: bool) -> Vec<ExternalOffer> {
     external_dirs_in(Path::new("/"), home, config, mac, all_users)
 }
 
@@ -581,10 +604,10 @@ fn external_dirs_in(
     config: &Path,
     mac: bool,
     all_users: bool,
-) -> Vec<(PathBuf, &'static str)> {
+) -> Vec<ExternalOffer> {
     let system = |d: &str| root.join(d.trim_start_matches('/'));
     if all_users {
-        // Chrome's folder for everyone, where Chrome is.
+        // Chrome's and Edge's folders for everyone, where each is.
         let (dir, chrome) = if mac {
             (
                 "/Library/Application Support/Google/Chrome/External Extensions",
@@ -593,14 +616,36 @@ fn external_dirs_in(
         } else {
             ("/usr/share/google-chrome/extensions", "/opt/google/chrome")
         };
-        return if system(chrome).exists() {
-            vec![(system(dir), crate::extension::STORE_UPDATE_URL)]
+        let (edge_dir, edge) = if mac {
+            (
+                "/Library/Application Support/Microsoft/Edge/External Extensions",
+                "/Applications/Microsoft Edge.app",
+            )
         } else {
-            Vec::new()
+            (
+                "/usr/share/microsoft-edge/extensions",
+                "/opt/microsoft/msedge",
+            )
         };
+        let mut offers = Vec::new();
+        if system(chrome).exists() {
+            offers.push(ExternalOffer {
+                dir: system(dir),
+                id: crate::extension::STORE_ID,
+                update_url: crate::extension::STORE_UPDATE_URL,
+            });
+        }
+        if system(edge).exists() {
+            offers.push(ExternalOffer {
+                dir: system(edge_dir),
+                id: crate::extension::EDGE_STORE_ID,
+                update_url: crate::extension::EDGE_STORE_UPDATE_URL,
+            });
+        }
+        return offers;
     }
     let support = home.join("Library/Application Support");
-    let mut dirs: Vec<(PathBuf, &'static str)> = Vec::new();
+    let mut offers: Vec<ExternalOffer> = Vec::new();
     for b in BROWSERS {
         let data: Vec<PathBuf> = match mac {
             true if b.mac_user_external => b.mac_data.iter().map(|d| support.join(d)).collect(),
@@ -610,13 +655,17 @@ fn external_dirs_in(
             _ => continue,
         };
         for d in data.into_iter().filter(|d| d.is_dir()) {
-            let d = d.join(USER_EXTERNAL);
-            if !dirs.iter().any(|(x, _)| *x == d) {
-                dirs.push((d, b.store_update_url));
+            let dir = d.join(USER_EXTERNAL);
+            if !offers.iter().any(|o| o.dir == dir) {
+                offers.push(ExternalOffer {
+                    dir,
+                    id: b.store_id,
+                    update_url: b.store_update_url,
+                });
             }
         }
     }
-    dirs
+    offers
 }
 
 /// Whether the host manifest at `manifest` starts `program` (the same file), and it runs.
@@ -1425,8 +1474,17 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let (root, home) = (t.path().join("root"), t.path().join("home"));
         let config = home.join(".config");
-        let user = |mac| external_dirs_in(&root, &home, &config, mac, false);
-        let everyone = |mac| external_dirs_in(&root, &home, &config, mac, true);
+        let pairs = |offers: Vec<ExternalOffer>| -> Vec<(PathBuf, &'static str)> {
+            offers
+                .into_iter()
+                .map(|o| {
+                    assert_eq!(o.id, crate::extension::STORE_ID);
+                    (o.dir, o.update_url)
+                })
+                .collect()
+        };
+        let user = |mac| pairs(external_dirs_in(&root, &home, &config, mac, false));
+        let everyone = |mac| pairs(external_dirs_in(&root, &home, &config, mac, true));
         assert!(user(false).is_empty() && user(true).is_empty());
         assert!(everyone(false).is_empty() && everyone(true).is_empty());
 
@@ -1478,6 +1536,53 @@ mod tests {
         assert_eq!(
             everyone(false),
             [(root.join("usr/share/google-chrome/extensions"), GOOGLE)]
+        );
+    }
+
+    /// Edge offers its own store's copy, by that store's ID and address: from each channel's data
+    /// folder for one user, from its folder for everyone where Edge is.
+    #[test]
+    fn edge_offers_its_own_stores_copy() {
+        use crate::extension::{EDGE_STORE_ID, EDGE_STORE_UPDATE_URL};
+        let t = tempfile::tempdir().unwrap();
+        let (root, home) = (t.path().join("root"), t.path().join("home"));
+        let config = home.join(".config");
+        let support = home.join("Library/Application Support");
+        let offer = |dir: PathBuf| ExternalOffer {
+            dir,
+            id: EDGE_STORE_ID,
+            update_url: EDGE_STORE_UPDATE_URL,
+        };
+        for d in [
+            config.join("microsoft-edge"),
+            config.join("microsoft-edge-beta"),
+            support.join("Microsoft Edge"),
+            root.join("opt/microsoft/msedge"),
+            root.join("Applications/Microsoft Edge.app"),
+        ] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let found = |mac, all| external_dirs_in(&root, &home, &config, mac, all);
+        assert_eq!(
+            found(false, false),
+            [
+                offer(config.join("microsoft-edge/External Extensions")),
+                offer(config.join("microsoft-edge-beta/External Extensions")),
+            ]
+        );
+        assert_eq!(
+            found(true, false),
+            [offer(support.join("Microsoft Edge/External Extensions"))]
+        );
+        assert_eq!(
+            found(false, true),
+            [offer(root.join("usr/share/microsoft-edge/extensions"))]
+        );
+        assert_eq!(
+            found(true, true),
+            [offer(root.join(
+                "Library/Application Support/Microsoft/Edge/External Extensions"
+            ))]
         );
     }
 

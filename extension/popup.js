@@ -55,7 +55,7 @@ if (firefox) {
 async function showInstall() {
   const safari = Boolean(ext.runtime.getManifest?.().browser_specific_settings?.safari);
   const self = safari || !ext.management?.getSelf ? null : await ext.management.getSelf().catch(() => null);
-  const note = installNote(self, firefox);
+  const note = installNote(self, firefox, /\bEdg\//.test(navigator.userAgent));
   $("by-hand").hidden = !note;
   if (!note) return;
   $("by-hand-text").textContent = note.text;

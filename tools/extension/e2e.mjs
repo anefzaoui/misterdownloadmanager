@@ -5999,6 +5999,8 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
     const en = JSON.parse(fs.readFileSync(path.join(root, "extension", "_locales", "en", "messages.json"), "utf8"));
     const want = firefox
       ? { text: en.popup_by_hand_firefox.message, link: en.popup_store_firefox.message, href: "https://addons.mozilla.org/firefox/addon/mister-download-manager/" }
+      : t.name.toLowerCase() === "edge"
+      ? { text: en.popup_by_hand.message, link: "Microsoft Edge Add-ons", href: "https://microsoftedge.microsoft.com/addons/detail/mister-download-manager/hboeebimpjfagammfmiepdadlgmoddag" }
       : { text: en.popup_by_hand.message, link: en.popup_store_chrome.message, href: "https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp" };
     const p = await t.session.tab(`${t.session.base}popup.html`);
     try {
@@ -8536,7 +8538,7 @@ body{margin:0;font:16px system-ui}
 const KNOWN_BUGS = {};
 
 // The registry keys `nmhost --register` and `--unregister` touch (crates/nmhost REGISTRY_KEYS,
-// FIREFOX_KEY, CHROME_EXTERNAL_KEY): each browser's host entry and Chrome's external extension,
+// FIREFOX_KEY, CHROME_EXTERNAL_KEY, EDGE_EXTERNAL_KEY): each browser's host entry, Chrome's and Edge's external extension,
 // per user and for everyone (the latter only read: an installed copy's). [key, 32-bit view].
 // Also this account's .torrent and magnet associations (TORRENT_KEYS), which Torrent settings'
 // switch writes (win32.rs set_torrent_handlers): no test instance may touch them (#1058); one
@@ -8551,6 +8553,7 @@ const REG_KEYS = ["HKCU", "HKLM"].flatMap((root) => [
     "Software\\Mozilla\\NativeMessagingHosts",
   ].map((k) => [`${root}\\${k}\\${HOST}`, false]),
   [`${root}\\Software\\Google\\Chrome\\Extensions`, true],
+  [`${root}\\Software\\Microsoft\\Edge\\Extensions`, true],
 ]).concat([".torrent", "magnet", "MisterDownloadManager.Torrent"].map((k) => [`HKCU\\Software\\Classes\\${k}`, false]));
 const TORRENT_KEYS = new Set(REG_KEYS.filter(([k]) => k.includes("\\Classes\\")).map(([k]) => k));
 

@@ -1,9 +1,9 @@
 //! The browser extension's offer: at each start, until a browser's extension has reached the
 //! app (the native host notes it: mdm_ipc::extension::seen), a window lists the browsers
 //! installed and opens the extension's page in the one picked (addons.mozilla.org for Firefox
-//! and its family, the Chrome Web Store for Chrome, Edge, Brave, Opera and Vivaldi), with the
-//! tutorial that adds it by hand as the fallback. Chrome may ask by itself too: registering the
-//! host also names the store's extension to it (crates/nmhost). "Don't ask again" stops the
+//! and its family, Microsoft Edge Add-ons for Edge, the Chrome Web Store for the others), with the
+//! tutorial that adds it by hand as the fallback. Chrome and Edge may ask by themselves too: registering the
+//! host also names the store's extension to them (crates/nmhost). "Don't ask again" stops the
 //! offer; `/show extension` brings it back.
 //!
 //! Safari (macOS) has its extension in the app already (tools/safari): its row says "How to

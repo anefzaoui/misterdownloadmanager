@@ -352,12 +352,15 @@ fn registering_needs_no_reg_exe() {
     let refusing = real_reg().with_file_name("where.exe");
     std::fs::copy(&refusing, dir.join("reg.exe")).unwrap();
     let data = data_dir("no-reg-exe", serde_json::json!({}));
+    // Edge's profiles, looked at for a copy of the extension from elsewhere: this test's own.
+    let local = data.join("local");
     let test_key = format!(r"Software\MisterDownloadManager-tests\{unique}");
     let run_host = |arg: &str| {
         let out = Command::new(&host)
             .arg(arg)
             .env("MDM_TEST_REGISTRY", &test_key)
             .env("MDM_DATA_DIR", &data)
+            .env("LOCALAPPDATA", &local)
             .output()
             .unwrap();
         (
@@ -375,6 +378,9 @@ fn registering_needs_no_reg_exe() {
     let offer = format!(
         r"HKCU\{test_key}\user\Software\Google\Chrome\Extensions\ejoleppdfgjdndddcjoehopknmlglojp"
     );
+    let edge_offer = format!(
+        r"HKCU\{test_key}\user\Software\Microsoft\Edge\Extensions\hboeebimpjfagammfmiepdadlgmoddag"
+    );
 
     let (ok, said) = run_host("--register");
     let found = (
@@ -382,10 +388,28 @@ fn registering_needs_no_reg_exe() {
         reg_query(&firefox, None),
         reg_query(&offer, Some("update_url")),
     );
+    let edge_offered = reg_query(&edge_offer, Some("update_url"));
     let (unregistered, said_after) = run_host("--unregister");
     let left = (
         reg_query(&chrome, None),
         reg_query(&offer, Some("update_url")),
+    );
+    let edge_left = reg_query(&edge_offer, Some("update_url"));
+    // With the Chrome Web Store's copy in Edge, Edge is offered none of its own store's.
+    let profile = local.join(r"Microsoft\Edge\User Data\Default");
+    std::fs::create_dir_all(&profile).unwrap();
+    std::fs::write(
+        profile.join("Secure Preferences"),
+        serde_json::json!({ "extensions": { "settings": {
+            "ejoleppdfgjdndddcjoehopknmlglojp": { "path": "ejoleppdfgjdndddcjoehopknmlglojp/0.6.1_0" }
+        } } })
+        .to_string(),
+    )
+    .unwrap();
+    let (again, said_again) = run_host("--register");
+    let second_copy = (
+        reg_query(&offer, Some("update_url")),
+        reg_query(&edge_offer, Some("update_url")),
     );
     let _ = Command::new(real_reg())
         .args(["delete", &format!(r"HKCU\{test_key}"), "/f"])
@@ -415,6 +439,18 @@ fn registering_needs_no_reg_exe() {
             .as_deref()
             .is_some_and(|v| v.contains("clients2.google.com/service/update2/crx")),
         "Chrome's offer of the store's extension: {found:?}"
+    );
+    assert!(
+        edge_offered
+            .as_deref()
+            .is_some_and(|v| v.contains("edge.microsoft.com/extensionwebstorebase/v1/crx")),
+        "Edge's offer of its own store's extension: {edge_offered:?}"
+    );
+    assert_eq!(edge_left, None, "Edge's offer stays after --unregister");
+    assert!(again, "{said_again}");
+    assert!(
+        second_copy.0.is_some() && second_copy.1.is_none(),
+        "with a copy in Edge already: {second_copy:?}"
     );
     assert!(
         unregistered,
@@ -490,6 +526,49 @@ fn zen_and_helium_alone_are_registered() {
         assert!(!dir.join("com.misterdownloadmanager.host.json").exists());
     }
     assert!(!offer.exists());
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// Edge offers its own store's copy from its own folder, taken away with the registration; none
+/// while a profile has the Chrome Web Store's copy.
+#[cfg(not(windows))]
+#[test]
+fn edge_is_offered_its_own_stores_copy_once() {
+    let home = data_dir("edge-offer", serde_json::json!({}));
+    let config = home.join(".config");
+    let edge = if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/Microsoft Edge")
+    } else {
+        config.join("microsoft-edge")
+    };
+    let profile = edge.join("Default");
+    std::fs::create_dir_all(&profile).unwrap();
+    let host = |arg: &str| {
+        let out = Command::new(HOST)
+            .arg(arg)
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", &config)
+            .env("TMPDIR", home.join("tmp"))
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{arg}: {out:?}");
+    };
+    let offer = edge.join("External Extensions/hboeebimpjfagammfmiepdadlgmoddag.json");
+    host("--register");
+    let offered: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&offer).unwrap()).unwrap();
+    assert_eq!(
+        offered["external_update_url"],
+        "https://edge.microsoft.com/extensionwebstorebase/v1/crx"
+    );
+    host("--unregister");
+    assert!(!offer.exists());
+    let settings = serde_json::json!({ "extensions": { "settings": {
+        "ejoleppdfgjdndddcjoehopknmlglojp": { "path": "ejoleppdfgjdndddcjoehopknmlglojp/0.6.1_0" }
+    } } });
+    std::fs::write(profile.join("Preferences"), settings.to_string()).unwrap();
+    host("--register");
+    assert!(!offer.exists(), "a second copy offered");
     let _ = std::fs::remove_dir_all(&home);
 }
 

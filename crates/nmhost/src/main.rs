@@ -71,7 +71,9 @@ use mdm_ipc::browsers::HOST_NAME;
 use mdm_ipc::browsers::{
     Family, Holder, HostEntries, RegView, Repair, WINDOWS_HOST_KEYS, test_registry,
 };
-use mdm_ipc::extension::{FIREFOX_ID, STORE_ID, chromium_ids, store_id};
+#[cfg(windows)]
+use mdm_ipc::extension::{EDGE_STORE_ID, EDGE_STORE_UPDATE_URL, STORE_ID, STORE_UPDATE_URL};
+use mdm_ipc::extension::{FIREFOX_ID, chromium_ids, valid_id};
 
 /// Chrome's external extensions: an entry naming the store's extension makes Chrome offer it at
 /// its next start ("New extension added"), the user turning it on there. HKLM's is read from the
@@ -80,6 +82,10 @@ use mdm_ipc::extension::{FIREFOX_ID, STORE_ID, chromium_ids, store_id};
 /// is offered there (#685), the app's window opens the store's page in Helium instead.
 #[cfg(windows)]
 const CHROME_EXTERNAL_KEY: &str = r"Software\Google\Chrome\Extensions";
+/// Edge's, read the same way, for its own store's copy (learn.microsoft.com, "Alternative ways to
+/// distribute an extension").
+#[cfg(windows)]
+const EDGE_EXTERNAL_KEY: &str = r"Software\Microsoft\Edge\Extensions";
 
 /// A message from the extension.
 #[derive(Debug, Default, Deserialize, PartialEq)]
@@ -1753,6 +1759,31 @@ fn clear_32_bit(key: &str, manifest: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Windows: each browser's key of external extensions, the extension's ID in its store and the
+/// store's update service.
+#[cfg(windows)]
+fn external_offers() -> [(&'static str, &'static str, &'static str); 2] {
+    [
+        (CHROME_EXTERNAL_KEY, STORE_ID, STORE_UPDATE_URL),
+        (EDGE_EXTERNAL_KEY, EDGE_STORE_ID, EDGE_STORE_UPDATE_URL),
+    ]
+}
+
+/// Windows: whether this user's Edge, any channel (all read the one key), has the extension from
+/// elsewhere than its own store.
+#[cfg(windows)]
+fn edge_has_another_copy() -> bool {
+    let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) else {
+        return false;
+    };
+    ["Edge", "Edge Beta", "Edge Dev", "Edge SxS"]
+        .iter()
+        .any(|channel| {
+            let data = local.join("Microsoft").join(channel).join("User Data");
+            mdm_ipc::extension::other_copy_in(&data)
+        })
+}
+
 /// Windows: the manifests beside this exe, and the registry entries naming them, per user
 /// (HKCU) or for everyone (HKLM, where a 32-bit entry that would be read first is cleared).
 #[cfg(windows)]
@@ -1771,17 +1802,21 @@ fn register(all_users: bool) -> Result<(), String> {
             clear_32_bit(key, &manifest)?;
         }
     }
-    // Chrome offers the store's extension once it is listed (never a placeholder ID).
-    if let Some(id) = store_id() {
+    // Chrome and Edge each offer their own store's extension once it is listed (never a
+    // placeholder ID); Edge not while it has the extension from elsewhere.
+    for (key, id, update_url) in external_offers() {
+        if !valid_id(id) || (key == EDGE_EXTERNAL_KEY && edge_has_another_copy()) {
+            continue;
+        }
         let view = if all_users {
             RegView::Machine32
         } else {
             RegView::User
         };
         reg_set(
-            &reg_place(view, &format!(r"{CHROME_EXTERNAL_KEY}\{id}")),
+            &reg_place(view, &format!(r"{key}\{id}")),
             Some("update_url"),
-            mdm_ipc::extension::STORE_UPDATE_URL,
+            update_url,
         )?;
     }
     println!(
@@ -1869,10 +1904,9 @@ fn unregister(all_users: bool) -> Result<(), String> {
     } else {
         RegView::User
     };
-    let _ = reg_remove(&reg_place(
-        external,
-        &format!(r"{CHROME_EXTERNAL_KEY}\{STORE_ID}"),
-    ));
+    for (key, id, _) in external_offers() {
+        let _ = reg_remove(&reg_place(external, &format!(r"{key}\{id}")));
+    }
     remove_manifest(&dir.join(format!("{HOST_NAME}.json")));
     remove_manifest(&dir.join(format!("{HOST_NAME}.firefox.json")));
     println!("unregistered {HOST_NAME}");
@@ -1899,11 +1933,11 @@ fn host_dirs(all_users: bool, host: Option<&std::path::Path>) -> Vec<(PathBuf, b
 /// Linux and macOS: the folders the browsers there read external extensions from (an
 /// `<id>.json` naming the store's update service makes the browser offer that extension at its
 /// next start), for those that are there, each with the service's address as that browser names
-/// it (`mdm_ipc::browsers::external_dirs`: Chrome's, and Helium's own, #685). Linux Chrome reads
+/// it (`mdm_ipc::browsers::external_dirs`: Chrome's, Edge's, and Helium's own, #685). Linux Chrome reads
 /// only the system's, so a per-user registration there leaves Chrome to the app's own offer
 /// (extension.rs).
 #[cfg(not(windows))]
-fn external_dirs(all_users: bool) -> Vec<(PathBuf, &'static str)> {
+fn external_dirs(all_users: bool) -> Vec<mdm_ipc::browsers::ExternalOffer> {
     let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -2018,14 +2052,22 @@ fn register_as(all_users: bool, at_start: bool) -> Result<(), String> {
     let offer = all_users || program != std::path::Path::new(PACKAGED_HOST);
     #[cfg(not(target_os = "linux"))]
     let offer = true;
-    if let Some(id) = store_id().filter(|_| offer) {
-        for (dir, update_url) in external_dirs(all_users) {
-            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    if offer {
+        for o in external_dirs(all_users) {
+            // Edge has the extension from elsewhere already (its data folder holds this one).
+            let other_copy = o.id == mdm_ipc::extension::EDGE_STORE_ID
+                && o.dir
+                    .parent()
+                    .is_some_and(mdm_ipc::extension::other_copy_in);
+            if !valid_id(o.id) || other_copy {
+                continue;
+            }
+            std::fs::create_dir_all(&o.dir).map_err(|e| format!("{}: {e}", o.dir.display()))?;
             write_json(
-                &dir.join(format!("{id}.json")),
-                &serde_json::json!({ "external_update_url": update_url }),
+                &o.dir.join(format!("{}.json", o.id)),
+                &serde_json::json!({ "external_update_url": o.update_url }),
             )?;
-            println!("offered the extension in {}", dir.display());
+            println!("offered the extension in {}", o.dir.display());
         }
     }
     Ok(())
@@ -2036,8 +2078,8 @@ fn unregister(all_users: bool) -> Result<(), String> {
     for (dir, _) in host_dirs(all_users, None) {
         remove_manifest(&dir.join(format!("{HOST_NAME}.json")));
     }
-    for (dir, _) in external_dirs(all_users) {
-        remove_manifest(&dir.join(format!("{STORE_ID}.json")));
+    for o in external_dirs(all_users) {
+        remove_manifest(&o.dir.join(format!("{}.json", o.id)));
     }
     println!("unregistered {HOST_NAME}");
     Ok(())

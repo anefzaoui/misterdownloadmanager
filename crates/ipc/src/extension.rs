@@ -29,6 +29,10 @@ pub const STORE_UPDATE_URL: &str = "https://clients2.google.com/service/update2/
 /// Google's address, asked directly without the browser's version, answers "no update" (#685).
 pub const HELIUM_STORE_UPDATE_URL: &str = "https://update-url-to-be-replaced.qjz9zk";
 
+/// Microsoft Edge Add-ons' update service, named the same way for Edge (learn.microsoft.com,
+/// "Alternative ways to distribute an extension").
+pub const EDGE_STORE_UPDATE_URL: &str = "https://edge.microsoft.com/extensionwebstorebase/v1/crx";
+
 /// A Chromium extension ID: 32 letters from a to p.
 pub fn valid_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|b| (b'a'..=b'p').contains(&b))
@@ -45,6 +49,30 @@ pub fn chromium_ids() -> Vec<&'static str> {
         .chain(store_id())
         .chain(OTHER_STORE_IDS.into_iter().filter(|id| valid_id(id)))
         .collect()
+}
+
+/// Whether a profile in `user_data` (Edge's data folder) has the extension from elsewhere than
+/// Edge's own store: the Chrome Web Store's copy, or one loaded by hand. Edge isn't told to offer
+/// its store's copy then, as two copies would both take the downloads. Read from the profiles'
+/// own settings, not from [`seen_browsers`], which still names a browser after its extension went.
+pub fn other_copy_in(user_data: &std::path::Path) -> bool {
+    let Ok(profiles) = std::fs::read_dir(user_data) else {
+        return false;
+    };
+    profiles.flatten().any(|profile| {
+        // Windows and macOS keep the extensions in the first, Linux in the second.
+        ["Secure Preferences", "Preferences"].iter().any(|file| {
+            std::fs::read(profile.path().join(file))
+                .ok()
+                .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+                .is_some_and(|settings| {
+                    [STORE_ID, UNPACKED_ID].iter().any(|id| {
+                        // What an extension leaves behind once removed has no folder.
+                        settings["extensions"]["settings"][*id]["path"].is_string()
+                    })
+                })
+        })
+    })
 }
 
 /// The extension's page in the store of the browser called `browser`: Microsoft Edge Add-ons for
@@ -138,6 +166,45 @@ mod tests {
         assert_eq!(store_id().is_some(), valid_id(STORE_ID));
         assert!(chromium_ids().iter().all(|id| valid_id(id)));
         assert_eq!(store_page("Google Chrome").is_some(), store_id().is_some());
+    }
+
+    /// A copy from the Chrome Web Store or loaded by hand counts, in any profile and in either
+    /// file; Edge's own copy, one that was removed and a broken file don't.
+    #[test]
+    fn another_copy_in_edge() {
+        let t = tempfile::tempdir().unwrap();
+        let put = |profile: &str, file: &str, text: String| {
+            let dir = t.path().join(profile);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(file), text).unwrap();
+        };
+        let with = |id: &str, entry: serde_json::Value| {
+            serde_json::json!({ "extensions": { "settings": { id: entry } } }).to_string()
+        };
+        assert!(!other_copy_in(&t.path().join("none")));
+        put("Default", "Preferences", "{ broken".into());
+        let own = serde_json::json!({ "path": "x\\0.6.1_0" });
+        put(
+            "Default",
+            "Secure Preferences",
+            with(EDGE_STORE_ID, own.clone()),
+        );
+        assert!(!other_copy_in(t.path()), "Edge's own copy");
+        put(
+            "Profile 1",
+            "Secure Preferences",
+            with(STORE_ID, serde_json::json!({ "state": 2 })),
+        );
+        assert!(!other_copy_in(t.path()), "a removed copy");
+        put(
+            "Profile 1",
+            "Secure Preferences",
+            with(STORE_ID, own.clone()),
+        );
+        assert!(other_copy_in(t.path()), "the Chrome Web Store's");
+        put("Profile 1", "Secure Preferences", "{}".into());
+        put("Profile 1", "Preferences", with(UNPACKED_ID, own));
+        assert!(other_copy_in(t.path()), "loaded by hand");
     }
 
     /// The stores' copies (Chrome Web Store, Edge Add-ons) and the app folder's (unpacked) all
