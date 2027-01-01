@@ -14737,10 +14737,16 @@ impl App {
             self.sound(2);
         }
         self.queues[q].running = true;
-        for id in fresh {
-            self.stopped_by_hand.remove(id);
-        }
+        self.free_to_start(fresh);
         self.tick_queues();
+    }
+
+    /// A queue starts anew for `ids`: those stopped by hand and those it gave up on may start too.
+    fn free_to_start(&mut self, ids: &[u64]) {
+        for id in ids {
+            self.stopped_by_hand.remove(id);
+            self.failures.remove(id);
+        }
     }
 
     fn stop_queue(&mut self, q: usize) {
@@ -14832,6 +14838,7 @@ impl App {
             let date = (now.year(), now.month(), now.day());
             for q in 0..self.queues.len() {
                 let sch = self.queues[q].schedule.clone();
+                let ran = self.queues[q].running;
                 if let Some(t) = sch.start_at
                     && sch.starts_on(date, weekday)
                     && queue::crossed(t, prev_s, now_s, moved)
@@ -14844,6 +14851,11 @@ impl App {
                     && queue::crossed(t, prev_s, now_s, moved)
                 {
                     self.stop_queue(q);
+                }
+                // One that ran already leaves alone what was stopped by hand (#341).
+                if !ran && self.queues[q].running {
+                    let all = self.queues[q].items.clone();
+                    self.free_to_start(&all);
                 }
             }
         }
@@ -31200,6 +31212,47 @@ mod start_disk_tests {
         assert!(!app.stopped_by_hand.contains(&1));
         app.stop(1);
         app.stop(new);
+    }
+
+    /// A queue started anew, by its own Start or at its start time, starts every download in it:
+    /// one stopped by hand and one it gave up on too. A start time that comes while the queue
+    /// runs starts neither (#341), nor does one whose stop time has come as well: the one stopped
+    /// by hand stays so. Another queue's downloads are left alone.
+    #[test]
+    fn a_queue_started_anew_starts_every_download() {
+        use chrono::Timelike;
+        let started = |running: bool, stop: bool, start: fn(&mut App)| {
+            let mut app = app_with(vec![
+                row(1, "stopped.bin".into(), Status::Stopped),
+                row(2, "failed.bin".into(), Status::Error),
+                row(3, "other queue.bin".into(), Status::Stopped),
+            ]);
+            // The download limit holds back what starts: its event log says so, nothing downloads.
+            app.settings.limits_on = true;
+            app.quota.blocked = true;
+            app.stopped_by_hand.extend([1, 3]);
+            (app.queues[1].items, app.queues[1].running) = (vec![3], true);
+            app.failures.insert(2, (Instant::now(), 1));
+            until(&mut app, |_| {}, |_| crate::clock::now_known().is_some());
+            let now = crate::clock::now().naive_local();
+            let at = (now.hour() as u8, now.minute() as u8, now.second() as u8);
+            let q = &mut app.queues[0];
+            q.items = vec![1, 2];
+            q.running = running;
+            q.schedule.retries = Some(1);
+            q.schedule.start_at = Some(at);
+            q.schedule.stop_at = stop.then_some(at);
+            app.scheduler_since(now - chrono::Duration::seconds(1));
+            start(&mut app);
+            let logged = app.items.iter().filter(|i| !i.log.is_empty());
+            let ids = logged.map(|i| i.id).collect::<Vec<_>>();
+            (ids, app.stopped_by_hand.contains(&1))
+        };
+        let by_hand = started(false, false, |app| app.start_queue(0));
+        assert_eq!(by_hand, (vec![1, 2], false));
+        assert_eq!(started(false, false, App::tick_queues), by_hand);
+        assert_eq!(started(true, false, App::tick_queues), (vec![], true));
+        assert_eq!(started(false, true, App::tick_queues), (vec![], true));
     }
 
     /// #2670: a playlist's Subtitles choice goes with every one of its videos, and is offered
