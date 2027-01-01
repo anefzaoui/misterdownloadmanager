@@ -8978,6 +8978,8 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
         }
         crate::dialogs::focus(ctx, egui::ViewportId::ROOT);
+        #[cfg(target_os = "macos")]
+        crate::dialogs::main_comes_forward(ctx);
         ctx.request_repaint();
     }
 

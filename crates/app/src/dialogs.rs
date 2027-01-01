@@ -1350,6 +1350,11 @@ fn dialog_window<T>(
     // A new window waits while the graphics card finishes MDM's earlier work: making it would
     // hold the window thread until then (#3345). It opens in a later pass, as it is.
     if !crate::renderer::window_may_open(ctx, vid) {
+        // Asked for with the main window: its dialog in that later pass too.
+        #[cfg(target_os = "macos")]
+        if opens_with_main(ctx, kind) {
+            owned_by_main(ctx, key, || true);
+        }
         return Outcome::Open;
     }
     // As large as the screen allows at the interface size (#262): the rest scrolls. A window the
@@ -1620,10 +1625,11 @@ fn dialog_window<T>(
             let owned = owned_dialogs(ctx);
             let front = crate::unix::macos_front_window();
             let at = front.as_ref().map(|w| w.number);
-            let of_main = front.is_some_and(|front| works_in_main(front, &owned));
+            let with_main = opens_with_main(ctx, kind);
+            let of_main = of_main(front, &owned, with_main);
             // For the Mac runner's look at dialogs left behind the main window (#2735).
             tracing::debug!(
-                "dialog {id:?} opens: the main window's: {of_main}; MDM active: {}, its window in front: {at:?}, the main window's dialogs: {:?}",
+                "dialog {id:?} opens: the main window's: {of_main}; asked for with the main window: {with_main}, MDM active: {}, its window in front: {at:?}, the main window's dialogs: {:?}",
                 !crate::unix::macos_another_app_active(),
                 owned.numbers(),
             );
@@ -1930,11 +1936,11 @@ pub fn keep_above_main(ctx: &egui::Context) {
     });
     if ask {
         let (order, lifted) = crate::unix::macos_keep_above_main(&owned.numbers());
-        tracing::debug!(
-            "the windows' order: {order:?}, front to back; put above the main window: {lifted:?}; the main window's dialogs: {:?}, key window {key:#x}, pressed in pass {press:?}, MDM active: {}",
-            owned.numbers(),
-            !crate::unix::macos_another_app_active(),
-        );
+        if !lifted.is_empty() {
+            tracing::debug!(
+                "the windows' order: {order:?}, front to back; put above the main window: {lifted:?}"
+            );
+        }
     }
     if let Some(after) = again {
         ctx.request_repaint_after_for(after, ViewportId::ROOT);
@@ -1956,6 +1962,35 @@ pub(crate) struct MacWindow {
 #[cfg(any(target_os = "macos", test))]
 fn works_in_main(front: MacWindow, owned: &OwnedDialogs) -> bool {
     front.title == crate::MAIN_TITLE || owned.numbers().contains(&front.number)
+}
+
+/// Where [`main_comes_forward`] keeps its pass.
+#[cfg(any(target_os = "macos", test))]
+const MAIN_FORWARD: &str = "mdm-main-comes-forward";
+
+/// macOS: a command brings the main window forward in this pass (`App::show_window`). AppKit does
+/// it only once the pass is over, so a dialog the command opens as well is made while the program
+/// the user came from is still in front ([`opens_with_main`]).
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn main_comes_forward(ctx: &egui::Context) {
+    let pass = ctx.cumulative_pass_nr_for(ViewportId::ROOT);
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MAIN_FORWARD), pass));
+}
+
+/// Whether a dialog opening now was asked for together with the main window: in the very pass
+/// that brings it forward. A notice comes up by itself, whatever else the pass does.
+#[cfg(any(target_os = "macos", test))]
+fn opens_with_main(ctx: &egui::Context, kind: Kind) -> bool {
+    let pass = ctx.cumulative_pass_nr_for(ViewportId::ROOT);
+    !matches!(kind, Kind::Notice { .. })
+        && ctx.data(|d| d.get_temp::<u64>(egui::Id::unique(MAIN_FORWARD))) == Some(pass)
+}
+
+/// macOS: whether a dialog opening now is the main window's ([`owned_by_main`]). `front` is MDM's
+/// window in front, none while another program is active; `with_main`: [`opens_with_main`].
+#[cfg(any(target_os = "macos", test))]
+fn of_main(front: Option<MacWindow>, owned: &OwnedDialogs, with_main: bool) -> bool {
+    with_main || front.is_some_and(|front| works_in_main(front, owned))
 }
 
 /// Of MDM's windows on the screen, front to back (`order`): which of the main window's dialogs
@@ -1987,7 +2022,8 @@ pub(crate) fn opening_window(all: &[MacWindow], title: &str, taken: &[isize]) ->
 /// owns, in front), as IDM's dialogs are. One that opens over another program (Download File
 /// Info or the duplicate question the browser asked for, a notice) or over a window of ours that
 /// stands on its own (a progress window's question) stands on its own too: activating an owned
-/// window brings its owner forward with it, so the main window came up behind it. Asked once per
+/// window brings its owner forward with it, so the main window came up behind it. On macOS one
+/// asked for with the main window is the main window's too ([`opens_with_main`]). Asked once per
 /// opening, while the window is still hidden (before it takes the focus itself); a frame applied
 /// again (a new size, another monitor's scale) keeps the answer.
 #[cfg(any(windows, target_os = "macos"))]
@@ -11940,6 +11976,41 @@ mod tests {
         ));
         assert!(works_in_main(mac_window(2, "Options", true), &owned));
         assert!(!works_in_main(mac_window(9, "50% file.zip", true), &owned));
+    }
+
+    /// macOS, `/show about` with another program in front: the main window comes forward with
+    /// About, so About is its dialog. One that comes up over the other program by itself isn't,
+    /// in a later pass or (a notice) in the same one.
+    #[test]
+    fn a_dialog_asked_for_with_the_main_window_is_its_dialog() {
+        let ctx = egui::Context::default();
+        let none = OwnedDialogs::default();
+        let pass = |forward: bool, kind: Kind| {
+            let mut answer = None;
+            ctx.run_ui(egui::RawInput::default(), |ui| {
+                if forward {
+                    main_comes_forward(ui.ctx());
+                }
+                // No window of MDM's is in front: the other program is still active.
+                answer = Some(of_main(None, &none, opens_with_main(ui.ctx(), kind)));
+            })
+            .textures_delta
+            .clear();
+            answer.unwrap()
+        };
+        let notice = Kind::Notice {
+            on_top: true,
+            stacked: false,
+        };
+        assert!(!pass(false, Kind::Plain), "nothing brought it forward");
+        assert!(pass(true, Kind::Plain));
+        assert!(!pass(false, Kind::Plain), "a later pass, by itself");
+        assert!(pass(true, Kind::Question));
+        assert!(!pass(true, notice));
+        // Over a window of MDM's that stands on its own, the same.
+        let progress = || Some(mac_window(9, "50% file.zip", true));
+        assert!(of_main(progress(), &none, true));
+        assert!(!of_main(progress(), &none, false));
     }
 
     /// #440: Download File Info behind the Create folder question ended without a closing pass,

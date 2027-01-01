@@ -229,7 +229,7 @@ WN_LOG="warn,mdm_app=info,mdm_app::dialogs=debug"
 # Ten dialogs, in a copy of its own (they cover the main window's buttons): the main window
 # clicked, all of them above it, in the order they had.
 wn_many() {
-  local DATA="$WORK/wm-data" DL="$WORK/wm-Downloads" i x y w h before
+  local DATA="$WORK/wm-data" DL="$WORK/wm-Downloads" i x y w h before right order t0 ms
   mdm_settings "$DATA" "$DL" light '"show_complete":false,"show_progress":false,"window":[30,320,940,640]'
   MDM_LOG="$WN_LOG" mdm_start "$OUT/mdm-stdout-many.log" || { check FAIL "windows: MDM started for ten dialogs"; return; }
   log "$(mt activate "$PID")"; sleep 1
@@ -243,15 +243,24 @@ wn_many() {
   done
   wn_is "$(echo "$before" | wc -l | tr -d ' ')" 10 "ten dialogs opened"
   read -r x y w h < <(bounds "$MAIN")
-  mt click "$((x + 60))" "$((y + h - 12))"; sleep 1.5
+  right=$(printf '%s\n%s\n' "$before" "$MAIN" | tr '\n' ' ')
+  mt click "$((x + 60))" "$((y + h - 12))"
+  t0=$(perl -MTime::HiRes=time -e 'printf "%.0f", time*1000')
+  # The order is right before the click too: first the time the click takes to arrive. Then until
+  # it is right, 5 s after the click at most: a slow runner's window server still had the main
+  # window in front 1.1 s after MDM had put the ten back.
+  sleep 1.5
+  while :; do
+    ms=$(perl -MTime::HiRes=time -e "printf '%.0f', time*1000 - $t0")
+    order=$(mine | tr '\n' ' ')
+    { [ "$order" = "$right" ] || [ "$ms" -ge 5000 ]; } && break
+    log "$ms ms after the click, front to back: $order(main $MAIN)"
+    sleep 0.2
+  done
+  log "the windows' order $ms ms after the click: $order(main $MAIN)"
   screen "$OUT/windows-many.png"
   mt windows "$PID" >"$OUT/windows-many.txt"
-  wn_is "$(mine | tr '\n' ' ')" "$(printf '%s\n%s\n' "$before" "$MAIN" | tr '\n' ' ')" "ten dialogs stay above the clicked main window, in their order"
-  # Late, or never: the order again, once a second.
-  for i in 1 2 3; do
-    sleep 1
-    log "$i s later, front to back: $(mine | tr '\n' ' ')(main $MAIN)"
-  done
+  wn_is "$order" "$right" "ten dialogs stay above the clicked main window, in their order"
   if mdm_exit; then check PASS "windows: /exit quit MDM with ten dialogs in $EXIT_SECONDS s"; else check FAIL "windows: /exit quit MDM with ten dialogs: $EXIT_SECONDS"; fi
   cp -R "$DATA/logs" "$OUT/logs-many" 2>/dev/null
   rm -rf "$DL"
