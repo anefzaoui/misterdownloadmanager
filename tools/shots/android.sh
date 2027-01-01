@@ -127,6 +127,21 @@ fresh_in() {
   sleep 12
 }
 
+# Home with nothing left to download ("Everything is downloaded"), whose card grows with its text
+# (#2736): in light and dark, and at Android's font size 1.3.
+home_done() {
+  show phone-tab:home 3
+  shot "$1-light-home-done"
+  night yes
+  shot "$1-dark-home-done"
+  night no
+  adb shell settings put system font_scale 1.3
+  sleep 4
+  shot "$1-light-font130-home-done"
+  adb shell settings put system font_scale 1.0
+  sleep 3
+}
+
 # The app fresh in language `$1`, and six downloads from the lab server: three finished, one
 # paused, two running.
 start_in() {
@@ -136,6 +151,7 @@ start_in() {
   send "$LAB/gen/6M/podcast-episode-142.mp3"
   send "$LAB/gen/3M/annual-report-2026.pdf"
   sleep 10
+  home_done "$1"
   send "$LAB/gen/700M/big-buck-bunny.mkv?rate=512K&max_conns=2"
   sleep 6
   send "$LAB/gen/1G/ubuntu-26.04-desktop-amd64.iso?rate=128K"
