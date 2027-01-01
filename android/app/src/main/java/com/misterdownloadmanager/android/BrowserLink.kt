@@ -155,6 +155,7 @@ object BrowserLink {
         i.putExtra(Motion.EXTRA, motion.name.lowercase(java.util.Locale.ROOT))
         if (context !is Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         staysClosed = false
+        later.execute { line.ask(app, false, "expected") }
         main.post {
             // The interface's reading direction picks the side a push comes from.
             context.startActivity(i, motion.options(context, words().optBoolean("__rtl", false)))

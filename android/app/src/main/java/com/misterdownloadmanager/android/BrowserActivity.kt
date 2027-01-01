@@ -921,23 +921,19 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
     /** What [PageLook] found of `w`'s page, on its own thread: what must be kept is written first, the page follows on the main one. */
     private fun decided(from: PageLook<PagePlace>, w: PageView, v: PageLook.Verdict) {
         Log.i(Browser.TAG, "page look: $v")
-        when (v) {
-            PageLook.Verdict.KEEP, PageLook.Verdict.HUNG -> Browser.foundDrawing(true)
-            PageLook.Verdict.NOT_HUNG -> Browser.foundDrawing(false)
-            else -> Unit
-        }
+        if (v == PageLook.Verdict.KEEP) Browser.foundDrawing()
         runOnUiThread {
-            if (v == PageLook.Verdict.KEEP || v == PageLook.Verdict.HUNG || v == PageLook.Verdict.NOT_HUNG) {
+            if (v == PageLook.Verdict.KEEP) {
                 BrowserTabs.drawAll(Browser.softwareDrawing)
                 if (look === from) tried = null
-                if (v == PageLook.Verdict.KEEP && !isDestroyed) {
+                if (!isDestroyed) {
                     snackbar(tr("Pages stayed black on this phone, so MDM now draws them without the graphics chip."), tr("Settings")) { settingsPage(push = true) }
                 }
                 Browser.changed()
             } else if (look === from) {
                 when (v) {
                     PageLook.Verdict.TRY -> { tried = w; w.software(true) }
-                    PageLook.Verdict.BACK, PageLook.Verdict.AGAIN -> { tried = null; w.software(Browser.softwareDrawing) }
+                    PageLook.Verdict.BACK, PageLook.Verdict.AGAIN, PageLook.Verdict.HUNG -> { tried = null; w.software(Browser.softwareDrawing) }
                     else -> Unit
                 }
             }

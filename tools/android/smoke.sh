@@ -706,37 +706,62 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then
   alive_runs() { notes | grep -qF alive.bin; }
   wait_for 30 alive_runs || fail "the download that should outlive the browser didn't start"
   app_before=$(app_pid)
-  adb logcat -c
-  ended() { adb logcat -d | grep -cF "the browser stood still and ends" || true; }
+  : > "$OUT/stand-still-log.txt"
+  # Each round has a log of its own, added to the evidence. The browser's own line alone (it ends
+  # with a colon, its stack under it): MDM's process says the end too.
+  ended() { adb logcat -d | grep -cE "the browser stood still and ends: *$" || true; }
+  hung() { adb logcat -d | grep -qE "test fault: the drawing thread .* hangs"; }
+  stood() { [ "$(ended)" -ge 1 ]; }
+  keep_round() {
+    adb logcat -d | tr -d '\r' | grep -E "mdm-browser|am_anr|ANR in|Displayed $PKG" | sed "s/^/$1: /" >> "$OUT/stand-still-log.txt" || true
+  }
   stop_drawing() { # the how manieth
+    adb logcat -c
     adb shell am start -n "$PKG/$ACTIVITY" --es "$TEST" "show:browser-fault-hang" > /dev/null
     sleep 2
     open_page "http://10.0.2.2:8090/gen/1K/stands-$1.html?html=1"
-    stood() { [ "$(ended)" -ge "$1" ]; }
-    wait_for 90 stood "$1" || {
+    wait_for 60 hung || {
+      shot "failed-fault-$1"
+      keep_round "$1"
+      tail -n 30 "$OUT/stand-still-log.txt"
+      fail "round $1 tests nothing: the fault never stopped the browser's drawing thread"
+    }
+    wait_for 60 stood || {
       shot "failed-stand-still-$1"
-      adb logcat -d | grep -E "mdm-browser|test fault" | tail -n 30 || true
+      keep_round "$1"
+      tail -n 30 "$OUT/stand-still-log.txt"
       fail "the browser's drawing thread stopped ($1), and it didn't end itself"
     }
   }
   for n in 1 2; do
+    # The second time on a dark phone, for its picture.
+    [ "$n" = 1 ] || adb shell cmd uimode night yes > /dev/null
     browser_before=$(browser_pid)
     stop_drawing "$n"
     opened_again() { browser_on && [ -n "$(browser_pid)" ] && [ "$(browser_pid)" != "$browser_before" ]; }
     wait_for 40 opened_again || { shot "failed-opened-again-$n"; fail "the browser wasn't opened again after it stood still ($n)"; }
+    sleep 2
     shot "10-browser-opened-again-$n"
+    # A hang doesn't turn the graphics chip off: the page it came back with is drawn with it.
+    drawn() { adb logcat -d --pid "$(browser_pid)" | grep -qF "a page drawn $1 the graphics chip"; }
+    wait_for 30 drawn with || { shot "failed-drawn-$n"; fail "the page wasn't drawn with the graphics chip after the browser was opened again ($n)"; }
     sleep 6
+    ! drawn without || fail "the browser turned the graphics chip off after it stood still ($n)"
     browser_on || fail "the browser didn't stay open after it was opened again ($n)"
     [ "$(app_pid)" = "$app_before" ] || fail "MDM's own process ended with its browser's ($n)"
+    [ "$(ended)" = 1 ] || fail "the browser ended $(ended) times in round $n, not once"
+    keep_round "$n"
   done
+  adb shell cmd uimode night no > /dev/null
   stop_drawing 3
   wait_for 30 app_on || { shot failed-stays-closed; fail "MDM's screen didn't come after the browser stood still a third time"; }
   sleep 10
   app_on || fail "the browser was opened again a third time: a loop"
   wait_for 20 view_there "Draw pages without the graphics chip" || { shot failed-stays-closed; fail "MDM didn't say why its browser stays closed"; }
   shot 10-browser-stays-closed
-  adb logcat -d | grep -E "mdm-browser|test fault" > "$OUT/stand-still-log.txt" || true
-  [ "$(ended)" = 3 ] || fail "the browser ended $(ended) times, not 3"
+  [ "$(ended)" = 1 ] || fail "the browser ended $(ended) times in round 3, not once"
+  keep_round 3
+  grep -E "hangs|stands still|stood still|opened again|stays closed|Displayed|page drawn|ANR in" "$OUT/stand-still-log.txt" || true
   adb shell input keyevent KEYCODE_BACK
   alive_done() { in_downloads alive.bin; }
   wait_for 300 alive_done || fail "the download didn't outlive the browser"

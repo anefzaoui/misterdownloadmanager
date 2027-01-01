@@ -21,6 +21,7 @@ class BrowserLine : LineProvider() {
             "clearHistory" -> Browser.History.clear()
             "prepare" -> main.post { BrowserStart.prepare(context) }
             "fault" -> main.post { DrawFault.set(first) }
+            "expected" -> BrowserWatch.expected()
             "waiting" -> return AppLink.takeWaiting()
             "end" -> BrowserWatch.endUnseen()
             "cookies" -> return cookies(context, first)

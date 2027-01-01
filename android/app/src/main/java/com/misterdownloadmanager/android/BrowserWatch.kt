@@ -26,17 +26,45 @@ object BrowserWatch {
     }
     private var looking: ScheduledFuture<*>? = null
 
+    /** The browser's screen is in front of the person. */
     @Volatile
-    private var inFront = false
+    var inFront = false
+        private set
 
+    /** How many times it came there ([DrawFault]). */
+    @Volatile
+    var fronts = 0
+        private set
+
+    @Synchronized
     fun cameToFront() {
         inFront = true
+        fronts++
+        watch()
+    }
+
+    /**
+     * MDM opens the browser, whose process runs already ([BrowserLink]). It may have stopped while
+     * it left the front, with nobody watching; its screen would then never come. Watched from now
+     * on, until its main thread answers.
+     */
+    @Synchronized
+    fun expected() {
+        if (!inFront) watch()
+    }
+
+    private fun watch() {
         rule.cameToFront(SystemClock.uptimeMillis())
         if (looking == null) looking = clock.scheduleWithFixedDelay(Runnable { look() }, 1, 1, TimeUnit.SECONDS)
     }
 
+    @Synchronized
     fun wentAway() {
         inFront = false
+        stop()
+    }
+
+    private fun stop() {
         rule.wentAway()
         looking?.cancel(false)
         looking = null
@@ -46,7 +74,7 @@ object BrowserWatch {
         try {
             when (rule.look(SystemClock.uptimeMillis())) {
                 StandStill.Step.NOTHING -> {}
-                StandStill.Step.ASK -> main.post { rule.answered() }
+                StandStill.Step.ASK -> main.post { answered() }
                 StandStill.Step.SAVE -> {
                     Log.w(Browser.TAG, "the browser stands still; its tabs are kept")
                     atMost(1500) { keep() }
@@ -57,6 +85,12 @@ object BrowserWatch {
         } catch (e: Exception) {
             Log.w(Browser.TAG, "the browser's watch", e)
         }
+    }
+
+    @Synchronized
+    private fun answered() {
+        // Only expected, and it lives: its screen watches from when it is there.
+        if (inFront) rule.answered() else stop()
     }
 
     private fun end() {

@@ -151,16 +151,12 @@ object Browser {
     }
 
     /**
-     * MDM found that this phone leaves pages black (`on`), or that it was wrong. Written before it
-     * returns, never on the main thread: the app may hang and be closed the next moment (#3694).
+     * MDM found that this phone leaves pages black. Written before it returns, never on the main
+     * thread: the browser may hang and be ended the next moment (#3694).
      */
-    fun foundDrawing(on: Boolean) {
+    fun foundDrawing() {
         synchronized(drawingLock) {
-            // Taking it back takes back MDM's own choice, never one the person made meanwhile.
-            if (!on && !softwareFound) return
-            val e = prefs.edit()
-            if (on) e.putString("drawing", DrawChoice.found(drawingVersion)) else e.remove("drawing")
-            e.commit()
+            prefs.edit().putString("drawing", DrawChoice.found(drawingVersion)).commit()
         }
     }
 
