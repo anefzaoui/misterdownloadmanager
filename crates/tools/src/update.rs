@@ -1224,10 +1224,11 @@ Connection: close
         }
     }
 
-    /// The Linux names looked for first are the ones tools/installer/build-linux.sh gives its
-    /// files ("$name" plus the extension), so a release and Update now agree.
+    /// The Linux names looked for first are the ones the build scripts give their files
+    /// ("$name" plus the extension, and build-appimage.sh's OUTNAME for the AppImage), so a
+    /// release and Update now agree.
     #[test]
-    fn the_linux_names_are_build_linux_sh_s() {
+    fn the_linux_names_are_the_build_scripts_s() {
         let script = include_str!("../../../tools/installer/build-linux.sh").replace("\r\n", "\n");
         assert!(
             script.contains("\nname=\"MisterDownloadManager-$version-linux-$arch\"\n"),
@@ -1245,16 +1246,25 @@ Connection: close
                 "build-linux.sh builds no {machine}"
             );
         }
+        for ext in [".tar.gz", ".deb", ".rpm"] {
+            assert!(
+                script.contains(&format!("\"$dist/$name{ext}\"")),
+                "build-linux.sh makes no {ext}"
+            );
+        }
+        // The AppImage comes from the tar.gz's folder, in an Arch container (release.yml).
+        let image =
+            include_str!("../../../tools/installer/build-appimage.sh").replace("\r\n", "\n");
+        assert!(
+            image.contains("OUTNAME=\"MisterDownloadManager-$VERSION-linux-$FILE_ARCH.AppImage\""),
+            "build-appimage.sh names its AppImage differently"
+        );
         for (install, ext) in [
             (Install::TarGz, ".tar.gz"),
             (Install::AppImage, ".AppImage"),
             (Install::Deb, ".deb"),
             (Install::Rpm, ".rpm"),
         ] {
-            assert!(
-                script.contains(&format!("\"$dist/$name{ext}\"")),
-                "build-linux.sh makes no {ext}"
-            );
             assert_eq!(
                 install.assets_on(Some(Arch::X64), "1.0.0")[0],
                 format!("MisterDownloadManager-1.0.0-linux-x86_64{ext}")
