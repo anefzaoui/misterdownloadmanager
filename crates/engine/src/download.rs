@@ -11654,7 +11654,12 @@ pub(crate) fn parse_content_range(h: &HeaderMap) -> Result<(u64, u64, Option<u64
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let bad = || Error::BadRange(raw.to_owned());
-    let rest = raw.strip_prefix("bytes ").ok_or_else(bad)?;
+    // Range unit names are case-insensitive (RFC 9110 §14.1), including in the
+    // last-byte check for a download without a length (#2222).
+    let (unit, rest) = raw.split_once(' ').ok_or_else(bad)?;
+    if !unit.eq_ignore_ascii_case("bytes") {
+        return Err(bad());
+    }
     let (range, total) = rest.split_once('/').ok_or_else(bad)?;
     let (a, b) = range.split_once('-').ok_or_else(bad)?;
     let a = a.trim().parse().map_err(|_| bad())?;
@@ -12746,6 +12751,24 @@ mod end_check_tests {
             end_says(1000, &first, part, &HeaderMap::new()),
             EndSays::Unknown
         );
+    }
+
+    #[test]
+    fn the_end_check_recognizes_byte_ranges_in_any_case() {
+        let first = HeaderMap::new();
+        for (range, expected) in [
+            ("Bytes 999-1999/2000", EndSays::Short(Some(2000))),
+            ("BYTES 999-1500/*", EndSays::Short(None)),
+            ("bYtEs 999-999/1000", EndSays::Whole),
+            ("items 999-1999/2000", EndSays::Unknown),
+        ] {
+            let reply = h(&[("content-range", range)]);
+            assert_eq!(
+                end_says(1000, &first, StatusCode::PARTIAL_CONTENT, &reply),
+                expected,
+                "{range}"
+            );
+        }
     }
 
     #[test]
