@@ -14846,11 +14846,14 @@ impl App {
 
     /// Scheduler times, then start what running queues allow (notes/ENGINE.md §5).
     fn tick_queues(&mut self) {
-        use chrono::{Datelike, Timelike};
         // The local time with the offset the clock's thread keeps: asking Windows here held the
         // window for 8 s (#536). Until its first answer, schedules wait.
-        if let Some(local) = crate::clock::now_known() {
-            let now = local.naive_local();
+        self.tick_queues_at(crate::clock::now_known().map(|t| t.naive_local()));
+    }
+
+    fn tick_queues_at(&mut self, local: Option<chrono::NaiveDateTime>) {
+        use chrono::{Datelike, Timelike};
+        if let Some(now) = local {
             let prev = self.clock.replace(now).unwrap_or(now);
             // Only a date that moved forward is midnight crossed: a clock that went back (summer
             // time's fall-back, an NTP step, the user setting it, to the day before as well) is
@@ -14860,22 +14863,33 @@ impl App {
                 prev.num_seconds_from_midnight(),
                 now.num_seconds_from_midnight(),
             );
+            // After a whole day every time of day has passed, even if the clock face
+            // shows the very same time as before.
+            let full_day = now - prev >= chrono::Duration::days(1);
+            let crossed = |t| full_day || queue::crossed(t, prev_s, now_s, moved);
             let weekday = now.weekday().num_days_from_sunday() as usize;
             let date = (now.year(), now.month(), now.day());
             for q in 0..self.queues.len() {
                 let sch = self.queues[q].schedule.clone();
+                // The last stop crossed was today or yesterday. Only a start strictly
+                // after it counts: yesterday's stop mustn't cancel this morning's start.
+                let stop = sch.stop_at.filter(|&t| crossed(t)).and_then(|(h, m, s)| {
+                    let at = now.date().and_hms_opt(h.into(), m.into(), s.into())?;
+                    if at > now {
+                        at.checked_sub_days(chrono::Days::new(1))
+                    } else {
+                        Some(at)
+                    }
+                });
                 if let Some(t) = sch.start_at
                     && sch.starts_on(date, weekday)
-                    && queue::crossed(t, prev_s, now_s, moved)
+                    && crossed(t)
                     // Yesterday's 23:00, slept through, is not today's, which is still to come.
-                    && crate::wake::next_start(&sch, prev).is_some_and(|at| at <= now)
+                    && crate::wake::next_start(&sch, stop.unwrap_or(prev)).is_some_and(|at| at <= now)
                 {
                     self.queues[q].running = true;
                     self.queues[q].launch_run = None;
-                }
-                if let Some(t) = sch.stop_at
-                    && queue::crossed(t, prev_s, now_s, moved)
-                {
+                } else if stop.is_some() {
                     self.stop_queue(q);
                 }
             }
@@ -29824,6 +29838,86 @@ mod live_save_tests {
         };
         assert!(!runs(now + minutes(20), true), "started before its time");
         assert!(runs(now - minutes(20), false), "slept through");
+    }
+
+    fn queue_after_sleep(
+        schedule: queue::Schedule,
+        before: chrono::NaiveDateTime,
+        after: chrono::NaiveDateTime,
+        running: bool,
+    ) -> bool {
+        let mut waiting = Item::new(
+            1,
+            "http://127.0.0.1:9/file.bin".parse().unwrap(),
+            PathBuf::from("file.bin"),
+            Category::General,
+        );
+        waiting.status = Status::Queued;
+        let mut app = super::start_disk_tests::app_with(vec![waiting]);
+        // Exercise the scheduler all the way to Start, held by the download limit.
+        app.settings.limits_on = true;
+        app.quota.blocked = true;
+        app.queues[0].items = vec![1];
+        app.queues[0].schedule = schedule;
+        app.queues[0].running = running;
+        app.scheduler_since(before);
+        app.tick_queues_at(Some(after));
+        assert_eq!(app.quota.held.contains(&1), app.queues[0].running);
+        app.queues[0].running
+    }
+
+    /// When both times have passed, it is the last one that decides (#3043).
+    #[test]
+    fn queue_wake_follows_the_last_time_crossed() {
+        let at = |day, hour| {
+            chrono::NaiveDate::from_ymd_opt(2026, 12, day)
+                .unwrap()
+                .and_hms_opt(hour, 0, 0)
+                .unwrap()
+        };
+        for (before, after, start, stop, want) in [
+            (at(1, 21), at(2, 9), 8, 22, true),
+            (at(1, 21), at(2, 9), 22, 8, false),
+            (at(2, 7), at(2, 23), 22, 8, true),
+            (at(2, 7), at(2, 23), 8, 22, false),
+            (at(1, 20), at(2, 0), 0, 21, true),
+            (at(1, 20), at(2, 0), 21, 0, false),
+            (at(1, 20), at(2, 0), 0, 0, false),
+            (at(1, 9), at(4, 10), 8, 22, true),
+            (at(1, 9), at(4, 10), 22, 8, false),
+        ] {
+            let schedule = queue::Schedule {
+                start_at: Some((start, 0, 0)),
+                stop_at: Some((stop, 0, 0)),
+                ..Default::default()
+            };
+            assert_eq!(
+                queue_after_sleep(schedule, before, after, !want),
+                want,
+                "{before} to {after}, start {start}, stop {stop}"
+            );
+        }
+    }
+
+    #[test]
+    fn queue_wake_respects_the_date_and_ignores_a_clock_going_back() {
+        let tue = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+        let before = tue.and_hms_opt(21, 0, 0).unwrap();
+        let after = before + chrono::Duration::hours(12);
+        let mut schedule = queue::Schedule {
+            start_at: Some((8, 0, 0)),
+            stop_at: Some((22, 0, 0)),
+            ..Default::default()
+        };
+        schedule.days[3] = false; // Wednesday is unticked.
+        assert!(!queue_after_sleep(schedule.clone(), before, after, true));
+        schedule.once = Some((2026, 12, 2));
+        assert!(!queue_after_sleep(schedule.clone(), after, before, false));
+        assert!(queue_after_sleep(schedule.clone(), after, before, true));
+        schedule.start_at = Some((23, 0, 0)); // Tonight, not last night.
+        assert!(!queue_after_sleep(schedule.clone(), before, after, true));
+        schedule.start_at = Some((8, 0, 0));
+        assert!(queue_after_sleep(schedule, before, after, false));
     }
 
     /// A live stream a stop began to save, whose saving failed (its recording left as it was), is

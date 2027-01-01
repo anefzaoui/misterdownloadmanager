@@ -60,6 +60,8 @@ To set a time, click a part of it (hours, minutes, seconds) and use the arrows, 
 
 MDM has to be running for a schedule to fire. It can sit in the tray: closing the main window doesn't quit it.
 
+If the computer sleeps through both times, the later one decides whether the queue runs. For example, a daily queue that runs from 8 AM to 10 PM starts when the computer wakes at 9 AM, even if it slept through last night's stop. If both times are the same, the queue stops.
+
 ## Wake the computer to run a queue
 
 Tick **Wake the computer to run this queue**, under the start time, and a computer that is asleep at the start time is woken for it. It needs **Start download at**.
