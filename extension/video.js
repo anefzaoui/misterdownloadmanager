@@ -174,7 +174,7 @@
         }
         // Only the main player owns a watch page's address and video-id. Its recommendations
         // share the page and even ytd-watch-flexy, but each has its own card (#3877).
-        const preview = watchPreview(v, url);
+        const preview = youtubePreview(v, url);
         if (!preview) {
           const own = watch(url.searchParams.get("v"));
           if (own && url.pathname.startsWith("/watch")) return own;
@@ -215,14 +215,16 @@
   const isRecommendation = (node) =>
     node.localName === "ytd-compact-video-renderer" || node.localName === "yt-lockup-view-model";
 
-  function watchPreview(v, url) {
-    if (url.pathname !== "/watch" || siteName(url.hostname) !== "youtube.com") return false;
+  // A preview's player stops when the pointer moves to the button (#1271). On the
+  // home page and in search results, #movie_player can still name the last video watched.
+  function youtubePreview(v, url) {
+    if (siteName(url.hostname) !== "youtube.com" || /^\/(?:embed|shorts|live|v)\//.test(url.pathname)) return false;
     const main = document.querySelector("#movie_player");
     for (let node = v; node; node = upFrom(node)) {
       if (node === main) return false;
       if (isRecommendation(node) || node.getAttribute?.("id") === "inline-preview-player") return true;
     }
-    return Boolean(main);
+    return url.pathname === "/watch" && Boolean(main);
   }
 
   // ---- the qualities: the app looks the video up (yt-dlp), the user picks one here ------------
@@ -2965,7 +2967,7 @@ button:focus-visible { outline: none; }
     // nothing the page itself plays or wrote is it.
     const embed = Boolean(embeddedYouTube(v));
     // A short clip played on hover is not the full video the card links to (#3877).
-    const preview = !embed && watchPreview(v, location);
+    const preview = !embed && youtubePreview(v, location);
     return {
       drm: Boolean(m.mediaKeys),
       src: post || preview ? "" : file,

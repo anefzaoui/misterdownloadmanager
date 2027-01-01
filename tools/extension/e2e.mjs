@@ -5259,7 +5259,7 @@ const CASES = {
 <style>body{margin:0;font:14px sans-serif}#player{display:none}.card{position:absolute;left:120px;top:100px;width:480px}
 .thumb{display:block;position:relative;width:480px;height:270px;border-radius:12px;overflow:hidden;background:linear-gradient(135deg,#3b6ea5,#a7c7e7)}
 .preview{position:absolute;inset:0}.preview.off{display:none}video{display:block;width:100%;height:100%;background:#0b1e33}</style>
-<div id="player"><div id="movie_player" class="html5-video-player"><video></video></div></div>
+<div id="player"><div id="movie_player" video-id="${WATCHED}" class="html5-video-player"><video></video></div></div>
 <div class="card"><a class="thumb" href="/watch?v=${PREVIEW}"><div class="preview off"><div id="inline-preview-player" class="html5-video-player"><video muted></video></div></div></a>
 <p><a href="/watch?v=${PREVIEW}">A test clip</a></p></div>
 <script>

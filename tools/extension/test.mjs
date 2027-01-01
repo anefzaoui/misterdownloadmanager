@@ -3645,6 +3645,31 @@ function samplePage(html) {
   return { document: doc, page, videos: [...all(doc)].filter((e) => e.localName === "video") };
 }
 
+// #1271: when the preview stops on the way to the button, its card is the fallback.
+// The last video watched may still be in the hidden player or the miniplayer.
+{
+  const { document, videos } = samplePage(`
+    <meta name="mdm-page" content="https://www.youtube.com/">
+    <ytd-miniplayer><div id="movie_player" video-id="mdmWatched1"><video></video></div></ytd-miniplayer>
+    <a href="/watch?v=mdmPreview1"><div id="inline-preview-player"><video></video></div></a>
+    <yt-lockup-view-model><video></video><a href="/watch?v=mdmPreview2">Second video</a></yt-lockup-view-model>
+    <yt-lockup-view-model><video></video></yt-lockup-view-model>`);
+  const page = new URL("https://www.youtube.com/");
+  const resolve = videoPageOn(page, document);
+  for (const path of ["/", "/results?search_query=sample", "/@channel/videos"]) {
+    page.href = new URL(path, page).href;
+    assert.equal(resolve(videos[1]), "https://www.youtube.com/watch?v=mdmPreview1", path);
+    assert.equal(resolve(videos[2]), "https://www.youtube.com/watch?v=mdmPreview2", path);
+    assert.equal(resolve(videos[3]), null, path);
+    assert.equal(resolve(videos[0]), "https://www.youtube.com/watch?v=mdmWatched1", path);
+  }
+  page.href = "https://www.youtube.com/watch?v=mdmWatched2";
+  assert.equal(resolve(videos[0]), page.href, "the main player after navigation");
+  page.href = "https://www.youtube.com/shorts/mdmWatched3";
+  assert.equal(resolve(videos[0]), "https://www.youtube.com/watch?v=mdmWatched3");
+  ok("#1271: YouTube's preview cards and the player watched last keep their own addresses");
+}
+
 // #3877: the main video and every preview on one watch page need separate look-ups,
 // including with a playlist. An unnamed card must not pick up the next one's link.
 {
