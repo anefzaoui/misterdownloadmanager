@@ -730,7 +730,7 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then
   hung() { adb logcat -d | grep -E "test fault: the drawing thread .* hangs" > /dev/null; }
   stood() { [ "$(ended)" -ge 1 ]; }
   keep_round() {
-    adb logcat -d | tr -d '\r' | grep -E "mdm-browser|am_anr|ANR in|Displayed $PKG" | sed "s/^/$1: /" >> "$OUT/stand-still-log.txt" || true
+    adb logcat -d | tr -d '\r' | grep -E "mdm-browser|am_anr|ANR in|Killing [0-9]+:$PKG|Displayed $PKG" | sed "s/^/$1: /" >> "$OUT/stand-still-log.txt" || true
   }
   stop_drawing() { # the how manieth
     adb logcat -c
@@ -789,10 +789,11 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then
   wait_for 30 browser_on || fail "the browser doesn't open any more after it stayed closed"
   echo "the browser stood still three times: ended each time, opened again twice, then closed with the reason; MDM $app_before and its download went on"
 
-  # It stops as it leaves the front, where nothing watches it: nobody waits for it there. Once the
+  # It stops once it has left the front, where nothing watches it: nobody waits for it there. (One
+  # that stops before it let go of the keys, Android ends after 5 s: "bg anr".) Once the
   # person asks for it, its screen would never come, so it is watched from then on
   # (BrowserWatch.expected) and ends all the same.
-  echo "== the browser stops as it leaves the front: it ends once it is asked for"
+  echo "== the browser stops behind MDM's screen: it ends once it is asked for"
   adb shell input keyevent KEYCODE_HOME
   adb shell am force-stop "$PKG" # MDM forgets the three times before
   adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
@@ -815,7 +816,7 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then
   wait_for 30 drawn_now || { shot failed-behind; keep_round behind; fail "the browser opened again draws no page"; }
   shot 10-browser-stopped-behind
   keep_round behind
-  grep -E "^behind: .*(hangs|stands still|stood still|opened again|Displayed|ANR in)" "$OUT/stand-still-log.txt" || true
+  grep -E "^behind: .*(hangs|stands still|stood still|opened again|Displayed|ANR in|Killing)" "$OUT/stand-still-log.txt" || true
   echo "the browser that stopped behind MDM's screen was left alone for 20 s, ended once it was asked for, and was opened again"
 else
   echo "note: no stopped drawing thread before Android 14 (DrawFault)"

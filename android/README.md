@@ -285,9 +285,10 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   its main thread for 8 s in front of the person (16 s just after it came there), it keeps its tabs
   and ends itself. MDM opens it again at its tabs and says so; the third time within five minutes it
   stays closed, and MDM names the switch that may help, which only the person turns on. A browser
-  that stopped while it left the front is watched again once MDM opens it (the
-  smoke test acts it: `hang-behind` in `DrawFault.kt`). A drawing thread that
-  stops is noticed once the page next draws, not before.
+  that stopped behind MDM's screen is watched again once MDM opens it (the smoke test acts it:
+  `hang-behind` in `DrawFault.kt`); one that stopped before it had even let go of the keys, Android
+  ends by itself after 5 s, without a word. A drawing thread that stops is noticed once the page
+  next draws, not before.
 - **The tabs outlive the screen** (`BrowserTabs`): when MDM's
   own screen comes in front, or Android makes the screen again, the next one takes the same
   pages. If Android ended both processes, the app starts first and opens the browser again with

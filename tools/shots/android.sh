@@ -107,7 +107,7 @@ print(next((c[2] for c in rows if len(c) == 3 and c[0] == "" and c[1] == english
 # why it stays closed, in dark and light. In an app started anew, which counts the times from 0.
 CLOSED_TEXT="The browser stopped responding several times, so MDM closed it. Your downloads go on. If it happens again, turn on \"Draw pages without the graphics chip\" in the browser's settings."
 stands_still() {
-  local lang=$1 n m text switch
+  local lang=$1 n m text switch settings_x ok_x
   text=$(said "$lang" "$CLOSED_TEXT")
   switch=$(said "$lang" "Draw pages without the graphics chip")
   # The message names a switch: by the name it has in Settings.
@@ -135,6 +135,13 @@ stands_still() {
     else
       wait_for 40 view_there "$text" || fail "MDM didn't say why its browser stays closed ($lang, $n)"
       shot "$lang-$m-browser-stays-closed"
+      # It reads the way MDM does, whatever the phone's language: its first button is at the far end.
+      settings_x=$(view_at "$(said "$lang" Settings)" | cut -d" " -f1)
+      ok_x=$(view_at "$(said "$lang" OK)" | cut -d" " -f1)
+      case $lang in
+        ar) [ "$settings_x" -lt "$ok_x" ] || fail "the message of a browser that stays closed isn't right to left ($lang: $settings_x, $ok_x)" ;;
+        *) [ "$settings_x" -gt "$ok_x" ] || fail "the message of a browser that stays closed isn't left to right ($lang: $settings_x, $ok_x)" ;;
+      esac
       back
     fi
   done

@@ -23,7 +23,8 @@ import java.lang.ref.WeakReference
  * - `picture-silent`, `page-silent`: `black`, and the screen's picture or the page never answers.
  * - `hang`: Android's drawing thread stops for good at the first page drawn once the browser has come
  *   to the front again (Android 14 and later): never in the window that is leaving as this is set.
- * - `hang-behind`: the main thread stops for good as soon as the browser has left the front.
+ * - `hang-behind`: the main thread stops for good once the browser has left the front and its window
+ *   is gone. Any earlier, Android still waits for its answer to losing the keys, and ends it after 5 s.
  */
 internal object DrawFault {
     @Volatile
@@ -46,7 +47,8 @@ internal object DrawFault {
 
     /** On the main thread, from [set]. */
     private fun hangBehind() {
-        if (BrowserWatch.inFront) {
+        val there = BrowserTabs.all().mapNotNull { it.web }.any { it.hasWindowFocus() || it.windowVisibility == View.VISIBLE }
+        if (BrowserWatch.inFront || there) {
             main.postDelayed(::hangBehind, 50)
             return
         }

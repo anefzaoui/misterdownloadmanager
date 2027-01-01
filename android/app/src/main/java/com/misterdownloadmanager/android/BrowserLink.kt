@@ -265,10 +265,14 @@ object BrowserLink {
             .setMessage(tr(STAYS_CLOSED))
             .setPositiveButton(tr("Settings")) { _, _ -> call(activity, "settings", null, null) }
             .setNegativeButton(tr("OK"), null)
-            .show()
-            // MDM's reading direction, which needn't be the phone's (both can be set apart).
-            .window?.decorView?.layoutDirection =
-            if (w.optBoolean("__rtl", false)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+            .create().apply {
+                // MDM's reading direction, which needn't be the phone's (both can be set apart).
+                // Before it shows: a window that has none by then gets the phone's.
+                create()
+                window?.decorView?.layoutDirection =
+                    if (w.optBoolean("__rtl", false)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                show()
+            }
     }
 
     // In phonebrowser.rs's texts_json, word for word.
