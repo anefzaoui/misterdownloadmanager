@@ -9138,7 +9138,8 @@ const MP4 = (() => {
   vm.runInNewContext(readText("../../extension/popup-ui.js"), ctx);
   const AMO = "https://addons.mozilla.org/firefox/addon/mister-download-manager/";
   const CWS = "https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp";
-  const note = (installType, firefox) => JSON.parse(JSON.stringify(ctx.installNote({ installType }, firefox)));
+  const EDGE = "https://microsoftedge.microsoft.com/addons/detail/mister-download-manager/hboeebimpjfagammfmiepdadlgmoddag";
+  const note = (installType, firefox, edge) => JSON.parse(JSON.stringify(ctx.installNote({ installType }, firefox, edge)));
   assert.deepEqual(note("development", false), {
     text: "This copy was loaded by hand and won't update itself.",
     link: "Add it from the Chrome Web Store",
@@ -9149,6 +9150,12 @@ const MP4 = (() => {
     link: "Add it from addons.mozilla.org",
     href: AMO,
   });
+  assert.deepEqual(note("development", false, true), {
+    text: "This copy was loaded by hand and won't update itself.",
+    link: "Microsoft Edge Add-ons",
+    href: EDGE,
+  });
+  assert.equal(ctx.installNote({ installType: "sideload" }, false, true), null, "Edge's own, offered by MDM's setup");
   for (const type of ["normal", "admin", "sideload", "other", undefined]) {
     for (const firefox of [false, true]) assert.equal(ctx.installNote({ installType: type }, firefox), null, `${type}, firefox ${firefox}`);
   }
@@ -9156,24 +9163,26 @@ const MP4 = (() => {
   // The links are the ones the README and the website use.
   const readme = readText("../../README.md");
   const site = readText("../website/build.py");
-  assert.ok(readme.includes(AMO) && readme.includes(CWS), "the README's store links");
-  assert.ok(site.includes(`AMO = "${AMO}"`) && site.includes(`CWS = "${CWS}"`), "the website's store links");
+  assert.ok(readme.includes(AMO) && readme.includes(CWS) && readme.includes(EDGE), "the README's store links");
+  assert.ok(site.includes(`AMO = "${AMO}"`) && site.includes(`CWS = "${CWS}"`) && site.includes(`EDGE_ADDONS = "${EDGE}"`), "the website's store links");
 
   // popup.js' showInstall against a fake popup: what its line shows for each browser and answer.
   const popup = readText("../../extension/popup.js");
   const at = popup.indexOf("async function showInstall(");
   const body = popup.slice(at, popup.indexOf("\n}\n", at) + 2);
-  const shown = async ({ firefox, self, safari = false, management = true }) => {
+  const CHROME_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36";
+  const shown = async ({ firefox, self, safari = false, management = true, userAgent = CHROME_UA }) => {
     const els = Object.fromEntries(["by-hand", "by-hand-text", "by-hand-store"].map((id) => [id, { hidden: true, textContent: "", href: "" }]));
     const ext = {
       runtime: { getManifest: () => (safari ? { browser_specific_settings: { safari: {} } } : {}) },
       ...(management ? { management: { getSelf: () => (self instanceof Error ? Promise.reject(self) : Promise.resolve(self)) } } : {}),
     };
-    const run = new Function("ext", "firefox", "$", "installNote", `${body}\nreturn showInstall();`);
-    await run(ext, firefox, (id) => els[id], ctx.installNote);
+    const run = new Function("ext", "firefox", "$", "installNote", "navigator", `${body}\nreturn showInstall();`);
+    await run(ext, firefox, (id) => els[id], ctx.installNote, { userAgent });
     return els["by-hand"].hidden ? null : [els["by-hand-text"].textContent, els["by-hand-store"].textContent, els["by-hand-store"].href];
   };
   assert.deepEqual(await shown({ firefox: false, self: { installType: "development" } }), [en.popup_by_hand.message, en.popup_store_chrome.message, CWS]);
+  assert.deepEqual(await shown({ firefox: false, self: { installType: "development" }, userAgent: `${CHROME_UA} Edg/157.0.0.0` }), [en.popup_by_hand.message, "Microsoft Edge Add-ons", EDGE]);
   assert.deepEqual(await shown({ firefox: true, self: { installType: "development" } }), [en.popup_by_hand_firefox.message, en.popup_store_firefox.message, AMO]);
   for (const installType of ["normal", "admin", "sideload", "other"]) {
     assert.equal(await shown({ firefox: false, self: { installType } }), null, `Chromium ${installType}`);

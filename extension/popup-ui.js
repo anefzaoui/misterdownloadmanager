@@ -527,6 +527,8 @@ async function copyText(text) {
 // signed, stays after a restart and the browser keeps it up to date.
 const STORE_FIREFOX = "https://addons.mozilla.org/firefox/addon/mister-download-manager/";
 const STORE_CHROME = "https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp";
+const STORE_EDGE = "https://microsoftedge.microsoft.com/addons/detail/mister-download-manager/hboeebimpjfagammfmiepdadlgmoddag";
+const STORE_EDGE_NAME = "Microsoft Edge Add-ons"; // not translated: the store's name
 
 // What the popup says about how this copy was installed (#1613), from management.getSelf()'s
 // `installType` (it needs no "management" permission, in Chromium or Firefox). Only a copy loaded
@@ -535,10 +537,13 @@ const STORE_CHROME = "https://chromewebstore.google.com/detail/mister-download-m
 // browser's store; null for the rest: the store's copy ("normal"), a policy's ("admin"), one
 // another program installed ("sideload": MDM's setup has Chrome add the store's copy that way, and
 // it updates from the store), and "other" (nothing to tell about it). `firefox`: Firefox's family
-// (Zen, LibreWolf, Waterfox), the others take the Chrome Web Store's.
-function installNote(self, firefox) {
+// (Zen, LibreWolf, Waterfox); `edge`: Microsoft Edge, which has a store of its own; the others take
+// the Chrome Web Store's.
+function installNote(self, firefox, edge = false) {
   if (!self || self.installType !== "development") return null;
   return firefox
     ? { text: tx("popup_by_hand_firefox"), link: tx("popup_store_firefox"), href: STORE_FIREFOX }
-    : { text: tx("popup_by_hand"), link: tx("popup_store_chrome"), href: STORE_CHROME };
+    : edge
+      ? { text: tx("popup_by_hand"), link: STORE_EDGE_NAME, href: STORE_EDGE }
+      : { text: tx("popup_by_hand"), link: tx("popup_store_chrome"), href: STORE_CHROME };
 }
