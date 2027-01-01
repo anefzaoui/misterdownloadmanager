@@ -227,9 +227,24 @@ object Browser {
 
     /** The words again (the browser opening: the app's language may have changed). */
     fun loadTexts() {
+        // MDM has ended meanwhile, or is busy: the words it gave last stay.
+        setTexts(
+            AppLink.texts(first = !hasWords) {
+                setTexts(it)
+                onWords?.invoke()
+            } ?: return,
+        )
+    }
+
+    /** MDM gave its words, in this process. */
+    val hasWords: Boolean get() = texts.isNotEmpty()
+
+    /** The words came later than the screen waited for them. */
+    var onWords: (() -> Unit)? = null
+
+    private fun setTexts(json: String) {
         try {
-            // MDM has ended meanwhile: the words it gave last stay.
-            val o = JSONObject(AppLink.texts() ?: return)
+            val o = JSONObject(json)
             val m = HashMap<String, String>()
             for (k in o.keys()) if (!k.startsWith("__")) m[k] = o.getString(k)
             nightMode = when (o.optString("__look")) {

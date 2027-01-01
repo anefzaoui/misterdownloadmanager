@@ -43,10 +43,10 @@ class ClickNLoad private constructor(private val script: ScriptHandler) {
         }
 
         /**
-         * On for the pages `web` loads from here on, each post answered by `take` (null: nobody
-         * to take it). Null where WebView is too old for it: nothing changes for its pages.
+         * On for the pages `web` loads from here on, each post given to `take` with the
+         * way to answer the page, now or later. Null where WebView is too old for it: nothing changes for its pages.
          */
-        fun start(web: WebView, take: (path: String, body: String, origin: String) -> String?): ClickNLoad? {
+        fun start(web: WebView, take: (path: String, body: String, origin: String, answer: (String) -> Unit) -> Unit): ClickNLoad? {
             if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
                 !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
             ) {
@@ -57,7 +57,8 @@ class ClickNLoad private constructor(private val script: ScriptHandler) {
                 // A page can send bytes instead of text, whose `data` throws.
                 val text = if (message.type == WebMessageCompat.TYPE_STRING) message.data else null
                 val post = text?.let { read(it) }
-                if (post != null) reply.postMessage(post.id + " " + (take(post.path, post.body, origin.toString()) ?: "failed"))
+                // A page gone meanwhile gets nothing: WebView drops it.
+                if (post != null) take(post.path, post.body, origin.toString()) { reply.postMessage(post.id + " " + it) }
             }
             return ClickNLoad(WebViewCompat.addDocumentStartJavaScript(web, JS, setOf("*")))
         }

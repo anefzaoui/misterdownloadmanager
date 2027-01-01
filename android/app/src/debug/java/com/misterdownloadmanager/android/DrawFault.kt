@@ -21,6 +21,7 @@ import java.lang.ref.WeakReference
  * - `picture-silent`, `page-silent`: `black`, and the screen's picture or the page never answers.
  * - `hang`: Android's drawing thread stops for good at the first page drawn once the browser has come
  *   to the front again (Android 14 and later): never in the window that is leaving as this is set.
+ * - `app-busy`: in MDM's own process: for 30 s it answers nothing its browser asks ([AppLine]).
  */
 internal object DrawFault {
     @Volatile
@@ -32,6 +33,10 @@ internal object DrawFault {
 
     fun set(name: String) {
         Log.i(Browser.TAG, "test fault: $name")
+        if (name == "app-busy") {
+            busyUntil = android.os.SystemClock.uptimeMillis() + APP_BUSY_MS
+            return
+        }
         fault = if (name == "none") "" else name
         since = 0L
         fronts = BrowserWatch.fronts
@@ -67,6 +72,20 @@ internal object DrawFault {
     }
 
     private const val LATE_MS = 6_000L
+
+    @Volatile
+    private var busyUntil = 0L
+
+    /** Longer than [StandStill] gives a browser that has just come to the front. */
+    private const val APP_BUSY_MS = 30_000L
+
+    /** On the thread that answers `op` in MDM's process. */
+    fun holdAnswer(op: String) {
+        val left = busyUntil - android.os.SystemClock.uptimeMillis()
+        if (left <= 0) return
+        Log.i(Browser.TAG, "test fault: MDM's answer to $op comes in $left ms")
+        Thread.sleep(left) // sleep-ok: the busy MDM is the fault being tested
+    }
 
     fun pictureSilent() = fault == "picture-silent"
     fun pageSilent() = fault == "page-silent"

@@ -272,15 +272,39 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             t.web?.onResume()
             if (::root.isInitialized) lookAgain(t)
         }
-        // Back from Download video (opened here): what it added, with View.
+        // Opened again after it stood still, or back from Download video (opened here): said as MDM
+        // tells it, and what came while this screen was away.
         if (::snack.isInitialized) {
-            AppLink.openedAgain()?.let { snackbar(it, null, null) }
-            AppLink.notice()?.let { snackbar(it, tr("View")) { toApp("downloads") } }
+            Browser.onWords = onWords
+            wordsCame()
+            AppLink.sayings.screen = sayNext
+            sayNext()
+            AppLink.askNotices()
         }
+    }
+
+    /** What MDM had for the browser to say: one after the other. */
+    private val sayNext: () -> Unit = {
+        if (inFront && snack.visibility != View.VISIBLE) {
+            AppLink.sayings.next()?.let { s ->
+                if (s.view) snackbar(s.text, tr("View")) { toApp("downloads") } else snackbar(s.text, null, null)
+            }
+        }
+    }
+
+    /** The screen was built before MDM gave any words, as it was busy. */
+    private var wordless = false
+    private val onWords: () -> Unit = { wordsCame() }
+
+    private fun wordsCame() {
+        if (delegate.localNightMode != Browser.nightMode) delegate.localNightMode = Browser.nightMode
+        if (wordless && Browser.hasWords) rebuild()
     }
 
     override fun onPause() {
         inFront = false
+        if (AppLink.sayings.screen === sayNext) AppLink.sayings.screen = null
+        if (Browser.onWords === onWords) Browser.onWords = null
         BrowserWatch.wentAway()
         if (::root.isInitialized) {
             stopLooking()
@@ -308,8 +332,14 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // The phone turned dark or light, or its font size changed: the chrome is drawn again
-        // around the same pages.
+        rebuild()
+    }
+
+    /**
+     * The phone turned dark or light, its font size changed, or MDM's words came late: the chrome is
+     * drawn again around the same pages.
+     */
+    private fun rebuild() {
         val current = BrowserTabs.current
         BrowserTabs.all().forEach { it.detach(applicationContext) }
         k = Tokens(this)
@@ -325,6 +355,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
 
     private fun build() {
         barsHidden = false
+        wordless = !Browser.hasWords
         // As the app decides it (phone.rs): wider than tall, and 560 dp at least.
         wide = resources.configuration.let { it.screenWidthDp > it.screenHeightDp && it.screenWidthDp >= 560 }
         root = FrameLayout(this)
@@ -1689,8 +1720,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             snackbar(why, null, null)
             return
         }
-        val err = tab.handOver(url, userAgent, disposition, mime, length)
-        if (err != null) snackbar(err, null, null) else toMdm()
+        handed(tab.handOver(url, userAgent, disposition, mime, length))
     }
 
     /**
@@ -1746,13 +1776,21 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             .put("cookies", tab.cookies(url) ?: JSONObject.NULL)
             .put("user_agent", tab.userAgent())
             .put("private", tab.private)
-        val err = AppLink.send("download", json.toString())
-        if (err == null && AppLink.waits) {
+        fun became(sent: Sent) = when (sent) {
+            is Sent.Refused -> AppLink.sayings.add(Sayings.Saying(sent.why, view = false))
+            Sent.Went -> AppLink.sayings.add(Sayings.Saying(tr("Downloading {name}", "name" to name), view = true))
             // MDM had ended: its screen starts, and takes the download.
-            toMdm()
-            return
+            Sent.Waits -> if (inFront) toMdm() else Unit
+            // Said once MDM has answered.
+            Sent.UnderWay -> Unit
         }
-        if (err != null) snackbar(err, null, null) else snackbar(tr("Downloading {name}", "name" to name), tr("View")) { toApp("downloads") }
+        snack.visibility = View.GONE
+        became(AppLink.send("download", json.toString(), ::became))
+    }
+
+    /** MDM in front for what it was handed, or why it didn't take it. Busy, it has it still: said later if it doesn't take it. */
+    private fun handed(sent: Sent) {
+        if (sent is Sent.Refused) snackbar(sent.why, null, null) else toMdm()
     }
 
     /**
@@ -1768,8 +1806,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
             .put("cookies", t.cookies(stream ?: t.url) ?: JSONObject.NULL)
             .put("user_agent", t.userAgent())
             .put("private", t.private)
-        val err = AppLink.send("video", json.toString())
-        if (err != null) snackbar(err, null, null) else toMdm()
+        handed(AppLink.send("video", json.toString()))
     }
 
     /**
@@ -1777,11 +1814,19 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
      * grabber. Only from the page being looked at: one in another tab, or behind MDM's own
      * screen, can't bring anything up.
      */
-    override fun clickNLoad(tab: BrowserTab, path: String, body: String, origin: String): String {
-        if (tab !== BrowserTabs.current || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-            return "failed: not in front"
+    override fun clickNLoad(tab: BrowserTab, path: String, body: String, origin: String, answer: (String) -> Unit) {
+        fun seen() = tab === BrowserTabs.current && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        if (!seen()) return answer("failed: not in front")
+        AppLink.clickNLoad(path, body, origin, tab.private) {
+            val next = JSONObject(it)
+            answer(next.optString("reply"))
+            // Left meanwhile (MDM was busy): the links wait in MDM, which shows them on its own screen.
+            if (seen()) clickNLoadTaken(next)
         }
-        val next = JSONObject(AppLink.clickNLoad(path, body, origin, tab.private))
+    }
+
+    /** What the browser does once MDM has a page's links. */
+    private fun clickNLoadTaken(next: JSONObject) {
         if (next.optBoolean("show")) {
             toMdm()
         } else if (!next.isNull("say")) {
@@ -1791,7 +1836,6 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
                 toMdm()
             }
         }
-        return next.optString("reply")
     }
 
     /**
@@ -1834,7 +1878,10 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         snack.postDelayed(hideSnack, if (action != null) 6000 else 4000)
     }
 
-    private val hideSnack = Runnable { snack.visibility = View.GONE }
+    private val hideSnack = Runnable {
+        snack.visibility = View.GONE
+        sayNext()
+    }
 
     // ---- find in page ----
 

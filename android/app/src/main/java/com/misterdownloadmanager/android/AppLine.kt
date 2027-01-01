@@ -7,6 +7,7 @@ import java.io.File
 /** MDM's own process answering its browser's ([AppLink]). */
 class AppLine : LineProvider() {
     override fun answer(context: Context, op: String, a: List<String?>): String? {
+        DrawFault.holdAnswer(op)
         val first = a.getOrNull(0).orEmpty()
         when (op) {
             "figures" -> {

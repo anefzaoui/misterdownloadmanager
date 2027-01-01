@@ -11,8 +11,10 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** What one of MDM's processes got when it asked the other ([Line]). */
 sealed interface Answer {
@@ -126,3 +128,24 @@ internal fun <T> answerWithin(ms: Long, thread: ExecutorService, ask: () -> T?):
         null
     }
 }
+
+/**
+ * What `ask` gives on `thread`, or null when that takes longer than `ms`. Only the waiting is given
+ * up then, never the question: its answer goes to `late`, on `thread`. Each answer goes to one of
+ * the two, once.
+ */
+internal fun <T : Any> answerOrLate(ms: Long, thread: ExecutorService, ask: () -> T, late: (T) -> Unit): T? {
+    // Null while neither has happened: the answer, or that nobody waits any more.
+    val first = AtomicReference<Any?>(null)
+    val answered = CountDownLatch(1)
+    thread.execute {
+        val said = ask()
+        if (first.compareAndSet(null, said)) answered.countDown() else late(said)
+    }
+    answered.await(ms, TimeUnit.MILLISECONDS)
+    if (first.compareAndSet(null, GAVE_UP)) return null
+    @Suppress("UNCHECKED_CAST")
+    return first.get() as T
+}
+
+private val GAVE_UP = Any()

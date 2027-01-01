@@ -698,6 +698,43 @@ page_cookie_done() { in_downloads page-cookie.bin; }
 wait_for 60 page_cookie_done || { shot failed-page-cookie; fail "the download didn't get the page's cookie"; }
 echo "a cookie set in a page came with its download, from one process to the other"
 
+# MDM busy (#2736), acted by the debug build (DrawFault's `app-busy`): for 30 s it answers nothing its
+# browser asks, longer than the browser may stand still (16 s at most, BrowserWatch). The browser
+# opens all the same, goes on, and a page's download comes once MDM answers, and only once.
+echo "== MDM too busy to answer its browser: the browser goes on, and a page's download comes once"
+adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
+wait_for 20 app_on || fail "MDM's screen didn't come back after the page's download"
+browser_before=$(browser_pid)
+asked_times() { app_log | grep -cF "the browser: a page's download, asked about" || true; }
+asked_before=$(asked_times)
+adb logcat -c
+adb shell am start -n "$PKG/$ACTIVITY" --es "$TEST" "show:browser-fault-app-busy" > /dev/null
+busy_log() { adb logcat -d | grep -E "$1" > /dev/null; }
+busy_kept() { adb logcat -d | tr -d '\r' | grep -E "mdm-browser|am_anr|ANR in|Killing [0-9]+:$PKG|Displayed $PKG" > "$OUT/app-busy-log.txt" || true; }
+wait_for 20 busy_log "test fault: app-busy" || fail "MDM didn't get the fault"
+open_page "http://10.0.2.2:8090/gen/2M/app-busy.bin?as=app-busy.bin"
+wait_for 25 busy_log "test fault: MDM's answer to download comes in" \
+  || { shot failed-app-busy; busy_kept; fail "the browser didn't come as far as the page's download while MDM was busy"; }
+wait_for 10 busy_log "download: MDM is busy and hasn't answered yet" \
+  || { busy_kept; fail "the browser waited for the busy MDM"; }
+[ "$(asked_times)" = "$asked_before" ] || { busy_kept; fail "this tests nothing: MDM took the download while it was busy"; }
+asked_once_more() { [ "$(asked_times)" -gt "$asked_before" ]; }
+wait_for 60 asked_once_more || { shot failed-app-busy; busy_kept; fail "the download handed to the busy MDM never came"; }
+# Room for a second one, if there was one.
+sleep 8
+busy_kept
+[ "$(asked_times)" = "$((asked_before + 1))" ] || fail "the download handed to the busy MDM came $(($(asked_times) - asked_before)) times"
+[ "$(browser_pid)" = "$browser_before" ] || fail "the browser was ended while MDM was busy"
+! grep -E "the browser stood still and ends|ANR in $PKG" "$OUT/app-busy-log.txt" || fail "the browser stood still while MDM was busy"
+grep -E "test fault|is busy|answered late" "$OUT/app-busy-log.txt" || true
+wait_for 20 app_on || fail "MDM didn't come in front to ask about the download"
+sleep 4
+shot 10-app-busy
+tap_sheet_start
+app_busy_done() { in_downloads app-busy.bin; }
+wait_for 60 app_busy_done || { shot failed-app-busy; fail "the download handed to the busy MDM didn't finish"; }
+echo "MDM answered nothing for 30 s: its browser went on, and the page's download came once"
+
 # A graphics driver that stops inside a page (#2736), acted: Android's drawing thread stands for
 # good (DrawFault's `hang`, Android 14 and later). MDM and a running download go on, the browser
 # ends itself (BrowserWatch) and is opened again, and at the third time within minutes it stays closed.

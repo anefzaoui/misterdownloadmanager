@@ -178,8 +178,8 @@ object BrowserLink {
         if (!small && "tabs" in stored()) line.ask(app, true, "prepare")
     }
 
-    /** A test's fault in the browser's process ([DrawFault], debug builds only). */
-    fun fault(name: String) = tell("fault", name)
+    /** A test's fault in the browser's process, or `app-busy` in this one ([DrawFault], debug builds only). */
+    fun fault(name: String) = if (name == "app-busy") DrawFault.set(name) else tell("fault", name)
 
     /** MDM's screen is there: what the browser couldn't hand over while MDM had ended comes now. */
     fun screenStarted() = later.execute {

@@ -281,6 +281,10 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   writes `browser.xml`, the history and the compiled block lists; MDM's writes its list, settings
   and sign-ins, and reads `browser.xml` as text only (`BrowserFigures.kt`: Android's own reading of
   it may put an old backup back). Each process has its own copy of every static, Rust's too.
+  **MDM may be busy** when its browser asks, and the browser's main thread never waits for it for
+  long (the limits are in `AppLink.kt`, each with its reason): it gives up the waiting, never the
+  question, so a download handed over goes on its way once (`Handing.kt`). What MDM gives only once
+  (a message to show) and a page's Click'n'Load aren't waited for at all.
 - **When the browser stands still** (`BrowserWatch.kt`, `StandStill.kt`): with no sign of life from
   its main thread for 8 s in front of the person (16 s just after it came there), it keeps its tabs
   and ends itself. MDM opens it again at its tabs and says so; the third time within five minutes it

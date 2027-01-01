@@ -6,4 +6,5 @@ internal object DrawFault {
     fun draw(view: PageView, canvas: android.graphics.Canvas) = Unit
     fun pictureSilent() = false
     fun pageSilent() = false
+    fun holdAnswer(op: String) = Unit
 }

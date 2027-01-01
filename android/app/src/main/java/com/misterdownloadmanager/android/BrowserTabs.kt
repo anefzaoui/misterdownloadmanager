@@ -46,8 +46,8 @@ interface TabScreen {
     /** A link to another app, tapped in `tab`, opened there (or in `tab`, an address MDM itself would take): whether it went. */
     fun openOutside(tab: BrowserTab, url: String): Boolean
     fun closeTab(tab: BrowserTab)
-    /** A page's Click'n'Load post in `tab`: what the page is told. */
-    fun clickNLoad(tab: BrowserTab, path: String, body: String, origin: String): String
+    /** A page's Click'n'Load post in `tab`; `answer`: what the page is told, once. */
+    fun clickNLoad(tab: BrowserTab, path: String, body: String, origin: String, answer: (String) -> Unit)
 }
 
 /**
@@ -234,7 +234,9 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
             now.stop(w)
             clickNLoad = null
         } else {
-            clickNLoad = ClickNLoad.start(w) { path, body, origin -> screen?.clickNLoad(this, path, body, origin) }
+            clickNLoad = ClickNLoad.start(w) { path, body, origin, answer ->
+                screen?.clickNLoad(this, path, body, origin, answer) ?: answer("failed")
+            }
         }
     }
 
@@ -290,9 +292,9 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
 
     /**
      * A download the page started, to MDM, which asks about it in its Add a link sheet (the
-     * page's cookies and agent with it): null when it went, else why not.
+     * page's cookies and agent with it).
      */
-    fun handOver(address: String, userAgent: String?, disposition: String?, mime: String?, length: Long): String? =
+    fun handOver(address: String, userAgent: String?, disposition: String?, mime: String?, length: Long): Sent =
         AppLink.send(
             "download",
             JSONObject()
@@ -479,8 +481,8 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
             when (downloads.next(to != null)) {
                 PageDownloads.To.SCREEN -> to?.download(this, address, ua, disposition, mime, length)
                 PageDownloads.To.MDM -> {
-                    val why = handOver(address, ua, disposition, mime, length)
-                    Log.i(Browser.TAG, "a page's download with the browser closed: ${if (why == null) "to MDM" else "not taken"}")
+                    val sent = handOver(address, ua, disposition, mime, length)
+                    Log.i(Browser.TAG, "a page's download with the browser closed: ${if (sent is Sent.Refused) "not taken" else "to MDM"}")
                 }
                 PageDownloads.To.NOWHERE -> Log.w(Browser.TAG, "a page starts too many downloads with the browser closed: not taken")
             }
