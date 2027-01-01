@@ -23509,6 +23509,7 @@ impl App {
                 Outcome::Done(new) => {
                     let new = Settings::merge_changes(&self.settings, &d.from, &new);
                     let delete_stats = d.take_delete_stats();
+                    d.apply_forgotten_limits(&self.host_limits);
                     self.options = None;
                     let before = self.settings.clone();
                     self.apply_options(new);

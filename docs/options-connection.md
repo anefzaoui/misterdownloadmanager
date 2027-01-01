@@ -28,7 +28,9 @@ More isn't always faster: many servers allow only a few connections from one add
 2. Type the server's name (`downloads.example.com`) and its number of connections.
 3. Click **OK**.
 
-**Edit** and **Delete** change or remove the selected row. Rows marked **(auto)** are limits MDM learned by itself from servers that refused more connections; they can't be edited and fade away by themselves. An exception is also a site rule's number: it shows in [Site rules](#site-rules) too.
+**Edit** and **Delete** change or remove the selected row. An exception also sets the number of connections in [Site rules](#site-rules).
+
+Rows marked **(auto)** show limits MDM learned when a server refused more connections. Select one and choose **Edit** to save your own number, or **Delete** to let MDM try again. Click **OK** in Options to apply the change. Closing Options without saving keeps the learned limit. Automatic limits fade after ten minutes without another refusal. MDM can learn a limit again if the server keeps refusing connections.
 
 ![Options, Connection: the exceptions list, a server and its number of connections, with New, Edit and Delete](images/help/connection-exceptions.webp)
 *New gives a server its own number of connections.*

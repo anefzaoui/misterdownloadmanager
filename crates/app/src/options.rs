@@ -70,12 +70,19 @@ impl PanelSize {
     }
 }
 
+/// The row behind a visible exception. A manual entry can hide a learned one.
+#[derive(Clone, Copy)]
+enum ExceptionRow {
+    Manual(usize),
+    Learned(usize),
+}
+
 /// A small entry dialog opened from a page.
 enum Sub {
     /// Sites Logins → New / Edit: (row being edited, site/path, user, password).
     Login(Option<usize>, String, String, String),
     /// Connection → New / Edit exception: (row, server, number).
-    Exception(Option<usize>, String, String),
+    Exception(Option<ExceptionRow>, String, String),
     /// General → Download panels → Edit...: (the button over videos on, its size (#1278), its
     /// scale in percent (#1923), the sites it stays off, what Export / Import said).
     Panels(bool, PanelSize, u16, String, String),
@@ -433,6 +440,8 @@ pub struct OptionsDialog {
     delete_stats: bool,
     /// Connection caps the engine learned, shown as "(auto)" rows under Exceptions.
     learned: Vec<(String, u32)>,
+    /// Wait for Options' OK before forgetting these in the running engine.
+    forgotten: Vec<String>,
     /// 7-Zip's program (Archives: RAR goes through it): the one chosen there, else the one
     /// looked for when the window opens.
     seven_zip: Option<std::path::PathBuf>,
@@ -700,6 +709,7 @@ impl OptionsDialog {
             stats_ask: None,
             delete_stats: false,
             learned,
+            forgotten: Vec::new(),
             seven_zip: None,
             checking_7zip: None,
             not_7zip: false,
@@ -2837,33 +2847,46 @@ impl OptionsDialog {
             crate::i18n::t("Exceptions:"),
             LIGHT_TEXT(),
         );
-        // The user's exceptions, then the caps the engine learned (read-only "(auto)" rows).
-        let rows: Vec<Vec<String>> = self
+        // The user's exceptions, then the learned limits without a matching exception.
+        let (sources, rows): (Vec<_>, Vec<_>) = self
             .s
             .conn_exceptions
             .iter()
+            .enumerate()
             // A server's name reads left to right in every language (`*.example.com`).
-            .map(|(server, n)| vec![crate::i18n::ltr(server), n.to_string()])
+            .map(|(i, (server, n))| {
+                (
+                    ExceptionRow::Manual(i),
+                    vec![crate::i18n::ltr(server), n.to_string()],
+                )
+            })
             .chain(
                 self.learned
                     .iter()
-                    .filter(|(h, _)| {
+                    .enumerate()
+                    .filter(|(_, (h, _))| {
                         !self
                             .s
                             .conn_exceptions
                             .iter()
                             .any(|(s, _)| s.eq_ignore_ascii_case(h))
                     })
-                    .map(|(h, n)| {
+                    .map(|(i, (h, n))| {
                         // i18n: a number of connections the app learned by itself for a server
                         let auto = crate::i18n::t("{n} (auto)");
-                        vec![
-                            crate::i18n::ltr(h),
-                            crate::i18n::fmt(auto, &[("n", &crate::i18n::integer(u64::from(*n)))]),
-                        ]
+                        (
+                            ExceptionRow::Learned(i),
+                            vec![
+                                crate::i18n::ltr(h),
+                                crate::i18n::fmt(
+                                    auto,
+                                    &[("n", &crate::i18n::integer(u64::from(*n)))],
+                                ),
+                            ],
+                        )
                     }),
             )
-            .collect();
+            .unzip();
         // New, Delete and Edit: one width, as wide as the longest label in this language (#192),
         // the list ending 8 px before them (its Number column ends at 291).
         let (col_x, col_w) = winui::buttons_to_right(
@@ -2889,11 +2912,7 @@ impl OptionsDialog {
             true,
             "opt-exceptions",
         );
-        // Learned rows can't be edited or deleted (they fade by themselves).
-        let sel = self
-            .exc_rows
-            .selected
-            .filter(|i| *i < self.s.conn_exceptions.len());
+        let sel = self.exc_rows.selected.and_then(|i| sources.get(i).copied());
         let new = winui::button_light(
             ui,
             r(o, col_x, 186.0, col_w, 21.0),
@@ -2919,13 +2938,21 @@ impl OptionsDialog {
         if new {
             self.sub = Some(Sub::Exception(None, String::new(), "1".into()));
         }
-        if let Some(i) = sel {
+        if let Some(row) = sel {
             if del {
-                self.s.conn_exceptions.remove(i);
+                match row {
+                    ExceptionRow::Manual(i) => {
+                        self.s.conn_exceptions.remove(i);
+                    }
+                    ExceptionRow::Learned(i) => self.forget_limit(i),
+                }
                 self.exc_rows.selected = None;
             } else if edit || dbl {
-                let (server, n) = self.s.conn_exceptions[i].clone();
-                self.sub = Some(Sub::Exception(Some(i), server, n.to_string()));
+                let (server, n) = match row {
+                    ExceptionRow::Manual(i) => &self.s.conn_exceptions[i],
+                    ExceptionRow::Learned(i) => &self.learned[i],
+                };
+                self.sub = Some(Sub::Exception(Some(row), server.clone(), n.to_string()));
             }
         }
         self.retries_row(ui, o);
@@ -6398,10 +6425,7 @@ impl OptionsDialog {
                             server.trim().to_owned(),
                             number.parse().unwrap_or(1).clamp(1, limit),
                         );
-                        match row {
-                            Some(i) => self.s.conn_exceptions[i] = entry,
-                            None => self.s.conn_exceptions.push(entry),
-                        }
+                        self.save_exception(row, entry);
                     }
                     Outcome::Closed => {}
                 }
@@ -8145,6 +8169,29 @@ impl OptionsDialog {
         std::mem::take(&mut self.delete_stats)
     }
 
+    fn forget_limit(&mut self, i: usize) {
+        self.forgotten.push(self.learned.remove(i).0);
+    }
+
+    fn save_exception(&mut self, row: Option<ExceptionRow>, entry: (String, u32)) {
+        match row {
+            Some(ExceptionRow::Manual(i)) => self.s.conn_exceptions[i] = entry,
+            Some(ExceptionRow::Learned(i)) => {
+                self.forget_limit(i);
+                // The first match wins. Put this server ahead of broader wildcard rules.
+                self.s.conn_exceptions.insert(0, entry);
+                self.exc_rows.selected = Some(0);
+            }
+            None => self.s.conn_exceptions.push(entry),
+        }
+    }
+
+    pub fn apply_forgotten_limits(&self, limits: &mdm_engine::hosts::HostLimits) {
+        for host in &self.forgotten {
+            limits.forget(host);
+        }
+    }
+
     /// Whether the phone's list asked for the Helpers window since the last call.
     pub fn take_programs_asked(&mut self) -> bool {
         std::mem::take(&mut self.programs_asked)
@@ -9121,6 +9168,69 @@ fn snooze_line(ui: &mut Ui, p: &egui::Painter, o: Pos2, until: crate::finish::Un
 
 #[cfg(test)]
 mod tests {
+
+    /// #4055: the first learned limit is hidden by a manual exception. The next one
+    /// must still be the one that Edit and Delete act on.
+    #[test]
+    fn learned_limit_buttons_use_the_visible_server() {
+        let ctx = context();
+        let settings = Settings {
+            conn_exceptions: vec![("A.example.org".into(), 4)],
+            ..Settings::default()
+        };
+        let learned = vec![("a.example.org".into(), 2), ("b.example.org".into(), 1)];
+        let mut dlg = OptionsDialog::new(&settings, std::path::Path::new("."), learned);
+        dlg.exc_rows.selected = Some(1);
+        frame(&ctx, Vec::new(), |ui| dlg.connection(ui, Pos2::ZERO));
+        click(&ctx, pos2(355.0, 248.0), |ui| {
+            dlg.connection(ui, Pos2::ZERO)
+        });
+        assert!(matches!(
+            dlg.sub.take(),
+            Some(Sub::Exception(Some(_), server, n)) if server == "b.example.org" && n == "1"
+        ));
+        // Closing the editor without saving leaves that row available to delete.
+        click(&ctx, pos2(355.0, 222.0), |ui| {
+            dlg.connection(ui, Pos2::ZERO)
+        });
+        assert_eq!(dlg.learned, [("a.example.org".into(), 2)]);
+        assert_eq!(dlg.s.conn_exceptions, settings.conn_exceptions);
+        assert_eq!(dlg.exc_rows.selected, None);
+    }
+
+    #[test]
+    fn learned_limit_changes_wait_for_options_ok() {
+        let limits = mdm_engine::hosts::HostLimits::default();
+        for _ in 0..2 {
+            limits.refused("a.example.org", 1);
+            limits.refused("b.example.org", 2);
+            limits.refused("c.example.org", 3);
+        }
+        let settings = Settings {
+            conn_exceptions: vec![("*.example.org".into(), 4)],
+            ..Settings::default()
+        };
+        let open = || OptionsDialog::new(&settings, std::path::Path::new("."), limits.learned());
+        let mut cancelled = open();
+        cancelled.forget_limit(0);
+        drop(cancelled);
+        assert_eq!(limits.cap("a.example.org"), Some(1));
+
+        let mut dlg = open();
+        dlg.save_exception(Some(ExceptionRow::Learned(0)), ("a.example.org".into(), 8));
+        dlg.forget_limit(0); // b moved up after editing a.
+        let url = url::Url::parse("https://a.example.org/").unwrap();
+        assert_eq!(
+            mdm_ipc::siterules::for_url(&[], &dlg.s.conn_exceptions, &url).connections,
+            Some(8)
+        );
+        assert_eq!(limits.learned().len(), 3);
+        dlg.apply_forgotten_limits(&limits);
+        assert_eq!(limits.learned(), [("c.example.org".into(), 3)]);
+        // A new refusal alone is not enough to lower the limit again.
+        assert_eq!(limits.refused("a.example.org", 2), None);
+        assert_eq!(limits.refused("a.example.org", 2), Some(2));
+    }
 
     /// #1778: Site rules shows each rule with its exception's number, then the exceptions no
     /// rule has; written back, a rule that only sets a number is an exception alone, and the

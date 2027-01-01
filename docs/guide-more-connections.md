@@ -28,7 +28,7 @@ Some servers allow only a few connections from one address, or send faster with 
 2. Type the server's name (`*.example.com` covers its subdomains) and the number of connections.
 3. Click **OK**.
 
-Rows marked **(auto)** are limits MDM learned by itself from servers that refused more connections. They fade away by themselves.
+Rows marked **(auto)** are limits MDM learned from servers that refused more connections. They fade away by themselves. To try again sooner, select the row, click **Delete** and save with **OK**. Use **Edit** to set your own number for that server.
 
 **Site rules...** on the same page sets a site's number of connections together with its User-Agent, headers and proxy.
 

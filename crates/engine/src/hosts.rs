@@ -93,6 +93,11 @@ impl HostLimits {
         l.cap = l.cap.max(working);
     }
 
+    /// Start fresh for one server when the user removes or replaces its learned limit.
+    pub fn forget(&self, host: &str) {
+        self.hosts.lock().unwrap().remove(host);
+    }
+
     /// Everything learned, for display: (host, cap).
     pub fn learned(&self) -> Vec<(String, u32)> {
         let hosts = self.hosts.lock().unwrap();
