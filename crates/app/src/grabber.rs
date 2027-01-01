@@ -189,6 +189,8 @@ pub struct Link {
     page: bool,
     /// Reading it for its links (#705): asked (`Some`), and its answer once it came.
     read: Option<Read>,
+    /// Being read now: asked, its answer not taken yet.
+    reading: bool,
     /// Its files' category, worked out when its name comes or changes, and when the categories
     /// do (#1063: not for each link at each frame).
     category: Category,
@@ -599,6 +601,7 @@ impl Grabber {
                 check: None,
                 page: folder,
                 read: None,
+                reading: false,
             });
             settle.insert(pkg);
         }
@@ -860,11 +863,7 @@ impl Grabber {
     /// Web pages to read for their links now (#705), at most `READS` at once: the caller reads
     /// each ([`Grabber::reading`]) with the page's request.
     pub fn to_read(&self) -> Vec<(usize, Url, Imported)> {
-        let busy = self
-            .links
-            .iter()
-            .filter(|l| l.read.as_ref().is_some_and(|r| r.lock().unwrap().is_none()))
-            .count();
+        let busy = self.links.iter().filter(|l| l.reading).count();
         self.links
             .iter()
             .enumerate()
@@ -878,6 +877,7 @@ impl Grabber {
     pub fn reading(&mut self, i: usize, slot: Read) {
         if let Some(l) = self.links.get_mut(i) {
             l.read = Some(slot);
+            l.reading = true;
         }
     }
 
@@ -891,6 +891,7 @@ impl Grabber {
             let Some(read) = l.read.as_ref().and_then(|r| r.lock().unwrap().take()) else {
                 continue;
             };
+            l.reading = false;
             if !read.links.is_empty() || is_listing(&l.url) {
                 l.on = false;
             }
@@ -2706,6 +2707,30 @@ mod tests {
             .pkg;
         assert!(g.links.iter().filter(|l| l.pkg == pkg).count() == 2);
         assert!(g.source.contains("Pasted"));
+    }
+
+    /// Every page given is read, however many: `READS` at once, each one once.
+    #[test]
+    fn every_page_given_is_read_once() {
+        let mut g = grabber();
+        let page = |n| link(&format!("ftp://ftp.example.org/{n}/"), None);
+        g.add((0..5).map(page).collect(), "Pasted".into(), |_| false);
+        let (mut asked, mut under_way) = (Vec::new(), Vec::new());
+        for read in 0..5 {
+            for (i, ..) in g.to_read() {
+                let slot = Read::default();
+                g.reading(i, slot.clone());
+                asked.push(i);
+                under_way.push(slot);
+            }
+            assert_eq!(under_way.len(), READS.min(5 - read), "after {read} pages");
+            assert!(g.to_read().is_empty(), "no more while they are read");
+            // One of them answers (nothing to list), the other goes on.
+            *under_way.remove(0).lock().unwrap() = Some(Listed::default());
+            g.pages_read();
+        }
+        assert!(g.to_read().is_empty(), "no page is read again");
+        assert_eq!(asked, [0, 1, 2, 3, 4]);
     }
 
     /// #1774: an FTP folder given on its own is read without a look-up (it's no file), and a
