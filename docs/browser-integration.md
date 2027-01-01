@@ -18,6 +18,8 @@ Browser integration has two parts: a small helper program that the browser talks
 ![Add Mister Download Manager to your browser: each browser found, with a button to its store page](images/help/browser-offer.webp)
 *MDM's own window opens each browser's store page for you.*
 
+On Windows, if MDM is installed for everyone and you can't update a missing or outdated browser registration file in Program Files, setting up the helper for yourself saves a copy in your MDM data folder. Other users keep their own settings.
+
 ### Firefox
 
 Firefox 115 or later is needed. Firefox before 127 (ESR 115, on Windows 7 and 8.1) gives the add-on no access to web sites until you allow it: the toolbar button's popup then says so, and its **Allow on all sites** button asks Firefox for it once. Install the add-on from its page on addons.mozilla.org, [Mister Download Manager](https://addons.mozilla.org/firefox/addon/mister-download-manager/): click **Add to Firefox**. Firefox keeps it updated. To check its access to all websites in `about:addons`, or to let it run in private windows, see [Let the extension work on every site and in private windows](guide-browser-extension-permissions.md#firefox-all-sites). Zen and LibreWolf install it from the same page. (MDM's **Add Mister Download Manager to your browser** window opens that page for you.)

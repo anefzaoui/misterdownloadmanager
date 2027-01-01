@@ -36,8 +36,9 @@
 //!   in a `why` that would mark the browser as not connected.
 //! - `misterdownloadmanager-nmhost --register` / `--unregister`: writes / removes the host
 //!   manifests (Chromium's names the extension's origin, Firefox's its add-on ID). Windows: beside
-//!   this exe, with the per-user (HKCU) registry entries the browsers look up; with `--all-users`
-//!   (the installer, installing for everyone, elevated) under HKLM instead, where an entry in
+//!   this exe (in the user's data folder if denied), with the per-user (HKCU) registry entries
+//!   the browsers look up; with `--all-users` (the installer, installing for everyone, elevated)
+//!   under HKLM instead, where an entry in
 //!   its 32-bit view naming another manifest, which the browsers would read first, is removed
 //!   (#1688). Linux and macOS: in
 //!   each installed browser's own host folder (the app does it at every start, as there is no
@@ -1535,8 +1536,12 @@ fn firefox_manifest(program: &std::path::Path) -> serde_json::Value {
 /// renamed over it. Where that can't be (a folder closed to us with a file in it that isn't, a
 /// file mounted there), it is written in place.
 fn write_json(path: &std::path::Path, value: &serde_json::Value) -> Result<(), String> {
+    write_json_file(path, value).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn write_json_file(path: &std::path::Path, value: &serde_json::Value) -> io::Result<()> {
     use std::io::ErrorKind;
-    let bytes = serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?;
+    let bytes = serde_json::to_vec_pretty(value)?;
     remove_unfinished(path);
     if std::fs::read(path).is_ok_and(|now| now == bytes) {
         return Ok(());
@@ -1562,14 +1567,14 @@ fn write_json(path: &std::path::Path, value: &serde_json::Value) -> Result<(), S
         // No room, say: the file there keeps what it has.
         Err(e) => {
             let _ = std::fs::remove_file(&beside);
-            return Err(format!("{}: {e}", path.display()));
+            return Err(e);
         }
     };
     if !in_place {
         return Ok(());
     }
     let _ = std::fs::remove_file(&beside);
-    std::fs::write(path, &bytes).map_err(|e| format!("{}: {e}", path.display()))
+    std::fs::write(path, &bytes)
 }
 
 /// Where `path` leads when it is a link (one to a file that isn't there yet too), so that writing
@@ -1657,24 +1662,67 @@ fn our_caller(args: &[String]) -> bool {
         || args.get(1).is_some_and(|a| a == FIREFOX_ID)
 }
 
-/// Windows: the manifest beside this exe that a browser of `family` reads, written when it isn't
-/// already what it should be (an installation for everyone can't write there, and needn't).
+/// Windows: keep each copy's fallback separate. Repairing one browser must leave a working
+/// registration for another copy in another browser alone (#818).
 #[cfg(windows)]
-fn own_manifest(family: Family) -> Result<PathBuf, String> {
-    let program = this_program()?;
-    let (name, value) = match family {
-        Family::Chromium => (format!("{HOST_NAME}.json"), chromium_manifest(&program)),
-        Family::Gecko => (
-            format!("{HOST_NAME}.firefox.json"),
-            firefox_manifest(&program),
-        ),
+fn user_manifest(user: &std::path::Path, program: &std::path::Path, family: Family) -> PathBuf {
+    // FNV-1a, 64 bits: an update or an uninstall must still find the file made by an older
+    // build, even when Windows gives the program's path in another case.
+    let mut copy = 0xcbf2_9ce4_8422_2325_u64;
+    for b in program
+        .to_string_lossy()
+        .to_lowercase()
+        .replace('/', "\\")
+        .bytes()
+    {
+        copy ^= u64::from(b);
+        copy = copy.wrapping_mul(0x0100_0000_01b3);
+    }
+    user.join(format!("{copy:016x}.{}", manifest_name(family)))
+}
+
+#[cfg(windows)]
+fn manifest_name(family: Family) -> String {
+    match family {
+        Family::Chromium => format!("{HOST_NAME}.json"),
+        Family::Gecko => format!("{HOST_NAME}.firefox.json"),
+    }
+}
+
+/// Windows: prefer the installer's manifest. A user who can't update a missing or stale one
+/// in Program Files can register a private copy. HKLM must never point into a user's folder.
+#[cfg(windows)]
+fn manifest_for(
+    program: &std::path::Path,
+    family: Family,
+    view: RegView,
+    data_dir: impl FnOnce() -> Option<PathBuf>,
+) -> Result<PathBuf, String> {
+    let value = match family {
+        Family::Chromium => chromium_manifest(program),
+        Family::Gecko => firefox_manifest(program),
     };
-    let path = exe_dir()?.join(name);
+    let path = program.with_file_name(manifest_name(family));
     let current = std::fs::read(&path)
         .ok()
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
-    if current.as_ref() != Some(&value) {
-        write_json(&path, &value)?;
+    if current.as_ref() == Some(&value) {
+        return Ok(path);
+    }
+    if let Err(e) = write_json_file(&path, &value) {
+        if view == RegView::User
+            && matches!(
+                e.kind(),
+                io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem
+            )
+            && let Some(user) = data_dir()
+        {
+            let personal = user_manifest(&user, program, family);
+            std::fs::create_dir_all(&user).map_err(|e| format!("{}: {e}", user.display()))?;
+            write_json(&personal, &value)?;
+            return Ok(personal);
+        }
+        return Err(format!("{}: {e}", path.display()));
     }
     Ok(path)
 }
@@ -1753,7 +1801,7 @@ fn clear_32_bit(key: &str, manifest: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Windows: the manifests beside this exe, and the registry entries naming them, per user
+/// Windows: the manifests and the registry entries naming them, per user
 /// (HKCU) or for everyone (HKLM, where a 32-bit entry that would be read first is cleared).
 #[cfg(windows)]
 fn register(all_users: bool) -> Result<(), String> {
@@ -1764,11 +1812,17 @@ fn register(all_users: bool) -> Result<(), String> {
     } else {
         RegView::User
     };
+    let program = this_program()?;
+    let chromium = manifest_for(&program, Family::Chromium, view, mdm_ipc::data_dir)?;
+    let firefox = manifest_for(&program, Family::Gecko, view, mdm_ipc::data_dir)?;
     for (key, family) in WINDOWS_HOST_KEYS {
-        let manifest = own_manifest(family)?;
-        reg_point(view, key, &manifest)?;
+        let manifest = match family {
+            Family::Chromium => &chromium,
+            Family::Gecko => &firefox,
+        };
+        reg_point(view, key, manifest)?;
         if all_users {
-            clear_32_bit(key, &manifest)?;
+            clear_32_bit(key, manifest)?;
         }
     }
     // Chrome offers the store's extension once it is listed (never a placeholder ID).
@@ -1787,8 +1841,8 @@ fn register(all_users: bool) -> Result<(), String> {
     println!(
         "registered {HOST_NAME} for Chrome, Edge, Brave, Helium and the other Chromium browsers \
          ({}), and for Firefox, Zen and its other forks ({})",
-        own_manifest(Family::Chromium)?.display(),
-        own_manifest(Family::Gecko)?.display()
+        chromium.display(),
+        firefox.display()
     );
     Ok(())
 }
@@ -1817,7 +1871,8 @@ fn repair() -> Result<(), String> {
         match mdm_ipc::browsers::windows_repair(user.as_ref(), entries.machine()) {
             Repair::Keep => continue,
             Repair::Take => {
-                let manifest = own_manifest(family)?;
+                let manifest =
+                    manifest_for(&this_program()?, family, RegView::User, mdm_ipc::data_dir)?;
                 reg_point(RegView::User, key, &manifest)?;
                 match (user, entries.in_the_way()) {
                     (None, Some(read)) => println!(
@@ -1848,15 +1903,12 @@ fn unregister(all_users: bool) -> Result<(), String> {
     } else {
         RegView::User
     };
-    let dir = exe_dir()?;
+    let program = this_program()?;
     for (key, family) in WINDOWS_HOST_KEYS {
         let entry = format!(r"{key}\{HOST_NAME}");
         let _ = reg_remove(&reg_place(view, &entry));
         // #1688: and the computer's 32-bit one, when it names this copy's manifest.
-        let manifest = dir.join(match family {
-            Family::Chromium => format!("{HOST_NAME}.json"),
-            Family::Gecko => format!("{HOST_NAME}.firefox.json"),
-        });
+        let manifest = program.with_file_name(manifest_name(family));
         if all_users
             && reg_value(RegView::Machine32, key)
                 .is_some_and(|v| mdm_ipc::browsers::names_manifest(&v, &manifest))
@@ -1873,8 +1925,15 @@ fn unregister(all_users: bool) -> Result<(), String> {
         external,
         &format!(r"{CHROME_EXTERNAL_KEY}\{STORE_ID}"),
     ));
-    remove_manifest(&dir.join(format!("{HOST_NAME}.json")));
-    remove_manifest(&dir.join(format!("{HOST_NAME}.firefox.json")));
+    for family in [Family::Chromium, Family::Gecko] {
+        remove_manifest(&program.with_file_name(manifest_name(family)));
+        if !all_users
+            && mdm_ipc::portable_dir().is_none()
+            && let Some(user) = mdm_ipc::data_dir()
+        {
+            remove_manifest(&user_manifest(&user, &program, family));
+        }
+    }
     println!("unregistered {HOST_NAME}");
     Ok(())
 }
@@ -2123,6 +2182,75 @@ fn is_magnet(url: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn the_user_manifest_name_is_stable_across_updates() {
+        use std::path::Path;
+
+        let user = Path::new("profile");
+        for exe in [
+            r"C:\Program Files\MDM\host.exe",
+            "c:/program files/mdm/HOST.EXE",
+        ] {
+            assert_eq!(
+                user_manifest(user, Path::new(exe), Family::Chromium),
+                user.join(format!("a6bdb174abed2b85.{HOST_NAME}.json"))
+            );
+        }
+    }
+
+    /// #2730 (discussion 3726): an ordinary user updating a stale manifest in Program Files.
+    /// Only the test's own file is read-only. No browser or registry is involved.
+    #[cfg(windows)]
+    #[test]
+    fn a_read_only_manifest_can_be_repaired_for_the_user_only() {
+        use std::fs;
+
+        let root = std::env::temp_dir().join(format!("mdm-host-manifest-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let program = root.join("host.exe");
+        let user = root.join("profile");
+        for family in [Family::Chromium, Family::Gecko] {
+            let place = |view| manifest_for(&program, family, view, || Some(user.clone()));
+            let path = place(RegView::User).unwrap();
+            assert_eq!(path.parent(), Some(root.as_path()));
+            let expected = fs::read(&path).unwrap();
+            let permissions = fs::metadata(&path).unwrap().permissions();
+            let mut locked = permissions.clone();
+            locked.set_readonly(true);
+            // An up-to-date file beside the helper works even when it is read-only.
+            fs::set_permissions(&path, locked.clone()).unwrap();
+            assert_eq!(place(RegView::User).unwrap(), path);
+            fs::set_permissions(&path, permissions.clone()).unwrap();
+            fs::write(&path, b"{}").unwrap();
+            fs::set_permissions(&path, locked).unwrap();
+            assert!(place(RegView::Machine64).is_err());
+            assert!(!user_manifest(&user, &program, family).exists());
+            // When neither location works there is no path to register. Leave both files alone.
+            let blocked = root.join("blocked");
+            fs::write(&blocked, b"keep").unwrap();
+            let failed = manifest_for(&program, family, RegView::User, || Some(blocked.clone()));
+            assert!(failed.unwrap_err().contains(&*blocked.to_string_lossy()));
+            assert_eq!(fs::read(&blocked).unwrap(), b"keep");
+            fs::remove_file(blocked).unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"{}");
+            let personal = place(RegView::User);
+            fs::set_permissions(&path, permissions).unwrap();
+            assert_eq!(fs::read(&path).unwrap(), b"{}");
+            fs::remove_file(&path).unwrap();
+            let personal = personal.unwrap();
+            assert!(personal.starts_with(&user));
+            assert_eq!(fs::read(&personal).unwrap(), expected);
+            assert_ne!(
+                personal,
+                user_manifest(&user, &root.join("other.exe"), family)
+            );
+            remove_manifest(&personal);
+        }
+        fs::remove_dir(&user).unwrap();
+        fs::remove_dir(&root).unwrap();
+    }
 
     /// The toolbar button's list (#1496): the question within bounds, as the app reads it, and
     /// never one that would bring an older app's window up.
