@@ -2222,11 +2222,13 @@ impl Progress {
                         crate::i18n::isolate(&size3(item.downloaded)),
                         crate::i18n::percent(frac, if frac < 0.1 { 2 } else { 1 })
                     ),
-                    Some(frac) if crate::i18n::code() == "en" => {
-                        format!("{} ( {:.2} % )", size3(item.downloaded), frac * 100.0) // not translated: English path (IDM's spacing)
-                    }
                     Some(frac) => {
-                        share_in_brackets(&size3(item.downloaded), &crate::i18n::percent(frac, 2))
+                        let frac = item.desktop_share(item.downloaded, frac);
+                        if crate::i18n::code() == "en" {
+                            format!("{} ( {:.2} % )", size3(item.downloaded), frac * 100.0) // not translated: English path (IDM's spacing)
+                        } else {
+                            share_in_brackets(&size3(item.downloaded), &model::percent(frac))
+                        }
                     }
                 },
             ),
@@ -3909,6 +3911,29 @@ mod segment_tests {
         item.status = Status::Downloading;
         item.resumable = Some(true);
         item
+    }
+
+    /// #3725: a large file with one last piece missing must not read as a whole file.
+    #[test]
+    fn the_list_and_downloaded_row_wait_for_the_last_byte() {
+        let mut item = receiving();
+        let progress = Progress::new(item.id, true);
+        let total = 3_u64 << 30;
+        item.size = Some(total);
+        for status in [Status::Downloading, Status::Stopped] {
+            item.status = status;
+            for (missing, shown) in [(65536, "99.99"), (1, "99.99"), (0, "100.00")] {
+                item.downloaded = total - missing;
+                let (rows, _) = progress.figures(&item, None, item.fraction(), false);
+                assert_eq!(
+                    item.status_text(),
+                    format!("{shown}%"),
+                    "{status:?}, {missing}"
+                );
+                assert!(rows[2].1.ends_with(&format!("( {shown} % )")), "{rows:?}");
+                assert_eq!(item.fraction(), Some(item.downloaded as f64 / total as f64));
+            }
+        }
     }
 
     /// #3646: the page's rows (the address to Rename) are one distance apart, in the screen's own

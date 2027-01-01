@@ -4,6 +4,8 @@
 
 A download that stopped halfway doesn't have to start over. MDM keeps what it has and continues from there.
 
+On the desktop, **99.99%** in the list or progress window means some bytes are still missing. Even a large file needs its last byte to reach **100.00%**. Wait for **Complete** before opening it.
+
 ## After a cut connection
 
 When the connection drops, MDM retries on its own. In the progress window, the connection table shows **Retrying** and the reason. Usually the download goes on by itself once the connection is back.

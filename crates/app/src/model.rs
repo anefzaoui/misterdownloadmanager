@@ -2746,6 +2746,16 @@ impl Item {
         self.fraction_of(self.list_downloaded())
     }
 
+    /// Keep the last hundredth of a percent for the last byte (#3725). Only the two
+    /// decimal places in the desktop text need this limit, not the bar or time left.
+    pub(super) fn desktop_share(&self, bytes: u64, ratio: f64) -> f64 {
+        if self.size.is_some_and(|size| bytes < size) {
+            ratio.min(0.9999)
+        } else {
+            ratio
+        }
+    }
+
     /// The Status column: `13.38%`, `Complete`, `Error`, or blank.
     /// A torrent at its debrid service (#44), before its files come, or a file-host link whose file
     /// the service fetches first (TorBox): "45% at Real-Debrid" (the percentage first: the list's
@@ -3078,7 +3088,7 @@ impl Item {
             // i18n: a download's status (state it is in, not a command): waiting in a queue for its turn
             Status::Queued if self.downloaded == 0 => crate::i18n::t("Waiting").into(),
             _ => match (self.list_fraction(), self.status) {
-                (Some(f), _) => percent(f),
+                (Some(f), _) => percent(self.desktop_share(self.list_downloaded(), f)),
                 // i18n: a download's status (state it is in, not a command): stopped by the user
                 (_, Status::Stopped) => crate::i18n::t("Stopped").into(),
                 (_, Status::Queued) => crate::i18n::t("Waiting").into(),
