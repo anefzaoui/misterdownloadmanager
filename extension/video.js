@@ -1327,13 +1327,21 @@
   // Shown over YouTube's miniplayer only when chosen in the popup (#2652): off by default, it
   // covered much of an already small picture.
   let showMiniplayer = false;
+  // The video button's success note (#2737); problems always show.
+  let videoSentNote = true;
   try {
-    ext.storage.local.get({ hideVideoFullscreen: false, videoMiniplayer: false }).then((v) => {
+    ext.storage.local.get({ hideVideoFullscreen: false, videoMiniplayer: false, videoSentNote: true }).then((v) => {
       hideFullscreen = Boolean(v.hideVideoFullscreen);
       showMiniplayer = Boolean(v.videoMiniplayer);
+      videoSentNote = v.videoSentNote !== false;
       syncFullscreenItem();
     }).catch(() => {});
     ext.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes.videoSentNote) {
+        const on = changes.videoSentNote.newValue !== false;
+        if (on !== videoSentNote && status?.state === "sent") endStatus(true);
+        videoSentNote = on;
+      }
       if (area === "local" && changes.videoMiniplayer) {
         showMiniplayer = Boolean(changes.videoMiniplayer.newValue);
         // Off at once over a miniplayer showing it; on, it comes as the pointer moves over it.
@@ -2127,6 +2135,9 @@ button:focus-visible { outline: none; }
   // `status`: what happened after a click (sending, sent, the user's step, MDM's problem, off),
   // shown instead of the quality until it ends: {state, text, sub, acts: [[name, words]], …}.
   let status = null;
+  // The toolbar popup still gets its confirmation from popupMenu when the note over the
+  // video is off. Keep the button ready for another click and let the hidden note expire.
+  const buttonStatus = () => !videoSentNote && status?.state === "sent" ? null : status;
   let statusTimer = 0;
   let fullWidth = 0; // its width with its words (compact or not is decided from it)
   function setStatus(s, ms) {
@@ -2138,7 +2149,7 @@ button:focus-visible { outline: none; }
   }
   // A status ends after its time, but not while the pointer or the keyboard is on it.
   function endStatus(now) {
-    if (!now && status && (root.matches(":hover") || keyboardOn())) {
+    if (!now && buttonStatus() && (root.matches(":hover") || keyboardOn())) {
       statusTimer = setTimeout(endStatus, 1000);
       return;
     }
@@ -2157,7 +2168,8 @@ button:focus-visible { outline: none; }
   function render() {
     const c = video ? describeNow(video) : null;
     const look = lookOf(c);
-    const state = status ? status.state : c && c.d.drm ? "drm" : look && look.state === "pending" ? "looking" : "ready";
+    const note = buttonStatus();
+    const state = note ? note.state : c && c.d.drm ? "drm" : look && look.state === "pending" ? "looking" : "ready";
     pill.dataset.state = state;
     let text = idleLabel;
     let small = "";
@@ -2165,10 +2177,10 @@ button:focus-visible { outline: none; }
     if (state === "drm") {
       text = t("video_drm");
       small = `· ${t("video_cant_save")}`;
-    } else if (status) {
-      text = status.text;
-      small = status.sub ? `· ${status.sub}` : "";
-      buttons = status.acts || [];
+    } else if (note) {
+      text = note.text;
+      small = note.sub ? `· ${note.sub}` : "";
+      buttons = note.acts || [];
     }
     label.textContent = text;
     sub.textContent = small;

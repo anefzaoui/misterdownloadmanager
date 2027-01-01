@@ -654,9 +654,14 @@ ext.storage.local.get({ videoMiniplayer: false })
 overMiniplayer.addEventListener("change", () =>
   ext.storage.local.set({ videoMiniplayer: overMiniplayer.checked }).catch(() => {}));
 
-// #4039: each entry of the browser's right-click menu, on by default. Write just the
-// switch that changed so another popup's choice is left alone.
-for (const [key, id] of Object.entries({ menuLink: "menu-link", menuSelected: "menu-selected", menuAll: "menu-all" })) {
+// The video button's confirmation (#2737) and each right-click entry (#4039) are on by
+// default. Write just the switch that changed so another popup's choice is left alone.
+for (const [key, id] of Object.entries({
+  videoSentNote: "video-sent-note",
+  menuLink: "menu-link",
+  menuSelected: "menu-selected",
+  menuAll: "menu-all",
+})) {
   const box = $(id);
   ext.storage.local.get({ [key]: true }).then((values) => {
     box.checked = values[key];

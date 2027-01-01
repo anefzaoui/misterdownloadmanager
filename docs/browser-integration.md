@@ -268,6 +268,11 @@ If MDM can't be reached when you choose one of these, the help page opens at the
 
 ## The download button over videos
 
+To hide the confirmation after each download, open the extension's toolbar button, go to
+**Settings** and turn off **Show “Sent to Mister Download Manager”**. The video button stays
+available and still tells you if something goes wrong. Turn the switch back on to see the
+confirmation again.
+
 ![The Download video button over a YouTube video in Chrome](images/help/video-button.webp)
 *The button over a video. Drag it where you like; it stays there.*
 

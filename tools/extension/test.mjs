@@ -4082,7 +4082,7 @@ function samplePage(html) {
 
 // #670: video.js's button against a fake DOM — whether it shows over a video while the page is
 // in full screen, with the popup's option off (as installed) or on.
-function videoButton({ stored = {}, location, iframes, videos, audios = [], answer = null, subframe = false, fullscreenMedia = false, topFullscreen = false, fullScreenWindow = false, panelScale, systemDark = false, pageStyle = null } = {}) {
+function videoButton({ stored = {}, location, iframes, videos, currentSrc = "", audios = [], answer = null, subframe = false, fullscreenMedia = false, topFullscreen = false, fullScreenWindow = false, panelScale, systemDark = false, pageStyle = null } = {}) {
   const source = readText("../../extension/video.js");
   const handlers = {};
   // #2168: the shadow tree's parts by selector (the first asked for each: the script's own),
@@ -4176,7 +4176,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     loop: false,
     controls: true,
     duration: 60,
-    currentSrc: "",
+    currentSrc,
     getBoundingClientRect: () => rect,
   };
   const fs = node("div");
@@ -4311,9 +4311,9 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
       await settle();
     },
     // The popup's checkbox changing, as the browser tells every page (#670).
-    setting: async (value) => {
-      stored.hideVideoFullscreen = value;
-      for (const f of storageListeners) f({ hideVideoFullscreen: { newValue: value } }, "local");
+    setting: async (value, key = "hideVideoFullscreen") => {
+      stored[key] = value;
+      for (const f of storageListeners) f({ [key]: { newValue: value } }, "local");
       await settle();
     },
     topFullscreenChange: async (on) => {
@@ -4442,6 +4442,37 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   await b.move();
   assert.equal(b.display(), "block", "turned off in full screen: the button comes back");
   ok("#670: turning the option on and off while in full screen");
+}
+{
+  // #2737: hide the success note on the page, not the button or a problem with the download.
+  for (const currentSrc of ["", "https://vid.test/file.mp4"]) {
+    let reply = { ok: true };
+    const answer = (m) => m.type === "video" ? reply : { fallback: true };
+    const click = async (b) => {
+      const sent = () => b.asked.filter((m) => m.type === "video");
+      const count = sent().length;
+      for (const f of b.part(".go").handlers.click) f({ isTrusted: true, detail: 1 });
+      await settle();
+      assert.equal(sent().length, count + 1, "one handoff per click");
+      assert.equal(Boolean(sent().at(-1).direct), Boolean(currentSrc));
+      return b.part(".pill").dataset.state;
+    };
+    const b = videoButton({ currentSrc, answer });
+    await b.move();
+    assert.equal(await click(b), "sent", "shown by default");
+    await b.setting(false, "videoSentNote");
+    assert.equal(b.part(".pill").dataset.state, "ready", "the note already shown goes away");
+    assert.equal(await click(b), "ready", "a second handoff leaves the button available");
+    const reopened = videoButton({ currentSrc, answer, stored: { videoSentNote: false } });
+    await reopened.move();
+    assert.equal(await click(reopened), "ready", "off on a new page too");
+    await reopened.setting(true, "videoSentNote");
+    assert.equal(await click(reopened), "sent", "on again without reloading");
+    reply = { ok: false };
+    assert.equal(await click(b), "err", "an error still shows");
+    assert.ok(b.part(".acts").children.some((button) => button.dataset.act === "retry"));
+  }
+  ok("#2737: the video button's success note is optional for both a page and a plain file");
 }
 {
   // #2168: the button, its menu and its tip wear the page's look as the button appears, and follow
@@ -5709,7 +5740,7 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     const show = fn("show");
     const tick = fn("tick");
     assert.ok(show.includes("if (!showMiniplayer && inMiniplayer(v)) return hide(true);") && tick.includes("if (!showMiniplayer && inMiniplayer(video)) return hide(true);"), "hidden over it unless the switch is on");
-    assert.ok(readText("../../extension/video.js").includes("ext.storage.local.get({ hideVideoFullscreen: false, videoMiniplayer: false })"), "off by default");
+    assert.ok(readText("../../extension/video.js").includes("ext.storage.local.get({ hideVideoFullscreen: false, videoMiniplayer: false, videoSentNote: true })"), "full screen and miniplayer off, confirmation on by default");
     ok("video.js: no button over YouTube's miniplayer unless the popup says so (#2652)");
   }
   // #1735: the menu's filters. What it lists (both kinds, the sound only), its file types and

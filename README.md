@@ -367,7 +367,8 @@ right-to-left window.
   only the subtitles, or only the thumbnail, in one click, from the window or the browser's
   button), or the subtitles of a whole playlist at once (of a list of addresses too, on the command line); a part of the video, MP4 or MKV; playlists named from a template (a video opened from a playlist asks: this
   video or the whole playlist); a thumbnail as the cover
-  ([how](docs/video.md)). Videos that need you signed in use your browser's cookies or a
+  ([how](docs/video.md)). You can [turn off the video button's confirmation](docs/browser-integration.md#the-download-button-over-videos)
+  and still see errors. Videos that need you signed in use your browser's cookies or a
   `cookies.txt`, which never leave your computer. **Image galleries** come with gallery-dl.
 - **Stops and keeps a live stream**, and **plays a video or song while it downloads**: right-click
   it → **Preview**, HLS and DASH streams too ([how](docs/download-list.md#opening-a-download)).
