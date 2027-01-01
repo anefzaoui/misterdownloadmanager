@@ -3630,12 +3630,17 @@ button:focus-visible { outline: none; }
   }
 
   let openedAt = 0;
+  let openedFrom = null; // where the click that opened the menu was; null: a key opened it
   // A double-click on the arrow: in a short window the menu opens over its own button, and the
-  // second click would take the line that came under the pointer. `clicks`: 0 for a key's click.
-  const strayClick = (clicks, sinceOpen) => clicks > 0 && sinceOpen < 400;
-  function openMenu() {
+  // second click would take the line that came under the pointer. It comes where the first one was;
+  // a click elsewhere is meant, however soon. `clicks`: 0 for a key's click; `moved`: px between.
+  const strayClick = (clicks, sinceOpen, moved) => clicks > 0 && sinceOpen < 400 && moved < 12;
+  function openMenu(from = null) {
     if (pill.classList.contains("bare")) return;
-    if (!menuOpen) openedAt = Date.now();
+    if (!menuOpen) {
+      openedAt = Date.now();
+      openedFrom = from;
+    }
     tipOff();
     // Its look-up, when none was asked yet (the menu opened at once), or asked again when the app
     // was too busy for it before.
@@ -3681,7 +3686,8 @@ button:focus-visible { outline: none; }
 
   menu.addEventListener("click", (e) => {
     if (!e.isTrusted) return;
-    if (strayClick(e.detail, Date.now() - openedAt)) return;
+    const moved = openedFrom ? Math.hypot(e.clientX - openedFrom.x, e.clientY - openedFrom.y) : Infinity;
+    if (strayClick(e.detail, Date.now() - openedAt, moved)) return;
     runItem(e.target.closest("button"));
   });
 
@@ -3735,7 +3741,7 @@ button:focus-visible { outline: none; }
 
   more.addEventListener("click", (e) => {
     if (!e.isTrusted) return;
-    menuOpen ? closeMenu() : openMenu();
+    menuOpen ? closeMenu() : openMenu(e.detail ? { x: e.clientX, y: e.clientY } : null);
   });
   // ✕: hidden on this video.
   closeX.addEventListener("click", (e) => {

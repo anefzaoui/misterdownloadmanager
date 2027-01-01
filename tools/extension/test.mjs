@@ -5193,12 +5193,17 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
   // Opened over its own button there: the second click of a double-click on the arrow takes no line.
   {
     const stray = vm.runInNewContext(/const strayClick = ([^;]+);/.exec(source)[1]);
-    assert.equal(stray(2, 120), true, "a double-click's second click");
-    assert.equal(stray(1, 399), true, "counted anew on the menu's line");
-    assert.equal(stray(1, 400), false, "a click on a line");
-    assert.equal(stray(0, 5), false, "Enter on the line, at once");
-    assert.ok(/menu\.addEventListener\("click", \(e\) => \{\s*if \(!e\.isTrusted\) return;\s*if \(strayClick\(e\.detail, Date\.now\(\) - openedAt\)\) return;/.test(source), "every click in the menu goes through it");
-    assert.ok(fn("openMenu").includes("if (!menuOpen) openedAt = Date.now();"), "counted from the menu's opening");
+    assert.equal(stray(2, 120, 0), true, "a double-click's second click");
+    assert.equal(stray(1, 399, 3), true, "counted anew on the menu's line");
+    assert.equal(stray(1, 400, 0), false, "a click on a line");
+    assert.equal(stray(0, 5, 0), false, "Enter on the line, at once");
+    // Only the place of the click that opened it: a line clicked at once elsewhere is taken (the
+    // menu's lines did nothing for a quick user, in a window with room below the button).
+    assert.equal(stray(1, 50, 40), false, "a quick click on a line away from the arrow");
+    assert.equal(stray(1, 50, Infinity), false, "a click after the menu was opened by a key");
+    assert.ok(/menu\.addEventListener\("click", \(e\) => \{\s*if \(!e\.isTrusted\) return;\s*const moved = openedFrom \? Math\.hypot\(e\.clientX - openedFrom\.x, e\.clientY - openedFrom\.y\) : Infinity;\s*if \(strayClick\(e\.detail, Date\.now\(\) - openedAt, moved\)\) return;/.test(source), "every click in the menu goes through it");
+    assert.ok(/openMenu\(e\.detail \? \{ x: e\.clientX, y: e\.clientY \} : null\)/.test(source), "the arrow's click says where it was");
+    assert.ok(fn("openMenu").includes("openedFrom = from"), "counted from the menu's opening, and its place");
     assert.ok(/\.menu \{[^}]*overscroll-behavior: contain/.test(source), "the wheel past the menu's end doesn't scroll the page");
   }
   // #1582: where the page is asked what lies under a spot the button would take (onControl).
