@@ -2562,14 +2562,9 @@ pub fn parse_medium_font(xml: &str, dir: &std::path::Path) -> Option<MediumFont>
 
 static DOWNLOADS: OnceLock<std::path::PathBuf> = OnceLock::new();
 
-/// Where downloads go unless Options says otherwise: the phone's Download folder, MDM's own
-/// folder in it (given by `crates/android` at the start). Made if it isn't there: it is MDM's,
-/// and the first download shouldn't ask to create it (Download File Info asks for a folder
-/// the user typed).
+/// Remember MDM's folder in the phone's Download folder before Options is read. The user may
+/// have chosen another folder (#3910). Download File Info makes ours without asking on first use.
 pub fn set_downloads_dir(dir: std::path::PathBuf) {
-    if let Err(e) = std::fs::create_dir_all(&dir) {
-        tracing::warn!("the downloads folder {}: {e}", dir.display());
-    }
     let _ = DOWNLOADS.set(dir);
 }
 
@@ -3127,6 +3122,28 @@ mod tests {
             (1, String::new())
         );
         assert_eq!(typed_change("https://a.b/c", ""), (13, String::new()));
+    }
+
+    /// #3910: starting MDM must not bring back an unused folder after a change in Save to.
+    /// Only the host test sets this process-wide path. On Android other tests would use it too.
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    fn the_default_download_folder_waits_until_it_is_used() {
+        use crate::model::{Category, category_folder};
+
+        let phone = tempfile::tempdir().unwrap();
+        let own = phone.path().join("MisterDownloadManager");
+        let chosen = phone.path().join("My downloads");
+        std::fs::create_dir(&chosen).unwrap();
+        set_downloads_dir(own.clone());
+        let downloads = downloads_dir().unwrap();
+        let dirs = [("General".into(), chosen.display().to_string())];
+        assert_eq!(
+            category_folder(Category::General, &downloads, &dirs),
+            chosen
+        );
+        assert_eq!(category_folder(Category::General, &downloads, &[]), own);
+        assert!(!own.exists());
     }
 
     /// #3243: only a removable volume's paths go through a folder's grant; the phone's own

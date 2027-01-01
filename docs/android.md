@@ -60,6 +60,9 @@ Google Play only.
 - **Send to**: send a download to a paired computer, or receive one from it
   ([Send downloads to a phone or another computer](remote-control.md#send-downloads-to-a-phone-or-another-computer)).
 
+MDM creates its **MisterDownloadManager** folder in Downloads when a download needs it.
+If you choose another folder and delete the empty default folder, opening MDM leaves it deleted.
+
 Downloads can go to a folder on an SD card or a USB drive: choose it with the folder button and
 allow MDM to use it when Android asks. MDM keeps that permission after a restart; a folder on such
 a drive that was chosen before MDM could do this needs to be chosen again once. Not yet in such a
