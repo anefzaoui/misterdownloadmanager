@@ -4897,6 +4897,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "lzma-rust2"
+version = "0.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "20067898f0c218545f6e00c366a15d9e266ef4214de13dd68923f4d57a62ce9f"
+
+[[package]]
 name = "lzxd"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5219,7 +5225,7 @@ version = "0.6.1"
 dependencies = [
  "crc32fast",
  "flate2",
- "lzma-rust2",
+ "lzma-rust2 0.26.0",
  "mdm-engine",
  "tar",
  "tempfile",
@@ -5238,7 +5244,7 @@ dependencies = [
 name = "mdm-geo"
 version = "0.6.1"
 dependencies = [
- "lzma-rust2",
+ "lzma-rust2 0.26.0",
  "png 0.18.1",
  "resvg 0.49.0",
 ]
@@ -7794,7 +7800,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -8246,13 +8252,13 @@ dependencies = [
 
 [[package]]
 name = "sevenz-rust2"
-version = "0.27.0"
+version = "0.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e668242e054ba8b7360918104c30c6685bdedf847909a784cf267d002f40a6a"
+checksum = "efc3f083f72b3e6eb599b32659a3fad0297d5b0eb36ba219c56c7143c3fc768d"
 dependencies = [
  "crc32fast",
  "js-sys",
- "lzma-rust2",
+ "lzma-rust2 0.27.0",
  "wasm-bindgen",
 ]
 
@@ -11068,7 +11074,7 @@ dependencies = [
  "pbkdf2",
  "sha1 0.11.0",
  "typed-path",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zeroize",
  "zopfli",
 ]
