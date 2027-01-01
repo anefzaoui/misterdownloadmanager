@@ -2,7 +2,7 @@
 
 [← Back to docs index](README.md)
 
-MDM downloads videos from the sites **yt-dlp** can read: YouTube, Vimeo, Dailymotion, Twitch, TikTok, X, Instagram, Facebook, Reddit, SoundCloud, Bilibili and well over a thousand more. yt-dlp keeps [the full list of supported sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). A site that isn't on it can still work when its page names its video plainly, or when the extension's **Media on this page** sees the stream the page plays.
+MDM downloads videos from the sites **yt-dlp** can read: YouTube, Vimeo, Dailymotion, Twitch, TikTok, X, Instagram, Facebook, Reddit, SoundCloud, Bilibili and well over a thousand more. yt-dlp keeps [the full list of supported sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). A site that isn't on it can still work when its page names its video plainly, or when the extension's **Media on this page** sees the stream the page plays. Threads isn't on it either: MDM reads a public post's page itself, when the post has one video.
 
 Whether a video downloads, and in which qualities, depends on what the site gives: to a visitor who is signed in or not, from your network, on that day. The sections below go through the usual reasons, in order.
 
