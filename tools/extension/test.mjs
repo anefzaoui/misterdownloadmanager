@@ -656,6 +656,87 @@ const ok = (what) => {
     assert.deepEqual(steps(calls), ["pause", "resume"], "declined by the app: the browser's again");
   }
   ok("Chrome: another extension's download MDM takes keeps that extension's name (#2896)");
+
+  // #3534: with Chrome's "Ask where to save each file before downloading" on, the browser says a
+  // download's name only once its "Save As" window is answered (measured in Chrome 159: no
+  // `filename` in downloads.onChanged before it). An extension that left three in a row to the
+  // browser, each named as late as a person answers a window, asks for no names: its next ones are
+  // decided before `suggest`, and no window opens. Any other is waited for, every time (#2896).
+  {
+    const { api, calls, listeners, store } = fakeApi({ firefox: false, types: "ZIP" });
+    let now = Date.now();
+    class FakeDate extends Date {
+      static now() {
+        return now;
+      }
+    }
+    load(api, false, { Date: FakeDate });
+    // One download of `by`'s: its answers so far when `suggest` was called ("" not called), and
+    // what MDM was offered before the browser named it `path`, `ms` later (null: it never does).
+    let id = 90;
+    const started = async (by, own, path, ms = 3000) => {
+      const item = { id: ++id, url: `https://files.test/${id}/${own}`, filename: own, byExtensionId: by };
+      const before = natives(calls).length;
+      let suggested = false;
+      listeners.determining(item, () => (suggested = true));
+      await settle();
+      const atOnce = natives(calls).slice(before).map((m) => m.filename);
+      now += ms;
+      if (path) listeners.downloadChanged({ id: item.id, filename: { previous: "", current: path } });
+      await settle();
+      return { suggested, atOnce, all: natives(calls).slice(before).map((m) => m.filename) };
+    };
+    const waited = (name) => ({ suggested: true, atOnce: [], all: [name] });
+    assert.deepEqual(await started("debrid", "film.zip", "C:\\dl\\film (1).zip"), waited("film (1).zip"), "its first download: waited for");
+    assert.deepEqual(await started("debrid", "b.zip", "D:\\films\\b.zip"), waited("b.zip"));
+    assert.deepEqual(await started("debrid", "c.zip", "C:\\dl\\c.zip"), waited("c.zip"));
+    assert.deepEqual(await started("debrid", "next.zip", null), { suggested: false, atOnce: ["next.zip"], all: ["next.zip"] }, "after three: taken before the browser may ask where to save it");
+    // One of a type MDM leaves to the browser goes on, under the name its extension may give it.
+    assert.deepEqual(await started("debrid", "page.html", null), { suggested: true, atOnce: [], all: [] }, "not MDM's: the browser goes on");
+    // One that names its files is waited for, also after some it left as they were.
+    for (const [own, name] of [["a.zip", "a.zip"], ["b.zip", "b.zip"], ["export.zip", "Deck 01.zip"], ["c.zip", "c.zip"], ["d.zip", "d.zip"], ["export.zip", "Deck 02.zip"]]) {
+      assert.deepEqual(await started("slidegrabber", own, `C:\\dl\\${name}`), waited(name), `one that names its files: ${name}`);
+    }
+    // The browser asking nothing: named at once, its folder the extension's, and never counted.
+    for (let i = 0; i < 5; i++) assert.deepEqual(await started("savein", `${i}.zip`, `C:\\dl\\Pic\\${i}.zip`, 90), waited(`${i}.zip`));
+    assert.deepEqual(await started("savein", "export.zip", "C:\\dl\\Mine.zip", 90), waited("Mine.zip"), "its own name kept");
+    const counted = (by) => (store.browserNamed || []).filter((e) => e.id === by).map((e) => e.times)[0] || 0;
+    assert.deepEqual([counted("debrid"), counted("slidegrabber"), counted("savein")], [3, 0, 0]);
+    // One counted by mistake (a slow browser, no window asked) that names its files: its names
+    // are seen again, at the latest at its fifth, and kept from then on.
+    const learned = async (by) => {
+      for (const own of ["a.zip", "b.zip", "c.zip"]) await started(by, own, `C:\\dl\\${own}`);
+      assert.equal(counted(by), 3, `${by} is counted`);
+    };
+    await learned("slow");
+    const names = [];
+    for (let i = 1; i <= 8; i++) names.push((await started("slow", "export.zip", `C:\\dl\\Deck 0${i}.zip`)).all[0]);
+    assert.deepEqual(names, [...Array(4).fill("export.zip"), "Deck 05.zip", "Deck 06.zip", "Deck 07.zip", "Deck 08.zip"], "unlearned at its fifth");
+    // One that MDM didn't take under the browser's name shows its own: seen, and asked under it.
+    await learned("mixed");
+    assert.deepEqual(await started("mixed", "export.bin", "C:\\dl\\Deck.zip"), waited("Deck.zip"), "left as export.bin, taken as Deck.zip");
+    assert.equal(counted("mixed"), 0, "its name was seen");
+    // The same name again isn't asked twice; the count stays.
+    await learned("same");
+    assert.deepEqual(await started("same", "page.html", "C:\\dl\\page.html"), { suggested: true, atOnce: [], all: [] });
+    assert.equal(counted("same"), 3);
+    ok("Chrome: an extension counted by mistake is waited for again, and keeps its names (#3534, #2896)");
+    // Several at once: each is counted, and none writes over another's.
+    const together = async (list) => {
+      const items = list.map(([by, own]) => ({ id: ++id, url: `https://files.test/${id}/${own}`, filename: own, byExtensionId: by }));
+      for (const item of items) listeners.determining(item, () => {});
+      await settle();
+      now += 3000;
+      items.forEach((item, i) => listeners.downloadChanged({ id: item.id, filename: { previous: "", current: `C:\\dl\\${list[i][2]}` } }));
+      await settle();
+    };
+    await together([["one", "a.zip", "a.zip"], ["two", "a.zip", "a.zip"], ["one", "b.zip", "b.zip"], ["one", "c.zip", "c.zip"]]);
+    assert.deepEqual([counted("one"), counted("two")], [3, 1], "four named at once: all counted");
+    await together([["two", "b.zip", "Mine.zip"], ["three", "a.zip", "a.zip"]]);
+    assert.deepEqual([counted("two"), counted("three")], [0, 1], "a count started over beside another's");
+    ok("Chrome: other extensions' downloads named at the same moment are each counted (#3534)");
+    ok("Chrome: another extension's download is MDM's before the browser asks where to save it (#3534)");
+  }
 }
 
 // Firefox: a small file finished before it could be stopped: the browser's copy is removed.
