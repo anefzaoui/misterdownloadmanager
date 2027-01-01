@@ -1470,6 +1470,32 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   ok("#2715 a hash-named browser download is named by its page's title");
 }
 
+// Right-click → Download with Mister Download Manager on a picture or a player inside a link: the
+// link's file when MDM can take it, else the picture's or the player's own (a gallery's
+// javascript: link).
+{
+  const page = "https://gallery.test/album";
+  const picture = "https://gallery.test/photo.png";
+  const choose = async (info) => {
+    const { api, calls, listeners } = fakeApi({ firefox: false });
+    load(api, false);
+    await listeners.menu({ menuItemId: "mdm-link", pageUrl: page, ...info }, { incognito: false });
+    await settle();
+    assert.ok(!calls.some((c) => c[0] === "openTab"), "no help page");
+    return natives(calls).map((m) => m.url);
+  };
+  for (const linkUrl of ["javascript:void(0)", "mailto:a@b.test", "tel:123", "data:text/plain,x"]) {
+    assert.deepEqual(await choose({ linkUrl, mediaType: "image", srcUrl: picture }), [picture], linkUrl);
+    assert.deepEqual(await choose({ linkUrl, mediaType: "video", srcUrl: "https://gallery.test/clip.mp4" }), ["https://gallery.test/clip.mp4"], linkUrl);
+    assert.deepEqual(await choose({ linkUrl }), [], `${linkUrl} alone`);
+  }
+  const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Show";
+  for (const linkUrl of ["https://gallery.test/file.zip", "HTTP://gallery.test/a", "ftp://gallery.test/b.iso", magnet]) {
+    assert.deepEqual(await choose({ linkUrl, mediaType: "image", srcUrl: picture }), [linkUrl], linkUrl);
+  }
+  ok("context menus: a picture or a player in a link MDM can't take is downloaded itself");
+}
+
 // Right-click → Download with Mister Download Manager: handed over as an explicit request, so
 // the host takes any link (an .html page here); a failure opens the help page's section.
 {
@@ -1736,6 +1762,8 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   };
   const one = "https://files.test/a.zip";
   const two = "https://files.test/b.zip";
+  const song = "https://files.test/Rockin'/Don't%20Stop.mp3";
+  const film = `${magnet}&dn=Schindler's.List&tr=udp://t.test:80/announce`;
 
   const { message } = await takes("one address", { text: one }, [one]);
   assert.deepEqual([message.referrer, message.cookies, message.private], [page, "sid=1", false], "sent as a page's links are");
@@ -1756,8 +1784,18 @@ ok("a pre-release add-on nudges only an app older than the latest release");
     ["HTTPS://Files.test/A.zip", ["https://files.test/A.zip"]],
     // A break a forum hides in a long word is not part of the address.
     ["https://files.test/very\u200blong.zip\u200b", ["https://files.test/verylong.zip"]],
+    // #3043: an apostrophe inside an address is part of it; one that quotes an address, or belongs
+    // to the word round it, isn't (the texts of transfer.rs's own test).
+    [song, [song]],
+    [film, [film]],
+    [`<a href='${one}'class=b> <meta content='0;url=${two}'/>`, [one, two]],
+    [`a={t:'Get ${one}',n:1};b='Get ${two}';c=1`, [one, two]],
+    [`curl '${one}' -H 'Referer: ${two}'`, [one, two]],
+    [`Dosya ${one}'mi\u015f, ${two}'s mirror`, [one, two]],
+    [`**${one}'s** (see '${two}'.)`, [one, two]],
     // An address the page shows shortened leads nowhere.
     [`https://files.test/abc\u2026.zip https://files.test/abc... ${one}`, [one]],
+    [`'Get https://files.test/abc...' or 'https://files.test/abc\u2026', ${one}`, [one]],
   ]) await takes(text, { text }, want);
   // Links beside text: the links alone, as before (none outside the selection).
   await takes("a link beside an address", { text: `the file ${two}`, links: [{ href: one, selected: true }, { href: "https://files.test/not-selected.zip" }] }, [one]);
@@ -1770,6 +1808,7 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   const value = `${two}\n${one}\nhttps://files.test/z.zip`;
   const at = value.indexOf(one);
   await takes("a text box", { field: { tagName: "TEXTAREA", value, selectionStart: at, selectionEnd: at + one.length } }, [one]);
+  await takes("an address with an apostrophe in a text box", { field: { tagName: "TEXTAREA", value: song, selectionStart: 0, selectionEnd: song.length } }, [song]);
   await takes("a text box in an open shadow root", { field: { tagName: "X-BOX", shadowRoot: { activeElement: { tagName: "INPUT", type: "text", value: one, selectionStart: 0, selectionEnd: one.length } } } }, [one]);
   await takes("a password", { field: { tagName: "INPUT", type: "password", value: one, selectionStart: 0, selectionEnd: one.length } }, []);
   // A page extensions can't read (or a selection its script can't see): the browser's own copy of
