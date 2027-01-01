@@ -26,7 +26,7 @@
 //!   (410 unless it says; that site's is 517); logged
 //! - `GET /jump?to=URL&set=SET-COOKIE` — a redirect (302) that sets cookies on the way (#1540), as
 //!   a file host's sign-in step does before its CDN; logged with the Cookie it was sent
-//! - `GET /page`, `/formpage`, `/cookie`, `/assets/*` — web pages for the browser tests (`pages`)
+//! - `GET /page`, `/formpage`, `/parts`, `/cookie`, `/assets/*` — web pages for the browser tests (`pages`)
 //! - `GET /declared` — a page that declares its video and hides another (#1076, `pages`)
 //! - `GET /hls/*`, `/dash/*` — adaptive streams (`streams`); `/hls2/*`, `/dash2/*` the same with
 //!   no `.m3u8`/`.mpd` in their addresses, served as text/plain or octet-stream (#171)
@@ -69,7 +69,9 @@ use tokio::task::JoinHandle;
 
 use crate::content;
 use crate::faults::{CLEARANCE, Faults, challenge_page, every, has_cookie, parse_flag};
-use crate::{debrid, drive, itch, lulustream, mediafire, pages, rapidgator, streams, wetransfer};
+use crate::{
+    debrid, drive, filekeeper, itch, lulustream, mediafire, pages, rapidgator, streams, wetransfer,
+};
 
 const CHUNK: u64 = 64 * 1024;
 
@@ -472,6 +474,7 @@ impl LabServer {
             .route("/declared", get(pages::declared))
             .route("/formpage", get(pages::formpage))
             .route("/clicknload", get(pages::click_n_load))
+            .route("/parts", get(pages::parts))
             .route("/cookie", get(pages::cookie))
             .route("/jump", get(jump))
             // `/redirect` and `/hop` for tests of what each address on the way was sent.
@@ -640,6 +643,35 @@ impl LabServer {
             .route(
                 "/tb/v1/api/torrents/controltorrent",
                 post(crate::debrid_torrents::tb_control),
+            )
+            // A fake Debrid-Link: links and torrents (`debrid_torrents`).
+            .route(
+                "/dl/api/v2/account/infos",
+                get(crate::debrid_torrents::dl_user),
+            )
+            .route(
+                "/dl/api/v2/downloader/hosts",
+                get(crate::debrid_torrents::dl_hosts),
+            )
+            .route(
+                "/dl/api/v2/downloader/add",
+                post(crate::debrid_torrents::dl_add),
+            )
+            .route(
+                "/dl/api/v2/downloader/list",
+                get(crate::debrid_torrents::dl_list),
+            )
+            .route(
+                "/dl/api/v2/seedbox/add",
+                post(crate::debrid_torrents::dl_seedbox_add),
+            )
+            .route(
+                "/dl/api/v2/seedbox/list",
+                get(crate::debrid_torrents::dl_seedbox_list),
+            )
+            .route(
+                "/dl/api/v2/seedbox/{ids}/remove",
+                axum::routing::delete(crate::debrid_torrents::dl_seedbox_remove),
             )
             .route("/_debrid/torrents", get(crate::debrid_torrents::held))
             .route(
@@ -810,6 +842,10 @@ async fn by_host(
         let (name, port) = (name.to_owned(), port.to_owned());
         return lulustream::handle(shared, peer, method, uri, headers, &body, &name, &port).await;
     }
+    if filekeeper::HOSTS.contains(&name) {
+        let (name, port) = (name.to_owned(), port.to_owned());
+        return filekeeper::handle(shared, peer, method, uri, headers, &body, &name, &port).await;
+    }
     if wetransfer::HOSTS.contains(&name) {
         let (name, port) = (name.to_owned(), port.to_owned());
         return wetransfer::handle(shared, peer, method, uri, headers, &body, &name, &port).await;
@@ -967,6 +1003,8 @@ GET /jump?to=URL&set=SET-COOKIE   (set repeatable, %-encoded) 302 to URL with ea
 /pm/api/{account/info,services/list,transfer/directdl}      a fake Premiumize: the same tokens and links
 /tb/v1/api/{user/me,user/auth/device/{start,token},webdl/hosters,webdl/createwebdownload,torrents/createtorrent,*/mylist,*/requestdl,*/control*}
                                               a fake TorBox: the same tokens and links (ready after 2 polls), and torrents
+/dl/api/v2/{account/infos,downloader/{hosts,add,list},seedbox/{add,list,IDS/remove}}
+                                              a fake Debrid-Link: the same tokens and links (plus quota: limits used up; delayed=N: processing), and torrents
 POST /md/api.php?action={connectUser,getUserHistory,getHostersList,getLink}   a fake Mega-Debrid: the same keys and links, the form's token; users labuser (premium) and freeuser, password labpass
 GET /hop?to=URL&how=meta|header[&wait=S][&cookie=N=V]   a page that sends the browser on to URL (meta refresh or Refresh header; not logged)
 GET /logged/redirect, /logged/hop   the same as /redirect and /hop, logged
@@ -1041,6 +1079,7 @@ GET /formpage?size=1M&name=report.zip&token=abc&with=QUERY   three forms posting
     #form (urlencoded) to /form/SIZE/NAME?seed=5, #multipart to /form/SIZE/multipart-NAME?seed=6,
     #see-other (urlencoded) to /form/SIZE/see-other-NAME?seed=7&see_other=1; each sends
     token=TOKEN and note=hello world; with=QUERY is added to each action (with=once%3D1)
+GET /parts   a page that starts eight downloads (/gen/1M/part-N.zip), one every two seconds (#3964)
 GET /cookie?set=NAME=VALUE&httponly=NAME=VALUE&clear=NAME   (each repeatable) a small page with
     Set-Cookie: NAME=VALUE; Path=/ (; HttpOnly), or NAME=; Path=/; Max-Age=0
 GET /feed   a feed whose page names no video (#1092): three posts whose players play from a
