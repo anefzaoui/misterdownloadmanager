@@ -291,6 +291,12 @@ pub fn filter_magnet(magnet: &str, proxied: bool) -> String {
     format!("{}?{}", &url[..url::Position::AfterPath], kept.join("&"))
 }
 
+/// Whether a look-up of `magnet` has no tracker of the link's own to ask under `proxied`, as the
+/// session reads it ([`filter_magnet`]), and is lent some ([`with_fallback_trackers`]).
+pub fn needs_fallback(magnet: &str, proxied: bool) -> bool {
+    in_magnet(&filter_magnet(magnet, proxied)).is_empty()
+}
+
 /// `magnet` with `list`'s trackers added when it names none [`allowed`] may contact under
 /// `proxied`: what a look-up asks when the link itself has no usable tracker (a bare hash, or
 /// only UDP trackers behind a SOCKS5 proxy, which carries no UDP). A link with one is returned
