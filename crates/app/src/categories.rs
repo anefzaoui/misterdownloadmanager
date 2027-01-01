@@ -16,23 +16,29 @@ use crate::winui::{self, ButtonKind, LIGHT_BG, LIGHT_DISABLED, LIGHT_TEXT, r};
 /// made: a relative one would land wherever MDM happened to start (a download into such a
 /// category makes its own folder when it saves).
 pub fn initialize_folders(paths: &[std::path::PathBuf]) -> Result<(), String> {
-    let mut errors = Vec::new();
+    let mut errors: Vec<(&Path, String)> = Vec::new();
     for path in paths.iter().filter(|p| p.is_absolute()) {
-        if let Err(error) = std::fs::create_dir_all(path) {
-            errors.push(crate::i18n::fmt(
+        if let Err(error) = std::fs::create_dir_all(path)
+            && !errors.iter().any(|(parent, _)| path.starts_with(parent))
+        {
+            // A failed parent explains its children's failures, even if it came last (#2918).
+            errors.retain(|(earlier, _)| !earlier.starts_with(path));
+            let message = crate::i18n::fmt(
                 // i18n: a category folder couldn't be created; {folder} is its path, {error} is the system's explanation
                 crate::i18n::t("Could not create {folder}: {error}"),
                 &[
                     ("folder", &crate::i18n::isolate(&path.display().to_string())),
                     ("error", &crate::i18n::isolate(&error.to_string())),
                 ],
-            ));
+            );
+            errors.push((path, message));
         }
     }
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(errors.join("\n"))
+        let lines: Vec<_> = errors.into_iter().map(|(_, message)| message).collect();
+        Err(lines.join("\n"))
     }
 }
 
@@ -694,6 +700,52 @@ mod tests {
             !relative.exists(),
             "a relative folder isn't made in the current folder"
         );
+    }
+
+    #[test]
+    fn initial_folders_report_an_unavailable_parent_once_in_either_order() {
+        let root = tempfile::tempdir().unwrap();
+        let downloads = root.path().join("Downloads");
+        std::fs::write(&downloads, b"keep me").unwrap();
+        let mut paths = [
+            downloads.clone(),
+            downloads.clone(),
+            downloads.join("Music"),
+            downloads.join("Video/Clips"),
+        ];
+        for _ in 0..2 {
+            let error = initialize_folders(&paths).unwrap_err();
+            assert_eq!(error.lines().count(), 1, "{error}");
+            assert!(error.contains("Downloads"), "{error}");
+            assert!(
+                !error.contains("Music") && !error.contains("Video"),
+                "{error}"
+            );
+            paths.reverse();
+        }
+        assert_eq!(std::fs::read(downloads).unwrap(), b"keep me");
+    }
+
+    #[test]
+    fn initial_folders_report_independent_failures_under_a_usable_parent() {
+        let root = tempfile::tempdir().unwrap();
+        let music = root.path().join("Music");
+        let videos = root.path().join("Music Videos");
+        let documents = root.path().join("Documents");
+        std::fs::write(&music, b"one").unwrap();
+        std::fs::write(&videos, b"two").unwrap();
+        let error = initialize_folders(&[
+            root.path().to_owned(),
+            music.join("Albums"),
+            music,
+            videos,
+            documents.clone(),
+        ])
+        .unwrap_err();
+        assert_eq!(error.lines().count(), 2, "{error}");
+        assert!(error.contains("Music Videos"), "{error}");
+        assert!(!error.contains("Albums"), "{error}");
+        assert!(documents.is_dir());
     }
 
     #[test]
