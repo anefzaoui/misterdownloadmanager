@@ -4875,8 +4875,6 @@ mod tests {
         assert_eq!(private_auth_error("HTTP Error 500"), None);
     }
 
-    /// #359: a Dailymotion player embedded in another site is looked up at the video's own page,
-    /// without that site as its Referer (Dailymotion answers 403); any other page keeps it.
     /// #2730: an Instagram post of photos goes on to Download a gallery, with the browser's
     /// sign-in for it; any other failure stays in this window.
     #[test]
@@ -4918,6 +4916,8 @@ mod tests {
         assert!(d.take_photos().is_none());
     }
 
+    /// #359: a Dailymotion player embedded in another site is looked up at the video's own page,
+    /// without that site as its Referer (Dailymotion answers 403); any other page keeps it.
     #[test]
     fn an_embedded_player_taken_to_its_page_drops_the_embedding_sites_referer() {
         let from = |page: &str| {
