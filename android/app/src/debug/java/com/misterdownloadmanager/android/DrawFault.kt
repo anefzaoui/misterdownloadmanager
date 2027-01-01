@@ -16,6 +16,8 @@ import java.lang.ref.WeakReference
  *
  * - `black`: what the graphics chip draws of a page is pure black; without the chip it is the page.
  * - `strip`: the same, but white in the lowest fifth (#3694's third picture).
+ * - `busy`: `black`, and the main thread stands still for 3 s as the chip gets a page back from a
+ *   try: the screen keeps the try's picture past the next look.
  * - `black-all`: black either way.
  * - `late`: a page's first frame with the chip comes 6 s late, and stays: a slow phone, not a broken one.
  * - `picture-silent`, `page-silent`: `black`, and the screen's picture or the page never answers.
@@ -27,6 +29,7 @@ internal object DrawFault {
     private var fault = ""
     private var since = 0L
     private var fronts = 0
+    private var tried = false
     private var told: Pair<WeakReference<PageView>, Boolean>? = null
     private val white = Paint().apply { color = Color.WHITE }
 
@@ -34,6 +37,7 @@ internal object DrawFault {
         Log.i(Browser.TAG, "test fault: $name")
         fault = if (name == "none") "" else name
         since = 0L
+        tried = false
         fronts = BrowserWatch.fronts
         BrowserTabs.all().forEach { it.web?.invalidate() }
     }
@@ -42,6 +46,16 @@ internal object DrawFault {
         tell(view, canvas.isHardwareAccelerated)
         if (fault.isEmpty()) return
         if (fault == "hang" && (!BrowserWatch.inFront || BrowserWatch.fronts == fronts)) return
+        if (fault == "busy") {
+            // Of the page itself: a tab's small picture is drawn in software too.
+            if (view.layerType == View.LAYER_TYPE_SOFTWARE) {
+                tried = true
+            } else if (tried && canvas.isHardwareAccelerated) {
+                tried = false
+                Log.i(Browser.TAG, "test fault: the main thread stands still")
+                Thread.sleep(BUSY_MS) // sleep-ok: the standstill is the fault being tested
+            }
+        }
         if (!canvas.isHardwareAccelerated && fault != "black-all") return
         if (fault == "late") {
             val now = android.os.SystemClock.uptimeMillis()
@@ -67,6 +81,9 @@ internal object DrawFault {
     }
 
     private const val LATE_MS = 6_000L
+
+    /** Past [PageLook]'s first wait and the time it gives the main thread (1 and 1.5 s), short of its second look. */
+    private const val BUSY_MS = 3_200L
 
     fun pictureSilent() = fault == "picture-silent"
     fun pageSilent() = fault == "page-silent"

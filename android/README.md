@@ -369,7 +369,9 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   (`LitPoints`): the WebView goes to `LAYER_TYPE_SOFTWARE`. If the page stays black, the chip is back. If
   it shows, the chip gets it back once (a slow phone's first frame may only have been late), and
   drawing without it is kept only if the page turns black again: at most once a page, about 9 s
-  after the page came. A page that never answers is tried too, for that page alone.
+  after the page came. One drawn look doesn't clear the chip, as a busy phone may still show the
+  try's picture: all four do (`busy` in `DrawFault.kt` acts it, in the smoke test). What of MDM's
+  own lies over the page is `PageCover`'s. A page that never answers is tried too, for that page alone.
   Nothing waits for Android's drawing thread or the main thread: both can hang on such a phone. A
   drawing thread that gives no picture in 5 s ends the look and decides nothing: a hang never turns
   the chip off, as the browser's watch ends a browser that stands still (`BrowserWatch`, above),

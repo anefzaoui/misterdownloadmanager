@@ -102,7 +102,7 @@ leave in a page.
 On some phones a page loads and its place on the screen stays black. MDM looks for that by itself:
 when a page stays black for about five seconds although it says it isn't a black page, MDM draws
 it without the phone's graphics chip. If the page then shows, the chip gets it back once, in case the
-page was only late: on a phone with the fault it turns black again for about three seconds. Then MDM
+page was only late: on a phone with the fault it turns black again for a few seconds. Then MDM
 keeps drawing pages without the chip on your phone and tells you. After an update of Android or Android System WebView it tries the
 graphics chip again.
 
