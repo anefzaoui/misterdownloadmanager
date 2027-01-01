@@ -3843,7 +3843,7 @@ pub fn categories(
         }
         // Icons placed, not mirrored.
         icons.paint_in(ui, &tp, r.icon.clone(), pos2(icon_x, top));
-        if let Some(name) = r.badge {
+        if let Some(name) = r.badge.filter(|_| crate::theme::current().icon_badges) {
             let rc = winui::rect(Rect::from_min_size(
                 pos2(icon_x + 7.0, top + 7.0),
                 vec2(9.0, 9.0),

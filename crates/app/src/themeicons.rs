@@ -583,6 +583,102 @@ static SETS: LazyLock<Mutex<HashMap<String, Arc<Set>>>> = LazyLock::new(|| {
             "tb-scheduler.png", "tb-start-queue.png", "tb-stop-all.png", "tb-stop-queue.png",
             "tb-stop.png", "tb-preview.png", "ui-to-tray.png"]);
     sets.insert("aqua".to_owned(), Arc::new(Set::from_files(aqua, false)));
+    // The sets @castrohpl drew for these themes (#4073, GPL-3.0-or-later, each set's SOURCES.txt):
+    // drawings in colour, seen on a light and a dark background; the title bar's buttons are the
+    // title bar's own shapes.
+    let obsidian_indigo = builtin_files!("obsidian-indigo";
+        16: ["cat-all.svg", "cat-compressed.svg", "cat-documents.svg", "cat-finished.svg",
+            "cat-folder-open.svg", "cat-folder.svg", "cat-music.svg", "cat-programs.svg",
+            "cat-queues.svg", "cat-torrents.svg", "cat-unfinished.svg", "cat-video.svg",
+            "ft-archive.svg", "ft-audio.svg", "ft-code.svg", "ft-disk-image.svg",
+            "ft-document.svg", "ft-executable.svg", "ft-font.svg", "ft-generic.svg",
+            "ft-image.svg", "ft-pdf.svg", "ft-presentation.svg", "ft-spreadsheet.svg",
+            "ft-text.svg", "ft-torrent.svg", "ft-video.svg", "misc-down.svg",
+            "misc-emblem-ok.svg", "misc-remove.svg", "misc-up.svg", "st-checking.svg",
+            "st-complete.svg", "st-downloading.svg", "st-error.svg", "st-paused.svg",
+            "st-queued.svg", "st-seeding.svg", "tb-add-torrent.svg", "tb-add-url.svg",
+            "tb-delete-completed.svg", "tb-delete-missing.svg", "tb-delete.svg",
+            "tb-options.svg", "tb-preview.svg", "tb-resume.svg", "tb-scheduler.svg",
+            "tb-start-queue.svg", "tb-stop-all.svg", "tb-stop-queue.svg", "tb-stop.svg"];
+        24: ["cat-all.svg", "cat-compressed.svg", "cat-documents.svg", "cat-finished.svg",
+            "cat-folder-open.svg", "cat-folder.svg", "cat-music.svg", "cat-programs.svg",
+            "cat-queues.svg", "cat-torrents.svg", "cat-unfinished.svg", "cat-video.svg",
+            "ft-archive.svg", "ft-audio.svg", "ft-code.svg", "ft-disk-image.svg",
+            "ft-document.svg", "ft-executable.svg", "ft-font.svg", "ft-generic.svg",
+            "ft-image.svg", "ft-pdf.svg", "ft-presentation.svg", "ft-spreadsheet.svg",
+            "ft-text.svg", "ft-torrent.svg", "ft-video.svg", "misc-down.svg",
+            "misc-emblem-ok.svg", "misc-remove.svg", "misc-up.svg", "st-checking.svg",
+            "st-complete.svg", "st-downloading.svg", "st-error.svg", "st-paused.svg",
+            "st-queued.svg", "st-seeding.svg", "tb-add-torrent.svg", "tb-add-url.svg",
+            "tb-delete-completed.svg", "tb-delete-missing.svg", "tb-delete.svg",
+            "tb-options.svg", "tb-preview.svg", "tb-resume.svg", "tb-scheduler.svg",
+            "tb-start-queue.svg", "tb-stop-all.svg", "tb-stop-queue.svg", "tb-stop.svg"]);
+    sets.insert(
+        "obsidian-indigo".to_owned(),
+        Arc::new(Set::from_files(obsidian_indigo, false)),
+    );
+    let lumen_glass = builtin_files!("lumen-glass";
+        16: ["cat-all.svg", "cat-compressed.svg", "cat-documents.svg", "cat-finished.svg",
+            "cat-folder-open.svg", "cat-folder.svg", "cat-music.svg", "cat-programs.svg",
+            "cat-queues.svg", "cat-torrents.svg", "cat-unfinished.svg", "cat-video.svg",
+            "ft-archive.svg", "ft-audio.svg", "ft-code.svg", "ft-disk-image.svg",
+            "ft-document.svg", "ft-executable.svg", "ft-font.svg", "ft-generic.svg",
+            "ft-image.svg", "ft-pdf.svg", "ft-presentation.svg", "ft-spreadsheet.svg",
+            "ft-text.svg", "ft-torrent.svg", "ft-video.svg", "misc-down.svg",
+            "misc-emblem-ok.svg", "misc-remove.svg", "misc-up.svg", "st-checking.svg",
+            "st-complete.svg", "st-downloading.svg", "st-error.svg", "st-paused.svg",
+            "st-queued.svg", "st-seeding.svg", "tb-add-torrent.svg", "tb-add-url.svg",
+            "tb-delete-completed.svg", "tb-delete-missing.svg", "tb-delete.svg",
+            "tb-options.svg", "tb-preview.svg", "tb-resume.svg", "tb-scheduler.svg",
+            "tb-start-queue.svg", "tb-stop-all.svg", "tb-stop-queue.svg", "tb-stop.svg"];
+        24: ["cat-all.svg", "cat-compressed.svg", "cat-documents.svg", "cat-finished.svg",
+            "cat-folder-open.svg", "cat-folder.svg", "cat-music.svg", "cat-programs.svg",
+            "cat-queues.svg", "cat-torrents.svg", "cat-unfinished.svg", "cat-video.svg",
+            "ft-archive.svg", "ft-audio.svg", "ft-code.svg", "ft-disk-image.svg",
+            "ft-document.svg", "ft-executable.svg", "ft-font.svg", "ft-generic.svg",
+            "ft-image.svg", "ft-pdf.svg", "ft-presentation.svg", "ft-spreadsheet.svg",
+            "ft-text.svg", "ft-torrent.svg", "ft-video.svg", "misc-down.svg",
+            "misc-emblem-ok.svg", "misc-remove.svg", "misc-up.svg", "st-checking.svg",
+            "st-complete.svg", "st-downloading.svg", "st-error.svg", "st-paused.svg",
+            "st-queued.svg", "st-seeding.svg", "tb-add-torrent.svg", "tb-add-url.svg",
+            "tb-delete-completed.svg", "tb-delete-missing.svg", "tb-delete.svg",
+            "tb-options.svg", "tb-preview.svg", "tb-resume.svg", "tb-scheduler.svg",
+            "tb-start-queue.svg", "tb-stop-all.svg", "tb-stop-queue.svg", "tb-stop.svg"]);
+    sets.insert(
+        "lumen-glass".to_owned(),
+        Arc::new(Set::from_files(lumen_glass, false)),
+    );
+    let lumen_lucide = builtin_files!("lumen-lucide";
+        16: ["cat-all.svg", "cat-compressed.svg", "cat-documents.svg", "cat-finished.svg",
+            "cat-folder-open.svg", "cat-folder.svg", "cat-music.svg", "cat-programs.svg",
+            "cat-queues.svg", "cat-torrents.svg", "cat-unfinished.svg", "cat-video.svg",
+            "ft-archive.svg", "ft-audio.svg", "ft-code.svg", "ft-disk-image.svg",
+            "ft-document.svg", "ft-executable.svg", "ft-font.svg", "ft-generic.svg",
+            "ft-image.svg", "ft-pdf.svg", "ft-presentation.svg", "ft-spreadsheet.svg",
+            "ft-text.svg", "ft-torrent.svg", "ft-video.svg", "misc-down.svg",
+            "misc-emblem-ok.svg", "misc-remove.svg", "misc-up.svg", "st-checking.svg",
+            "st-complete.svg", "st-downloading.svg", "st-error.svg", "st-paused.svg",
+            "st-queued.svg", "st-seeding.svg", "tb-add-torrent.svg", "tb-add-url.svg",
+            "tb-delete-completed.svg", "tb-delete-missing.svg", "tb-delete.svg",
+            "tb-options.svg", "tb-preview.svg", "tb-resume.svg", "tb-scheduler.svg",
+            "tb-start-queue.svg", "tb-stop-all.svg", "tb-stop-queue.svg", "tb-stop.svg"];
+        24: ["cat-all.svg", "cat-compressed.svg", "cat-documents.svg", "cat-finished.svg",
+            "cat-folder-open.svg", "cat-folder.svg", "cat-music.svg", "cat-programs.svg",
+            "cat-queues.svg", "cat-torrents.svg", "cat-unfinished.svg", "cat-video.svg",
+            "ft-archive.svg", "ft-audio.svg", "ft-code.svg", "ft-disk-image.svg",
+            "ft-document.svg", "ft-executable.svg", "ft-font.svg", "ft-generic.svg",
+            "ft-image.svg", "ft-pdf.svg", "ft-presentation.svg", "ft-spreadsheet.svg",
+            "ft-text.svg", "ft-torrent.svg", "ft-video.svg", "misc-down.svg",
+            "misc-emblem-ok.svg", "misc-remove.svg", "misc-up.svg", "st-checking.svg",
+            "st-complete.svg", "st-downloading.svg", "st-error.svg", "st-paused.svg",
+            "st-queued.svg", "st-seeding.svg", "tb-add-torrent.svg", "tb-add-url.svg",
+            "tb-delete-completed.svg", "tb-delete-missing.svg", "tb-delete.svg",
+            "tb-options.svg", "tb-preview.svg", "tb-resume.svg", "tb-scheduler.svg",
+            "tb-start-queue.svg", "tb-stop-all.svg", "tb-stop-queue.svg", "tb-stop.svg"]);
+    sets.insert(
+        "lumen-lucide".to_owned(),
+        Arc::new(Set::from_files(lumen_lucide, false)),
+    );
     Mutex::new(sets)
 });
 
@@ -768,6 +864,19 @@ pub fn file_need(tango: &str, ext: Option<&str>) -> &'static str {
 mod tests {
     use super::*;
 
+    /// The built-in themes' icon sets.
+    const BUILT_IN: [&str; 9] = [
+        "metro",
+        "adwaita",
+        "breeze",
+        "luna",
+        "aero",
+        "aqua",
+        "obsidian-indigo",
+        "lumen-glass",
+        "lumen-lucide",
+    ];
+
     #[test]
     fn every_need_has_one_id_and_metro_has_them_all() {
         let mut ids: Vec<&str> = NEEDS.iter().map(|(n, _)| *n).collect();
@@ -808,7 +917,7 @@ mod tests {
     fn a_need_added_later_is_drawn_by_every_built_in_set() {
         for (need, stand_in) in STAND_INS {
             assert!(NEEDS.iter().any(|(n, _)| n == need), "{need}");
-            for name in ["metro", "adwaita", "breeze", "luna", "aero", "aqua"] {
+            for name in BUILT_IN {
                 let set = set(name).unwrap();
                 assert!(
                     set.has(need) || set.has(stand_in),
@@ -881,12 +990,28 @@ mod tests {
         }
     }
 
+    /// The sets drawn for Obsidian Indigo, Lumen Glass and Lumen Lucide: a colour drawing for
+    /// every need at both sizes, but the title bar's buttons, which the title bar draws.
+    #[test]
+    fn drawn_sets_have_every_need_but_the_title_bars() {
+        for name in ["obsidian-indigo", "lumen-glass", "lumen-lucide"] {
+            let set = set(name).unwrap();
+            for (need, _) in NEEDS {
+                for px in [16, 24] {
+                    let f = set.files.get(&((*need).to_owned(), px));
+                    assert_eq!(f.is_none(), need.starts_with("ui-"), "{name} {need} {px}");
+                    assert!(f.is_none_or(|f| !f.png && !f.mono), "{name} {need} {px}");
+                }
+            }
+        }
+    }
+
     /// Every file in a built-in set's folders is named for a need MDM asks for, and is in the
     /// program (the lists above match the folders).
     #[test]
     fn every_built_in_icon_file_is_a_need_and_carried() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/themes");
-        for name in ["metro", "adwaita", "breeze", "luna", "aero", "aqua"] {
+        for name in BUILT_IN {
             let carried = set(name).unwrap();
             let mut n = 0;
             for px in SIZES {
@@ -918,7 +1043,7 @@ mod tests {
     /// drawing's largest scales cleanly), so no picture is stretched.
     #[test]
     fn pictures_come_in_every_size_the_loader_asks_for() {
-        for name in ["metro", "adwaita", "breeze", "luna", "aero", "aqua"] {
+        for name in BUILT_IN {
             let set = set(name).unwrap();
             for (need, _) in NEEDS {
                 let sizes: Vec<u32> = SIZES

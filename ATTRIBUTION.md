@@ -23,6 +23,11 @@ The Luna, Aero and Aqua themes' icons (`crates/app/assets/themes/luna/icons/`, `
 `aqua/icons/`) were drawn for Mister Download Manager, as were the Metro, Adwaita and Breeze
 icons named MDM's own above; each set's `SOURCES.txt` lists them.
 
+The Obsidian Indigo, Lumen Glass and Lumen Lucide themes and their icons
+(`crates/app/assets/themes/obsidian-indigo/icons/`, `lumen-glass/icons/`, `lumen-lucide/icons/`)
+were made for Mister Download Manager by [@castrohpl](https://github.com/castrohpl),
+GPL-3.0-or-later ([their post](https://github.com/anefzaoui/misterdownloadmanager/discussions/4073)).
+
 The README's block icons (`docs/images/icons/`: arrow, globe, gift, magnet) were made for it
 with OpenAI's GPT-5 Image Mini by `tools/readme/icons.py`, given the app icon as the style to follow.
 

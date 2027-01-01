@@ -14,8 +14,9 @@ for the classic look ([Dark mode](getting-started.md#dark-mode)).
 
 The built-in themes are **Classic** (MDM's own look, the default), **Native** (your system's
 accent colour and contrast), **High contrast**, and the style themes **Metro**, **Adwaita**,
-**Breeze**, **Luna**, **Aero**, **Aqua** and **Emerald**, each with its own control shapes and
-icons, and on Windows its own title bar. [Getting started](getting-started.md#themes) describes
+**Breeze**, **Luna**, **Aero**, **Aqua**, **Emerald**, **Obsidian Indigo**, **Lumen Glass** and
+**Lumen Lucide** (the last three by [@castrohpl](https://github.com/castrohpl)), each with its own
+control shapes and icons, and on Windows its own title bar. [Getting started](getting-started.md#themes) describes
 each one; the website's [Themes page](https://misterdownloadmanager.com/themes.html) shows them
 all, light and dark.
 
@@ -128,7 +129,7 @@ focus = "ring"
 
 - **`name`** — what **View → Theme** lists; the file's name when there is none.
 - **`inherits`** — the theme yours starts from: `classic` (the default when it's left out), a
-  built-in theme's id (`metro`, `adwaita`, `breeze`, `luna`, `aero`, `aqua`, `high-contrast`), or
+  built-in theme's id (`metro`, `adwaita`, `breeze`, `luna`, `aero`, `aqua`, `high-contrast`…), or
   another theme file in the same folder, by its file name without `.toml`. A file that inherits
   another can be inherited in turn; a theme can't inherit itself.
 - **`[seeds]`** — a handful of colours (`background`, `surface`, `header`, `text`, `accent`,
@@ -293,8 +294,12 @@ A theme in a folder of its own (`harbour/theme.toml`) can bring its icons in `ic
 `icons/24` (and, for PNG pictures, `icons/32` and `icons/48`, used on a screen scaled to 150 % and
 more), each named for what it shows (`tb-add-url.svg`, `cat-music.png`…). SVG and PNG files keep
 their colours; `-symbolic.svg` and `-symbolic.png` ones, as GNOME and KDE name them, take the
-theme's text colour. An icon the set lacks is drawn as the classic look draws it. The full list of
-names is in [themeicons.rs](https://github.com/anefzaoui/misterdownloadmanager/blob/main/crates/app/src/themeicons.rs) (`NEEDS`).
+theme's text colour. An icon the set lacks is drawn as the classic look draws it. In the
+Categories tree MDM draws a small check over Finished and pages over Queues; when your own icons
+already say it, turn those marks off with `icon-badges = false` at the top of the file. The full
+list of names is in
+[themeicons.rs](https://github.com/anefzaoui/misterdownloadmanager/blob/main/crates/app/src/themeicons.rs)
+(`NEEDS`).
 
 ## Make one
 

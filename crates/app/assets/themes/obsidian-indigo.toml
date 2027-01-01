@@ -1,8 +1,11 @@
-# Obsidian Indigo — Modern Light & Dark theme for Mister Download Manager
-# High-contrast cool slate surfaces with Indigo accent and 51 custom Fluent Color SVG icons.
+# Obsidian Indigo: one of Mister Download Manager's built-in themes, by @castrohpl.
+# Cool slate surfaces, near-black at night, with one indigo accent, soft corners and an icon set of
+# its own: filled shapes in colour (obsidian-indigo/icons, drawn for this theme).
 
 name = "Obsidian Indigo"
-inherits = "classic"
+icon-set = "obsidian-indigo"
+# Finished and Queues have icons of their own: no check or pages drawn over them.
+icon-badges = false
 icons = "color"
 
 [controls]
@@ -45,16 +48,16 @@ header = "#f7f8fc"
 text = "#11131a"
 accent = "#4f46e5"
 selection = "#e6e8ff"
-error = "#dc2626"
+error = "#d11f1f"
 warning = "#b45309"
 success = "#047857"
 
 [light]
-# Barra de título e barra de menus (superfície fria sutil estilo Windows 11 moderno)
+# The title bar and the menu bar.
 caption = "#eceff6"
 "caption.inactive" = "#f2f4f9"
 "caption.text" = "#11131a"
-"caption.text.inactive" = "#737b8f"
+"caption.text.inactive" = "#666e82"
 "caption.hot" = "#11131a14"
 "caption.pressed" = "#11131a24"
 "caption.close" = "#e11d48"
@@ -66,7 +69,7 @@ menubar = "#eceff6"
 "menubar.open" = "#d4dbf5"
 "menubar.line" = "#dde2ed"
 
-# Barra de ferramentas
+# The toolbar.
 "toolbar.line" = "#dde2ed"
 "toolbar.line.light" = "#ffffff"
 "toolbar.hot" = "#e6e8ff"
@@ -75,7 +78,7 @@ menubar = "#eceff6"
 "toolbar.hot.border" = "#c7ccfc"
 "toolbar.pressed" = "#d6daff"
 
-# Botões Fluent claros + botão primário Índigo
+# Buttons, the accent one filled.
 button = "#ffffff"
 "button.hot" = "#f4f5fc"
 "button.pressed" = "#e8ebfa"
@@ -84,7 +87,7 @@ button = "#ffffff"
 "button.default.border" = "#4f46e5"
 "button.default.bottom" = "#4338ca"
 "button.text" = "#11131a"
-"button.text.pressed" = "#11131a"
+"button.text.pressed" = "#474d60"
 "button.disabled" = "#f1f3f8"
 "button.disabled.border" = "#e2e6f0"
 
@@ -95,14 +98,14 @@ button = "#ffffff"
 "button.accent.text" = "#ffffff"
 "button.accent.text.pressed" = "#eef0ff"
 
-# Campos de texto, checkboxes e anel de foco
+# Text boxes, check boxes and the focus ring.
 "field.border" = "#cfd6e4"
-"field.bottom" = "#b8c1d4"
+"field.bottom" = "#8893ad"
 
 check = "#ffffff"
 "check.hot" = "#f4f5fc"
 "check.pressed" = "#e6e8ff"
-"check.border" = "#94a0b8"
+"check.border" = "#828eaa"
 "check.border.hot" = "#4f46e5"
 "check.border.pressed" = "#4338ca"
 "check.on" = "#4f46e5"
@@ -112,7 +115,7 @@ check = "#ffffff"
 
 "focus.ring" = "#4f46e5"
 
-# Seleção, tabela de downloads, cabeçalhos, árvore e chips
+# Selections, the download list, column headers, the categories tree and the kind chips.
 "selection.text" = "#11131a"
 "selection.muted" = "#4b5268"
 "selection.inactive" = "#edf0f7"
@@ -131,7 +134,7 @@ header = "#f7f8fc"
 "chip.torrent" = "#ede9fe"
 "chip.text" = "#1b2030"
 
-# Barras de progresso, medidores, conexões e peças de torrent
+# Progress bars, meters, connections and a torrent's pieces.
 "progress.bar" = "#4f46e5"
 "progress.track" = "#e4e7f2"
 "meter.fill" = "#4f46e5"
@@ -139,13 +142,13 @@ header = "#f7f8fc"
 "meter.edge" = "#cfd6e4"
 "segments.done" = "#4f46e5"
 "segments.missing" = "#edf0f7"
-"segments.start" = "#9333ea"
+"segments.start" = "#c084fc"
 "segments.border" = "#cfd6e4"
 "pieces.have" = "#4f46e5"
-"pieces.partial" = "#0284c7"
+"pieces.partial" = "#93c5e8"
 "pieces.missing" = "#edf0f7"
 
-# Menus suspensos e barras de rolagem overlay
+# Menus and scroll bars.
 menu = "#ffffff"
 "menu.item" = "#ffffff"
 "menu.hot" = "#ebeeff"
@@ -154,8 +157,8 @@ menu = "#ffffff"
 
 "scroll.track" = "#f4f6fa"
 "scroll.corner" = "#f4f6fa"
-"scroll.thumb" = "#b9c2d4"
-"scroll.thumb.hot" = "#8e9bb5"
+"scroll.thumb" = "#818da7"
+"scroll.thumb.hot" = "#68758f"
 "scroll.thumb.pressed" = "#4f46e5"
 
 [seeds.dark]
@@ -201,7 +204,7 @@ button = "#1f2333"
 "button.default.border" = "#818cf8"
 "button.default.bottom" = "#6366f1"
 "button.text" = "#eef1f8"
-"button.text.pressed" = "#ffffff"
+"button.text.pressed" = "#c3c9da"
 "button.disabled" = "#171a24"
 "button.disabled.border" = "#232838"
 
@@ -213,12 +216,12 @@ button = "#1f2333"
 "button.accent.text.pressed" = "#eef0ff"
 
 "field.border" = "#31374d"
-"field.bottom" = "#424a66"
+"field.bottom" = "#677192"
 
 check = "#1b1f2c"
 "check.hot" = "#24293b"
 "check.pressed" = "#2c3252"
-"check.border" = "#525b78"
+"check.border" = "#6b7596"
 "check.border.hot" = "#818cf8"
 "check.border.pressed" = "#6366f1"
 "check.on" = "#4f46e5"
@@ -253,7 +256,7 @@ header = "#1b1f2c"
 "meter.edge" = "#343b52"
 "segments.done" = "#6366f1"
 "segments.missing" = "#222736"
-"segments.start" = "#a855f7"
+"segments.start" = "#d8b4fe"
 "segments.border" = "#343b52"
 "pieces.have" = "#6366f1"
 "pieces.partial" = "#38bdf8"
@@ -267,6 +270,6 @@ menu = "#1a1e2b"
 
 "scroll.track" = "#11131a"
 "scroll.corner" = "#11131a"
-"scroll.thumb" = "#3a4159"
-"scroll.thumb.hot" = "#555f80"
+"scroll.thumb" = "#5f698a"
+"scroll.thumb.hot" = "#7a86a8"
 "scroll.thumb.pressed" = "#818cf8"

@@ -1,16 +1,16 @@
-Icons for Obsidian Indigo (Mister Download Manager theme)
-==========================================================
+The Obsidian Indigo theme's icon set.
 
-Files:
-  16/*.svg (51 icons)
-  24/*.svg (51 icons)
+Drawn for Mister Download Manager by @castrohpl (https://github.com/castrohpl): filled shapes in colour.
+Original work by its author, with nothing copied from another icon set or program, offered in
+https://github.com/anefzaoui/misterdownloadmanager/discussions/4073. GPL-3.0-or-later, as MDM
+(its LICENSE, at the top of the repository).
 
-Origin:
-  Original vector artwork generated from scratch specifically for Mister Download
-  Manager's 51 functional theme icon slots (toolbar, categories, file types,
-  status indicators, and queue/scheduler emblems). No artwork, paths, fonts, or
-  assets were copied from third-party icon packs or other applications.
+Changed for MDM: the slate (#475569) lightened to
+#64748b and the loose indigo of Queues and Options to #6366f1, seen on the dark side too (3:1);
+the small Queues, Start queue, Stop queue, text and unknown-type icons (16/) set on whole
+pixels.
 
-License:
-  GPL-3.0-or-later (compatible with Mister Download Manager's GPL-3.0 license).
-  May be freely redistributed, modified, and bundled with Mister Download Manager.
+Each file is a colour drawing (SVG) named for the need MDM uses it for
+(crates/app/src/themeicons.rs lists them), at two sizes: 16/<need>.svg (up to 20 pixels) and
+24/<need>.svg (above). The title bar's buttons are the title bar's own shapes
+(crates/app/src/winui.rs).

@@ -679,6 +679,9 @@ pub struct Theme {
     pub icons: IconStyle,
     /// The theme's icon set (`crate::themeicons`), by name; None: the classic icons.
     pub icon_set: Option<Cow<'static, str>>,
+    /// Draw the small marks over Finished and Queues in the Categories tree (a check, pages),
+    /// which tell plain folders apart; false for a set whose own icons already say it.
+    pub icon_badges: bool,
     /// How each kind of control is drawn.
     pub controls: Controls,
     /// Its window chrome, where its file set any (`[chrome]`); None: the preset its
@@ -702,6 +705,7 @@ pub static CLASSIC: Theme = Theme {
     metrics: Metrics::CLASSIC,
     icons: IconStyle::Color,
     icon_set: None,
+    icon_badges: true,
     controls: Controls::CLASSIC,
     chrome: None,
 };
@@ -710,7 +714,7 @@ pub static CLASSIC: Theme = Theme {
 /// (written out above), then the ones shipped as theme files (`assets/themes/`, in the format
 /// users write, so they double as examples). Native follows the system and is made when chosen
 /// (`crate::native`).
-pub fn builtins() -> [&'static Theme; 9] {
+pub fn builtins() -> [&'static Theme; 12] {
     static HIGH_CONTRAST: std::sync::LazyLock<Theme> = std::sync::LazyLock::new(|| {
         crate::themefile::builtin(
             "high-contrast",
@@ -739,6 +743,25 @@ pub fn builtins() -> [&'static Theme; 9] {
     static EMERALD: std::sync::LazyLock<Theme> = std::sync::LazyLock::new(|| {
         crate::themefile::builtin("emerald", include_str!("../assets/themes/emerald.toml"))
     });
+    // Made for MDM by @castrohpl (#4073).
+    static OBSIDIAN_INDIGO: std::sync::LazyLock<Theme> = std::sync::LazyLock::new(|| {
+        crate::themefile::builtin(
+            "obsidian-indigo",
+            include_str!("../assets/themes/obsidian-indigo.toml"),
+        )
+    });
+    static LUMEN_GLASS: std::sync::LazyLock<Theme> = std::sync::LazyLock::new(|| {
+        crate::themefile::builtin(
+            "lumen-glass",
+            include_str!("../assets/themes/lumen-glass.toml"),
+        )
+    });
+    static LUMEN_LUCIDE: std::sync::LazyLock<Theme> = std::sync::LazyLock::new(|| {
+        crate::themefile::builtin(
+            "lumen-lucide",
+            include_str!("../assets/themes/lumen-lucide.toml"),
+        )
+    });
     [
         &CLASSIC,
         &HIGH_CONTRAST,
@@ -749,6 +772,9 @@ pub fn builtins() -> [&'static Theme; 9] {
         &AERO,
         &AQUA,
         &EMERALD,
+        &OBSIDIAN_INDIGO,
+        &LUMEN_GLASS,
+        &LUMEN_LUCIDE,
     ]
 }
 
@@ -961,6 +987,21 @@ mod tests {
                 "Emerald",
                 include_str!("../assets/themes/emerald.toml"),
             ),
+            (
+                "obsidian-indigo",
+                "Obsidian Indigo",
+                include_str!("../assets/themes/obsidian-indigo.toml"),
+            ),
+            (
+                "lumen-glass",
+                "Lumen Glass",
+                include_str!("../assets/themes/lumen-glass.toml"),
+            ),
+            (
+                "lumen-lucide",
+                "Lumen Lucide",
+                include_str!("../assets/themes/lumen-lucide.toml"),
+            ),
         ] {
             let v: serde_json::Value = toml::from_str(text).unwrap();
             let l = crate::themefile::parse(id, &v, |_| {
@@ -1088,6 +1129,59 @@ mod tests {
             assert!(contrast(p.chip_text, p.chip_web) >= 4.5);
             assert!(contrast(p.chip_text, p.chip_torrent) >= 4.5);
             assert!(contrast(p.text, p.window) >= 4.5);
+        }
+    }
+
+    /// Obsidian Indigo, Lumen Glass and Lumen Lucide: what their files set by hand over the
+    /// derived colours keeps the derived ones' contrast, light and dark: a button's text in every
+    /// state, the chips, the title while the window isn't the active one (4.5:1), and the edges
+    /// that show where a control is, the scroll bar and the progress fill (3:1).
+    #[test]
+    fn hand_set_colours_keep_their_contrast() {
+        use crate::derive::contrast;
+        for id in ["obsidian-indigo", "lumen-glass", "lumen-lucide"] {
+            let t = builtins().into_iter().find(|t| t.id == id).unwrap();
+            assert_eq!(t.icon_set.as_deref(), Some(id));
+            assert!(!t.icon_badges, "{id}");
+            for p in [&t.light, &t.dark] {
+                for (what, fg, bg, min) in [
+                    ("button hot", p.button_text, p.button_hot, 4.5),
+                    (
+                        "button pressed",
+                        p.button_text_pressed,
+                        p.button_pressed,
+                        4.5,
+                    ),
+                    ("accent hot", p.button_accent_text, p.button_accent_hot, 4.5),
+                    (
+                        "accent pressed",
+                        p.button_accent_text_pressed,
+                        p.button_accent_pressed,
+                        4.5,
+                    ),
+                    ("web chip", p.chip_text, p.chip_web, 4.5),
+                    ("torrent chip", p.chip_text, p.chip_torrent, 4.5),
+                    ("row pressed", p.text, p.row_pressed, 4.5),
+                    ("menu hot", p.menu_text, p.menu_hot, 4.5),
+                    (
+                        "inactive title",
+                        p.caption_text_inactive,
+                        p.caption_inactive,
+                        4.5,
+                    ),
+                    ("check box on window", p.check_border, p.window, 3.0),
+                    ("check box inside", p.check_border, p.check, 3.0),
+                    ("tick", p.check_mark, p.check_on_hot, 3.0),
+                    ("text box", p.field_bottom, p.field, 3.0),
+                    ("scroll thumb", p.scroll_thumb, p.scroll_track, 3.0),
+                    ("progress", p.progress_bar, p.progress_track, 3.0),
+                    ("meter", p.meter_fill, p.meter_track, 3.0),
+                    ("sort arrow", p.sort_arrow, p.sorted, 3.0),
+                ] {
+                    let r = contrast(fg, bg);
+                    assert!(r >= min, "{id} {}: {what} {r:.2}", p.dark);
+                }
+            }
         }
     }
 
