@@ -8,12 +8,14 @@ only, and yt-dlp's own answer for it:
 - `media.m3u8`: the playlist yt-dlp asked for after it (its "Checking m3u8 live status", which
   reads the duration), as the servers' request logs showed;
 - `ytdlp.json`: yt-dlp's answer, trimmed to what `resolve::parse` reads: `title`, `duration`,
-  `direct`, `language`; `subtitles` and `automatic_captions` with each file's `name` only (none
+  `direct`, `language`, `format_id` (the formats it picks by default); `subtitles` and `automatic_captions` with each file's `name` only (none
   here); and of each format `format_id`, `ext`, `height`, `fps`, `vcodec`, `acodec`, `filesize`,
-  `filesize_approx`, `tbr`, `protocol` (each kept only where yt-dlp gave it, nulls included).
+  `filesize_approx`, `tbr`, `protocol`, `language` (each kept only where yt-dlp gave it, nulls included).
   Formats keep yt-dlp's order.
 
-yt-dlp **2026.10.26** (the Windows `yt-dlp.exe` MDM installs), on 2026-11-09. Each case ran
+yt-dlp **2026.10.26** (the Windows `yt-dlp.exe` MDM installs), on 2026-11-09; `format_id` and the
+formats' `language` were added on 2027-01-01 from yt-dlp **2026.12.12** (macOS), whose answers are
+the same in everything else. Each case ran
 
     yt-dlp --ignore-config --no-update --proxy "" -J --no-playlist <address>
 
@@ -23,6 +25,7 @@ yt-dlp **2026.10.26** (the Windows `yt-dlp.exe` MDM installs), on 2026-11-09. Ea
 |---|---|---|
 | `lab` | `http://127.0.0.1:8093/hls/master.m3u8` (the lab server's stream) | `/hls/audio/index.m3u8` |
 | `group` | `http://127.0.0.1:8094/group.m3u8` | `/a/en.m3u8` |
+| `default` | `http://127.0.0.1:8094/default.m3u8` (2026.12.12) | `/a/en.m3u8` |
 | `videoonly` | `http://127.0.0.1:8094/videoonly.m3u8` | `/a/en.m3u8` |
 | `repeated` | `http://127.0.0.1:8094/repeated.m3u8` | `/v/v720.m3u8` |
 | `nocodecs` | `http://127.0.0.1:8094/nocodecs.m3u8` | `/a/en.m3u8` |
@@ -37,7 +40,7 @@ Python's `http.server`, as `application/vnd.apple.mpegurl`.
 To make the corpus again (it rewrites these folders; nothing is asked of any other host):
 
     cargo run -p mdm-labserver -- --bind 127.0.0.1:8093
-    python -I crates/tools/tests/fixtures/hls/capture.py --ytdlp <yt-dlp 2026.10.26> [--out DIR]
+    python -I crates/tools/tests/fixtures/hls/capture.py --ytdlp <yt-dlp 2026.12.12> [--out DIR]
 
-With yt-dlp 2026.10.26 it writes these files byte for byte. A newer yt-dlp may answer otherwise:
+With yt-dlp 2026.12.12 it writes these files byte for byte. A newer yt-dlp may answer otherwise:
 then the test says where MDM's reading and yt-dlp's part.

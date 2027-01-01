@@ -5433,6 +5433,10 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     const lw = make(["qualityName", "qualityMeta", "lineWords"], "lineWords");
     assert.deepEqual({ ...lw({ ext: "m4a", audio: true, kbps: 128, original: true }, tt) }, { q: "M4A", f: "128 kbps · video_original" });
     assert.deepEqual({ ...lw({ ext: "mp4", audio: true, original: true }, tt) }, { q: "MP4", f: "video_original" });
+    // Its sound in several languages (#1961): each line says its own, or they'd all read the same.
+    assert.deepEqual({ ...lw({ ext: "m4a", audio: true, kbps: 128, original: true, language: "Deutsch · German" }, tt) }, { q: "M4A", f: "128 kbps · Deutsch · German" });
+    assert.deepEqual({ ...lw({ ext: "mp4", audio: true, original: true, language: "English, original" }, tt) }, { q: "MP4", f: "English, original" });
+    assert.deepEqual({ ...lw({ ext: "mp3", audio: true, label: "Audio only MP3 VBR", language: "English" }, tt) }, { q: "MP3", f: "VBR · English" });
     assert.deepEqual({ ...lw({ ext: "mp3", audio: true, kbps: 320 }, tt) }, { q: "MP3", f: "320 kbps" });
     assert.deepEqual({ ...lw({ ext: "mp3", audio: true, label: "Audio only MP3 VBR" }, tt) }, { q: "MP3", f: "VBR" });
     // The best: the app's first video choice (its order is best first), else its first.

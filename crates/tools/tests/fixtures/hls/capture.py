@@ -2,7 +2,7 @@
 yt-dlp's own answers for streams served on this computer only. See README.md beside it.
 
     cargo run -p mdm-labserver -- --bind 127.0.0.1:8093
-    python -I capture.py --ytdlp <yt-dlp 2026.10.26> [--out DIR]
+    python -I capture.py --ytdlp <yt-dlp 2026.12.12> [--out DIR]
 
 For each case it serves the stream (the lab server's, or one of STREAMS below on 127.0.0.1:8094),
 runs `yt-dlp --ignore-config --no-update --proxy "" -J --no-playlist <address>`, and writes into
@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-YTDLP_VERSION = '2026.10.26'
+YTDLP_VERSION = '2026.12.12'
 
 
 def media(count, secs):
@@ -44,6 +44,14 @@ STREAMS = {
         'v/aes.m3u8\n'
         '#EXT-X-STREAM-INF:BANDWIDTH=600000,RESOLUTION=640x360,CODECS="avc1.42e01e,mp4a.40.2"\n'
         'v/v360.m3u8\n'
+    ),
+    '/default.m3u8': (
+        '#EXTM3U\n'
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Francais",LANGUAGE="fr",DEFAULT=NO,AUTOSELECT=YES,URI="a/en.m3u8"\n'
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Deutsch",LANGUAGE="de",DEFAULT=YES,AUTOSELECT=YES,URI="a/de.m3u8"\n'
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",LANGUAGE="en",DEFAULT=NO,AUTOSELECT=YES,URI="a/en.m3u8"\n'
+        '#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720,CODECS="avc1.4d401f,mp4a.40.2",AUDIO="aud"\n'
+        'v/v720.m3u8\n'
     ),
     '/group.m3u8': (
         '#EXTM3U\n'
@@ -138,6 +146,7 @@ STREAMS = {
 CASES = [
     ('lab', 'lab', '/hls/master.m3u8'),
     ('group', 'own', '/group.m3u8'),
+    ('default', 'own', '/default.m3u8'),
     ('videoonly', 'own', '/videoonly.m3u8'),
     ('repeated', 'own', '/repeated.m3u8'),
     ('nocodecs', 'own', '/nocodecs.m3u8'),
@@ -148,9 +157,10 @@ CASES = [
 ]
 
 # What resolve::parse reads of yt-dlp's answer.
-TOP = ['title', 'duration', 'direct', 'language']
+TOP = ['title', 'duration', 'direct', 'language', 'format_id']
 SUBS = ['subtitles', 'automatic_captions']
-FORMAT = ['format_id', 'ext', 'height', 'fps', 'vcodec', 'acodec', 'filesize', 'filesize_approx', 'tbr', 'protocol']
+FORMAT = ['format_id', 'ext', 'height', 'fps', 'vcodec', 'acodec', 'filesize', 'filesize_approx', 'tbr', 'protocol',
+          'language']
 
 
 def trim(info):

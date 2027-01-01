@@ -3561,10 +3561,13 @@ button:focus-visible { outline: none; }
 
   // A quality's words on its line: "1080p", "MP4 · AV1 · 60 fps"; the sound's "MP3", "320 kbps", and
   // the sound as the site sends it "128 kbps · original" (just "original" when its rate isn't said).
+  // A sound in one of several languages says that instead ("128 kbps · Deutsch · German"): each
+  // language's has a line, and "original" there is the language the video was made in (#1961).
   function lineWords(c, t) {
     if (c && c.audio === true) {
       const rate = Number(c.kbps) > 0 ? `${Math.round(c.kbps)} kbps` : /\bVBR\b/.test(String(c.label || "")) ? "VBR" : "";
-      return { q: String(c.ext || "").toUpperCase(), f: [rate, c.original === true ? t("video_original") : ""].filter(Boolean).join(" · ") };
+      const language = typeof c.language === "string" ? c.language.trim().slice(0, 60) : "";
+      return { q: String(c.ext || "").toUpperCase(), f: [rate, language || (c.original === true ? t("video_original") : "")].filter(Boolean).join(" · ") };
     }
     return { q: qualityName(c, t), f: qualityMeta(c, t) };
   }
