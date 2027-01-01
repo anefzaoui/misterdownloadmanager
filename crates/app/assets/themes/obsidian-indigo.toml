@@ -1,0 +1,272 @@
+# Obsidian Indigo — Modern Light & Dark theme for Mister Download Manager
+# High-contrast cool slate surfaces with Indigo accent and 51 custom Fluent Color SVG icons.
+
+name = "Obsidian Indigo"
+inherits = "classic"
+icons = "color"
+
+[controls]
+field-focus = "ring"
+check = "fluent"
+button = "fluent"
+progress = "bar"
+scroll = "overlay"
+caption = "metro"
+focus = "ring"
+
+[chrome]
+base = "windows11"
+
+[chrome.caption]
+align = "centre"
+icon = true
+
+[chrome.corners]
+top = 8
+
+[sizes]
+radius = 6
+"radius.button" = 6
+"radius.part" = 4
+"radius.check" = 4
+"radius.flyout" = 10
+"radius.menu-item" = 6
+"radius.egui" = 6
+"radius.popup" = 8
+border = 1
+"focus-line" = 2
+"list.row" = 21
+"list.header" = 26
+
+[seeds.light]
+background = "#f4f6fa"
+surface = "#ffffff"
+header = "#f7f8fc"
+text = "#11131a"
+accent = "#4f46e5"
+selection = "#e6e8ff"
+error = "#dc2626"
+warning = "#b45309"
+success = "#047857"
+
+[light]
+# Barra de título e barra de menus (superfície fria sutil estilo Windows 11 moderno)
+caption = "#eceff6"
+"caption.inactive" = "#f2f4f9"
+"caption.text" = "#11131a"
+"caption.text.inactive" = "#737b8f"
+"caption.hot" = "#11131a14"
+"caption.pressed" = "#11131a24"
+"caption.close" = "#e11d48"
+"caption.close.text" = "#ffffff"
+
+menubar = "#eceff6"
+"menubar.bottom" = "#eceff6"
+"menubar.hot" = "#dfe4f7"
+"menubar.open" = "#d4dbf5"
+"menubar.line" = "#dde2ed"
+
+# Barra de ferramentas
+"toolbar.line" = "#dde2ed"
+"toolbar.line.light" = "#ffffff"
+"toolbar.hot" = "#e6e8ff"
+"toolbar.hot.faint" = "#eff1ff"
+"toolbar.hot.edge" = "#c7ccfc"
+"toolbar.hot.border" = "#c7ccfc"
+"toolbar.pressed" = "#d6daff"
+
+# Botões Fluent claros + botão primário Índigo
+button = "#ffffff"
+"button.hot" = "#f4f5fc"
+"button.pressed" = "#e8ebfa"
+"button.border" = "#cfd6e4"
+"button.bottom" = "#bcc5d8"
+"button.default.border" = "#4f46e5"
+"button.default.bottom" = "#4338ca"
+"button.text" = "#11131a"
+"button.text.pressed" = "#11131a"
+"button.disabled" = "#f1f3f8"
+"button.disabled.border" = "#e2e6f0"
+
+"button.accent" = "#4f46e5"
+"button.accent.hot" = "#4338ca"
+"button.accent.pressed" = "#3730a3"
+"button.accent.bottom" = "#3730a3"
+"button.accent.text" = "#ffffff"
+"button.accent.text.pressed" = "#eef0ff"
+
+# Campos de texto, checkboxes e anel de foco
+"field.border" = "#cfd6e4"
+"field.bottom" = "#b8c1d4"
+
+check = "#ffffff"
+"check.hot" = "#f4f5fc"
+"check.pressed" = "#e6e8ff"
+"check.border" = "#94a0b8"
+"check.border.hot" = "#4f46e5"
+"check.border.pressed" = "#4338ca"
+"check.on" = "#4f46e5"
+"check.on.hot" = "#4338ca"
+"check.on.pressed" = "#3730a3"
+"check.mark" = "#ffffff"
+
+"focus.ring" = "#4f46e5"
+
+# Seleção, tabela de downloads, cabeçalhos, árvore e chips
+"selection.text" = "#11131a"
+"selection.muted" = "#4b5268"
+"selection.inactive" = "#edf0f7"
+
+header = "#f7f8fc"
+"header.sep" = "#e2e6f0"
+"header.line" = "#dde2ed"
+"header.sorted" = "#eef0ff"
+"header.sort-arrow" = "#4f46e5"
+"table.line" = "#edf0f7"
+"list.frame" = "#dde2ed"
+"row.pressed" = "#dce0ff"
+"tree.lines" = "#dce1ec"
+
+"chip.web" = "#dff2fe"
+"chip.torrent" = "#ede9fe"
+"chip.text" = "#1b2030"
+
+# Barras de progresso, medidores, conexões e peças de torrent
+"progress.bar" = "#4f46e5"
+"progress.track" = "#e4e7f2"
+"meter.fill" = "#4f46e5"
+"meter.track" = "#e4e7f2"
+"meter.edge" = "#cfd6e4"
+"segments.done" = "#4f46e5"
+"segments.missing" = "#edf0f7"
+"segments.start" = "#9333ea"
+"segments.border" = "#cfd6e4"
+"pieces.have" = "#4f46e5"
+"pieces.partial" = "#0284c7"
+"pieces.missing" = "#edf0f7"
+
+# Menus suspensos e barras de rolagem overlay
+menu = "#ffffff"
+"menu.item" = "#ffffff"
+"menu.hot" = "#ebeeff"
+"menu.border" = "#d6dce8"
+"menu.sep" = "#e8ecf4"
+
+"scroll.track" = "#f4f6fa"
+"scroll.corner" = "#f4f6fa"
+"scroll.thumb" = "#b9c2d4"
+"scroll.thumb.hot" = "#8e9bb5"
+"scroll.thumb.pressed" = "#4f46e5"
+
+[seeds.dark]
+background = "#11131a"
+surface = "#171a24"
+header = "#1b1f2c"
+text = "#eef1f8"
+accent = "#818cf8"
+selection = "#262b52"
+error = "#f87171"
+warning = "#fbbf24"
+success = "#34d399"
+
+[dark]
+caption = "#0d0f15"
+"caption.inactive" = "#11131a"
+"caption.text" = "#eef1f8"
+"caption.text.inactive" = "#7b849b"
+"caption.hot" = "#ffffff14"
+"caption.pressed" = "#ffffff24"
+"caption.close" = "#e11d48"
+"caption.close.text" = "#ffffff"
+
+menubar = "#0d0f15"
+"menubar.bottom" = "#0d0f15"
+"menubar.hot" = "#222742"
+"menubar.open" = "#2a3056"
+"menubar.line" = "#232838"
+
+"toolbar.line" = "#232838"
+"toolbar.line.light" = "#1e2230"
+"toolbar.hot" = "#252a4a"
+"toolbar.hot.faint" = "#1d2138"
+"toolbar.hot.edge" = "#434c88"
+"toolbar.hot.border" = "#434c88"
+"toolbar.pressed" = "#2f3561"
+
+button = "#1f2333"
+"button.hot" = "#282d42"
+"button.pressed" = "#303652"
+"button.border" = "#31374d"
+"button.bottom" = "#3c435e"
+"button.default.border" = "#818cf8"
+"button.default.bottom" = "#6366f1"
+"button.text" = "#eef1f8"
+"button.text.pressed" = "#ffffff"
+"button.disabled" = "#171a24"
+"button.disabled.border" = "#232838"
+
+"button.accent" = "#4f46e5"
+"button.accent.hot" = "#5b53ed"
+"button.accent.pressed" = "#4338ca"
+"button.accent.bottom" = "#3730a3"
+"button.accent.text" = "#ffffff"
+"button.accent.text.pressed" = "#eef0ff"
+
+"field.border" = "#31374d"
+"field.bottom" = "#424a66"
+
+check = "#1b1f2c"
+"check.hot" = "#24293b"
+"check.pressed" = "#2c3252"
+"check.border" = "#525b78"
+"check.border.hot" = "#818cf8"
+"check.border.pressed" = "#6366f1"
+"check.on" = "#4f46e5"
+"check.on.hot" = "#5b53ed"
+"check.on.pressed" = "#4338ca"
+"check.mark" = "#ffffff"
+
+"focus.ring" = "#818cf8"
+
+"selection.text" = "#f3f5fc"
+"selection.muted" = "#b3bddb"
+"selection.inactive" = "#1f2436"
+
+header = "#1b1f2c"
+"header.sep" = "#262c3d"
+"header.line" = "#232838"
+"header.sorted" = "#232846"
+"header.sort-arrow" = "#818cf8"
+"table.line" = "#202433"
+"list.frame" = "#262c3d"
+"row.pressed" = "#2e3463"
+"tree.lines" = "#272d40"
+
+"chip.web" = "#16354d"
+"chip.torrent" = "#2a2252"
+"chip.text" = "#eef1f8"
+
+"progress.bar" = "#6366f1"
+"progress.track" = "#252a3b"
+"meter.fill" = "#6366f1"
+"meter.track" = "#252a3b"
+"meter.edge" = "#343b52"
+"segments.done" = "#6366f1"
+"segments.missing" = "#222736"
+"segments.start" = "#a855f7"
+"segments.border" = "#343b52"
+"pieces.have" = "#6366f1"
+"pieces.partial" = "#38bdf8"
+"pieces.missing" = "#222736"
+
+menu = "#1a1e2b"
+"menu.item" = "#1a1e2b"
+"menu.hot" = "#272c4a"
+"menu.border" = "#30364c"
+"menu.sep" = "#262c3d"
+
+"scroll.track" = "#11131a"
+"scroll.corner" = "#11131a"
+"scroll.thumb" = "#3a4159"
+"scroll.thumb.hot" = "#555f80"
+"scroll.thumb.pressed" = "#818cf8"
