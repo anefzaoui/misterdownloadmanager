@@ -1,0 +1,39 @@
+# The Arch package's template: tools/release/linux/sources.py puts a release's version and the
+# checksums of its .deb files in, and leaves these first lines out.
+#---
+# Maintainer: Ahmed Nefzaoui
+#
+# The release's .deb, unpacked: the same programs, menu entry, icons, browser extension and the
+# browsers' helper files as the .deb and the .rpm. Nothing is compiled here. Made for each release by
+# https://github.com/anefzaoui/misterdownloadmanager/blob/main/tools/release/linux/sources.py
+
+pkgname=misterdownloadmanager-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Download manager: several connections per file, resume, browser integration, videos and torrents'
+arch=(@ARCH@)
+url='https://misterdownloadmanager.com/'
+license=('GPL-3.0-or-later')
+# The programs link little; the window opens the rest at run time (OpenGL, Wayland or X11, the
+# keyboard, D-Bus), so namcap can't see that these are needed.
+depends=('glibc' 'libgcc' 'libstdc++' 'ca-certificates' 'dbus' 'gtk3' 'hicolor-icon-theme' 'libglvnd' 'libx11'
+  'libxcb' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'libxrender' 'wayland')
+optdepends=('xdg-desktop-portal: file and folder pickers, and the dark or light theme'
+  'zenity: file and folder pickers without a portal'
+  'xdg-utils: open downloaded files and their folders'
+  'org.freedesktop.secrets: keep Sites Logins passwords in the keyring'
+  'vulkan-icd-loader: View -> Draw with -> Vulkan'
+  'nodejs: YouTube videos, with yt-dlp'
+  'yt-dlp: use the system yt-dlp instead of the copy MDM downloads'
+  'ffmpeg: join separate video and audio')
+provides=('misterdownloadmanager')
+conflicts=('misterdownloadmanager')
+# Stripped already; the release's -symbols zip has the debug information.
+options=('!strip' '!debug')
+_files="https://github.com/anefzaoui/misterdownloadmanager/releases/download/v$pkgver/MisterDownloadManager-$pkgver-linux"
+@SOURCES@
+
+package() {
+  # makepkg has taken the .deb (an ar archive) apart into control.tar.* and data.tar.*.
+  bsdtar -xf data.tar.* -C "$pkgdir" --no-same-owner
+}
