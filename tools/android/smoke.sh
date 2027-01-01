@@ -757,7 +757,8 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 34 ]; then
   wait_for 30 app_on || { shot failed-stays-closed; fail "MDM's screen didn't come after the browser stood still a third time"; }
   sleep 10
   app_on || fail "the browser was opened again a third time: a loop"
-  wait_for 20 view_there "Draw pages without the graphics chip" || { shot failed-stays-closed; fail "MDM didn't say why its browser stays closed"; }
+  # The whole text: view_at compares all of a view's.
+  wait_for 20 view_there "The browser stopped responding several times, so MDM closed it. Your downloads go on. If it happens again, turn on \"Draw pages without the graphics chip\" in the browser's settings." || { shot failed-stays-closed; fail "MDM didn't say why its browser stays closed"; }
   shot 10-browser-stays-closed
   [ "$(ended)" = 1 ] || fail "the browser ended $(ended) times in round 3, not once"
   keep_round 3

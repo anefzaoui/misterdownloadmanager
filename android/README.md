@@ -285,8 +285,8 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   its main thread for 8 s in front of the person (16 s just after it came there), it keeps its tabs
   and ends itself. MDM opens it again at its tabs and says so; the third time within five minutes it
   stays closed, and MDM names the switch that may help, which only the person turns on. A browser
-  that stopped while it left the front is watched again once MDM opens it. A drawing thread that stops is noticed once
-  the page next draws, not before.
+  that stopped while it left the front is watched again once MDM opens it. A drawing thread that
+  stops is noticed once the page next draws, not before.
 - **The tabs outlive the screen** (`BrowserTabs`): when MDM's
   own screen comes in front, or Android makes the screen again, the next one takes the same
   pages. If Android ended both processes, the app starts first and opens the browser again with
@@ -372,8 +372,8 @@ its type, or with a file name, still goes to Add link). What it does for a user:
   after the page came. A page that never answers is tried too, for that page alone.
   Nothing waits for Android's drawing thread or the main thread: both can hang on such a phone. A
   drawing thread that gives no picture in 5 s ends the look and decides nothing: a hang never turns
-  the chip off, as the browser's watch ends a browser that stands still (`BrowserWatch`, above), and the switch is
-  the person's. The choice holds for one version of WebView
+  the chip off, as the browser's watch ends a browser that stands still (`BrowserWatch`, above),
+  and the switch is the person's. The choice holds for one version of WebView
   and Android (`DrawChoice`). A No saved from Settings before WebView's version is known is
   completed once it is. `BlackPageAskTest` asks small pages the question in a real Chrome
   (`CHROME_BIN`; skipped without one, never in CI). Pictures are only ever in memory. The log says each look's result
