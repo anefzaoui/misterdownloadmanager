@@ -1578,8 +1578,8 @@ impl Settings {
     /// The trackers a magnet link that names none the session may contact is looked up
     /// through: the user's own trackers (#1959), then the public tracker list when its switch
     /// is on (#1776). Empty: none. The session adds them to that look-up only
-    /// (`mdm_torrent::Config::lookup_trackers`); the torrent kept gets its trackers after the
-    /// metadata, as before.
+    /// (`mdm_torrent::Config::lookup_trackers`); a public torrent is given them once it is
+    /// known to be one, a private torrent never.
     pub fn magnet_lookup_trackers(&self, public: &[String]) -> Vec<String> {
         let mut out = self.torrent_extra_trackers.clone();
         if self.torrent_public_trackers {
@@ -2450,8 +2450,10 @@ mod tests {
     #[test]
     fn magnet_lookup_trackers_are_own_then_public_when_on() {
         use super::Settings;
-        let mut s = Settings::default();
-        s.torrent_extra_trackers = vec!["https://own.example/announce".into()];
+        let mut s = Settings {
+            torrent_extra_trackers: vec!["https://own.example/announce".into()],
+            ..Settings::default()
+        };
         let public = vec!["https://public.example/announce".to_owned()];
         assert_eq!(
             s.magnet_lookup_trackers(&public),

@@ -48,6 +48,8 @@ A peer you add yourself (a torrent's **Peers** tab → **Add peers...**) is conn
 
 **Tasks → Torrent settings... → Own trackers...** follows the same rules: every address is checked so none on your computer or local network is contacted, and private torrents never get them.
 
+There is one thing to know about **magnet links**. A link that names no tracker MDM may contact (only its info hash, or only `udp://` trackers while **Use the proxy** is on) is looked up through your own trackers and, with the switch on, the public list's. They then see the torrent's info hash and the address you connect from, before MDM has the torrent's details and can tell whether it is private. If it turns out to be private, none of them is kept with it. A link that names a tracker MDM can use is looked up through its own trackers only. If you don't want this, leave the switch off and **Own trackers...** empty.
+
 ## Files from a torrent
 
 - MDM refuses a torrent with file names your system can't write safely, says which name, and writes nothing.

@@ -1,7 +1,7 @@
 ### Fixed
 
-- **Magnet links with no usable tracker behind a proxy** ([#4093](https://github.com/anefzaoui/misterdownloadmanager/issues/4093)):
-  when torrents used the SOCKS5 proxy (DHT off) and a magnet link had no HTTP or HTTPS tracker
-  (only its info hash, or only `udp://` trackers), looking it up stopped at once with "no known
-  way to resolve peers". It is now looked up through your own trackers and the public tracker
-  list when that is on, when the link itself names none MDM may contact.
+- **Magnet links that name no usable tracker** ([#4093](https://github.com/anefzaoui/misterdownloadmanager/issues/4093)):
+  a link with only its info hash, or with only `udp://` trackers while torrents use the SOCKS5
+  proxy, is now looked up through your own trackers and, when it is on, the public tracker list.
+  With the DHT off, as it is behind the proxy, the look-up stopped at once with "no known way to
+  resolve peers". A torrent that turns out to be private doesn't keep these trackers.
