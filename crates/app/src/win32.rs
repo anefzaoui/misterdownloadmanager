@@ -4757,7 +4757,9 @@ mod caption_less_tests {
             for (zoom, name, look) in looks {
                 let chrome = crate::chromespec::Chrome::preset(look);
                 let f = FrameApply::new(chrome, pal, &caps, zoom, true, true);
-                let size = [930.0, 470.0].map(|v: f32| (v * zoom).round() as i32);
+                // At 150 % still inside a 1024x768 screen (GitHub's): Windows makes no window wider
+                // than the screen.
+                let size = [620.0, 400.0].map(|v: f32| (v * zoom).round() as i32);
                 let mut saved = size;
                 for start in 0..5 {
                     let title = format!("mdm start test {plain} {name} {}", std::process::id());
