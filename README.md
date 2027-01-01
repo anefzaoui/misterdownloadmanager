@@ -371,13 +371,15 @@ right-to-left window.
   `cookies.txt`, which never leave your computer. **Image galleries** come with gallery-dl.
 - **Stops and keeps a live stream**, and **plays a video or song while it downloads**: right-click
   it → **Preview**, HLS and DASH streams too ([how](docs/download-list.md#opening-a-download)).
-- **Torrents and magnet links**, or only a torrent's info hash: pick files by name, `*.srt` or a regular expression, or several
-  with Space; names never downloaded (`*.lnk`, `*.exe`); set priorities; rename files inside the
-  torrent; encrypted connections, web seeds, your own trackers, a watched folder for `.torrent` files (MDM asks for each, or adds them without asking), RSS
+- **Torrents and magnet links**, or only a torrent's info hash: pick files by name, `*.srt` or a
+  regular expression, or several with Space; names never downloaded (`*.lnk`, `*.exe`); set
+  priorities; rename files inside the torrent; encrypted connections, web seeds, your own trackers,
+  a watched folder for `.torrent` files (MDM asks for each, or adds them without asking), RSS
   ([how](docs/torrents.md)). Leave magnet links to another torrent program if you like. Other
-  peers are let in through Windows Firewall, with one question on first use. They share only
-  once you say yes, with limits for each torrent, and stop once enough other seeds have them
-  ([safety](docs/torrent-security.md)).
+  peers are let in through Windows Firewall, with one question on first use. They share only once
+  you say yes, and stop at the limits you set, for all torrents or for one: a share ratio, a time,
+  a time without sending, or enough other seeds. They then stay in the list or leave it, their
+  files kept ([safety](docs/torrent-security.md)).
 - **Debrid accounts** (Real-Debrid, AllDebrid, Premiumize, TorBox, Debrid-Link, Mega-Debrid; experimental)
   download file-host links through your own account ([how](docs/debrid.md)).
 
