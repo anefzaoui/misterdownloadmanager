@@ -100,6 +100,10 @@ Only the rows on the screen are drawn, so a torrent of thousands of files scroll
 
 ## While it downloads
 
+While your torrents send data to peers, the desktop status bar shows their combined upload speed
+beside **↑**. This includes finished torrents that are still sharing. The upload speed disappears
+when nothing is being sent.
+
 Double-click the torrent in the list to open its progress window. Besides the usual status, a torrent's window has five tabs:
 
 - **Files** — each file, its size and how much of it is done. Files you unticked show **Skipped**. Tick or untick a file's box to change what is downloaded, even while the torrent runs. At least one file stays ticked. If you untick everything still missing, the torrent finishes. If a finished torrent that isn't running gets a file back, it is no longer complete: it waits as stopped until you resume it, so nothing downloads unseen, and **Resume** downloads the new files. Unticking a file never deletes it.

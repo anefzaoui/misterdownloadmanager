@@ -4287,7 +4287,17 @@ impl App {
             "strip-left",
         );
         if let Some(right) = right {
-            winui::text_right(p, o.x + w - 10.0, baseline, &right, winui::MUTED());
+            let (rect, cut) = winui::text_right_within(
+                p,
+                o.x + w - 10.0,
+                baseline,
+                &right,
+                winui::MUTED(),
+                o.x + w / 2.0 + 8.0,
+            );
+            if cut {
+                winui::full_on_hover(ui, rect, "strip-right", &right);
+            }
         }
     }
 
@@ -4343,38 +4353,81 @@ impl App {
                 &[("file", &crate::i18n::file_name(&file))],
             )
         });
-        // The Speed Limiter while on (#1191), left of what runs: forgotten on, it is why
-        // downloads are slow. Left out where the right half has no room for it (a narrow window,
-        // a long language); the tray's tip still says it.
-        let join = |parts: [Option<String>; 3]| {
-            let parts: Vec<String> = parts.into_iter().flatten().collect();
-            (!parts.is_empty()).then(|| parts.join("   "))
+        let (running, speed, upload) = self.transfer_rates();
+        // Keep each arrow with its rate and give the translated sentence the pair as one
+        // speed field. The formatter can otherwise remove a single value's isolation.
+        let rates = if upload > 0.0 {
+            let up = crate::i18n::ltr(&format!("↑ {}", model::rate(upload)));
+            Some(if running > 0 {
+                let down = crate::i18n::ltr(&format!("↓ {}", model::rate(speed)));
+                format!("{down}   {up}")
+            } else {
+                up
+            })
+        } else {
+            (running > 0).then(|| model::rate(speed))
         };
-        let activity = self.activity();
-        match join([reading.clone(), self.limiter_hint(), activity.clone()]) {
-            Some(all) if winui::text_width(p, &all) <= w / 2.0 - 18.0 => Some(all),
-            _ => join([reading, None, activity]),
+        let counted = rates
+            .as_deref()
+            .filter(|_| running > 0)
+            .map(|rate| Self::downloading(running, rate));
+        let activity = counted.as_deref().or(rates.as_deref());
+        let join = |limit: Option<&str>, downloads: Option<&str>| {
+            [reading.as_deref(), limit, downloads]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join("   ")
+        };
+        // In a narrow window keep both rates. Leave out the Speed Limiter first (#1191,
+        // still in the tray's tip), then the downloading count.
+        let limit = self.limiter_hint();
+        let too_wide = |s: &str| winui::text_width(p, s) > w / 2.0 - 18.0;
+        let mut text = join(limit.as_deref(), activity);
+        if limit.is_some() && too_wide(&text) {
+            text = join(None, activity);
         }
+        if upload > 0.0 && running > 0 && too_wide(&text) {
+            text = join(None, rates.as_deref());
+        }
+        (!text.is_empty()).then_some(text)
+    }
+
+    /// The count and rates for the whole list, including a finished torrent that is still
+    /// sharing without a running download (#2738).
+    fn transfer_rates(&self) -> (u64, f64, f64) {
+        let (mut running, mut down, mut up) = (0, 0.0, 0.0);
+        for item in &self.items {
+            if item.live.is_some() {
+                running += 1;
+                down += item.rate();
+            }
+            if let Some(torrent) = &item.torrent {
+                up += torrent.up_speed;
+            }
+        }
+        (running, down, up)
+    }
+
+    /// The tray's tip shows downloads only.
+    fn activity(&self) -> Option<String> {
+        let (running, speed, _) = self.transfer_rates();
+        (running > 0).then(|| Self::downloading(running, &model::rate(speed)))
     }
 
     /// "2 downloading, 1.25 MB/sec" while downloads run (the status strip, the tray's tip).
-    fn activity(&self) -> Option<String> {
-        let running: Vec<&Item> = self.items.iter().filter(|i| i.live.is_some()).collect();
-        if running.is_empty() {
-            return None;
-        }
-        let speed: f64 = running.iter().map(|i| i.rate()).sum();
-        Some(crate::i18n::fmt(
+    fn downloading(running: u64, speed: &str) -> String {
+        crate::i18n::fmt(
             // i18n: {count} = "2 downloading"; {speed} = all of them together, like "1.25 MB/sec"
             crate::i18n::t("{count}, {speed}"),
             &[
                 (
                     "count",
-                    &crate::i18n::tn(running.len() as u64, "{n} downloading", "{n} downloading"),
+                    &crate::i18n::tn(running, "{n} downloading", "{n} downloading"),
                 ),
-                ("speed", &model::rate(speed)),
+                ("speed", speed),
             ],
-        ))
+        )
     }
 
     /// The list's rows as drawn: the view's downloads in the list's order that pass the column
@@ -36776,6 +36829,70 @@ mod finished_torrent_files_tests {
 
     fn one(app: &App) -> &Item {
         app.items.iter().find(|i| i.id == 1).unwrap()
+    }
+
+    fn with_strip(check: impl Fn(&egui::Painter)) {
+        let ctx = egui::Context::default();
+        let mut fonts = egui::FontDefinitions::default();
+        winui::install_fonts(&mut fonts, None);
+        ctx.set_fonts(fonts);
+        let mut out = ctx.run_ui(Default::default(), |ui| check(ui.painter()));
+        out.textures_delta.clear();
+    }
+
+    /// #2738: sharing can outlast every download. Count both torrents, but only their
+    /// current rates, and drop the indicator as soon as the session stops.
+    #[test]
+    fn status_strip_totals_upload_even_with_no_download_running() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut second = finished(&dir.path().join("second"));
+        second.id = 2;
+        second.torrent.as_mut().unwrap().hash = "cd".repeat(20);
+        let mut app = app_with(vec![finished(dir.path()), second]);
+        for item in app.items.iter_mut() {
+            let spec = item.torrent.as_mut().unwrap();
+            spec.up_speed = item.id as f64 * 16_384.0;
+            item.sharing = crate::torrents::ShareNow::On { stops_at: None };
+        }
+        with_strip(|p| {
+            let up = crate::i18n::ltr(&format!("↑ {}", model::rate(49_152.0)));
+            assert_eq!(app.strip_right(p, 1000.0), Some(up));
+            assert_eq!(app.activity(), None);
+        });
+        app.torrent_accounts();
+        with_strip(|p| assert_eq!(app.strip_right(p, 1000.0), None));
+    }
+
+    #[test]
+    fn status_strip_keeps_both_rates_in_a_narrow_window_and_leaves_the_tray_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = Item::new(
+            2,
+            "http://127.0.0.1:9/file".parse().unwrap(),
+            dir.path().join("file"),
+            Category::General,
+        );
+        let mut app = app_with(vec![finished(dir.path()), file]);
+        // The test's idle runtime never polls the job. Give its speed meter one second of data.
+        app.start(2, false);
+        let now = Instant::now();
+        let live = app.items[1].live.as_mut().unwrap();
+        live.speed = model::Speed::new(now, Some(0), 0);
+        live.speed
+            .read(now + Duration::from_secs(1), Some(65_536), 65_536);
+        let tray = app.activity().unwrap();
+        with_strip(|p| assert_eq!(app.strip_right(p, 1000.0).as_ref(), Some(&tray)));
+        app.items[0].torrent.as_mut().unwrap().up_speed = 16_384.0;
+        with_strip(|p| {
+            let down = crate::i18n::ltr(&format!("↓ {}", model::rate(65_536.0)));
+            let up = crate::i18n::ltr(&format!("↑ {}", model::rate(16_384.0)));
+            let wide = app.strip_right(p, 1000.0).unwrap();
+            assert!(wide.contains(&down) && wide.contains(&up), "{wide}");
+            let rates = format!("{down}   {up}");
+            let width = 2.0 * (winui::text_width(p, &rates) + 19.0);
+            assert_eq!(app.strip_right(p, width), Some(rates));
+            assert_eq!(app.activity().as_ref(), Some(&tray));
+        });
     }
 
     /// #3979, #3940: downloading at exit is different from sharing a finished torrent.

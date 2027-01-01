@@ -377,7 +377,8 @@ right-to-left window.
   ([how](docs/torrents.md)). Leave magnet links to another torrent program if you like. Other
   peers are let in through Windows Firewall, with one question on first use. They share only
   once you say yes, with limits for each torrent, and stop once enough other seeds have them
-  ([safety](docs/torrent-security.md)).
+  ([safety](docs/torrent-security.md)). While you share, the desktop status bar shows the total
+  upload speed for all your torrents.
 - **Debrid accounts** (Real-Debrid, AllDebrid, Premiumize, TorBox, Debrid-Link, Mega-Debrid; experimental)
   download file-host links through your own account ([how](docs/debrid.md)).
 
