@@ -78,6 +78,8 @@ Draw with → Vulkan** is a choice, OpenGL stays the default.
 
 In a Wayland session, MDM chooses its windows' system as it starts, the same way however it was started (its menu entry, the browser's helper, the session's autostart). Its windows run through XWayland where X11 programs look right: X11 is what lets MDM hide its window in the notification area, and there a menu or drop-down list is a window of its own, free to open past MDM's window (on Wayland they are drawn in the window, at the click, though one taller than the window is cut at its edge). That is GNOME and KDE Plasma, which tell X11 programs the screen's scale, and any desktop whose screens aren't scaled. On a scaled screen where nothing tells X11 programs the scale (Hyprland, labwc, sway and other wlroots compositors), the compositor would scale MDM's windows up, blurry, so MDM uses Wayland's own windows there. **View → Window system** picks **X11 (XWayland)** or **Wayland** instead, from the next start, for every way MDM starts (**Automatic** goes back to MDM's choice); `MDM_WAYLAND=1` or `MDM_WAYLAND=0` decides for one start. If the system lacks a library X11 windows need (such as libxkbcommon-x11, which the .deb and .rpm bring but the AppImage and the tar.gz can't), MDM opens on Wayland instead; with no window system it can use, it names what's missing and the command that installs it.
 
+On native Wayland, if a menu is taller than the window, scroll it with the wheel or press **End** to reach the last command.
+
 The windows are the ones described in this help, with the desktop's fonts, file icons and title
 bars:
 
@@ -162,7 +164,7 @@ Browser integration is set up by MDM itself at each start (the browsers installe
 
 If MDM is already running, the setup asks it to save and close first. To update, use **Help → Check for updates → Update now**, or run the setup of the new version (or update with [WinGet](#with-winget)); your list and settings stay.
 
-Browser integration needs one more step in each browser: adding the extension. In Firefox, click **Add to Firefox** on [its page on addons.mozilla.org](https://addons.mozilla.org/firefox/addon/mister-download-manager/); in Chrome, Edge, Brave, Opera and Vivaldi, **Add to Chrome** on [its page in the Chrome Web Store](https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp). [Browser integration](browser-integration.md) shows how.
+Browser integration needs one more step in each browser: adding the extension. In Firefox, click **Add to Firefox** on [its page on addons.mozilla.org](https://addons.mozilla.org/firefox/addon/mister-download-manager/); in Edge, click **Get** on [its page in Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/mister-download-manager/hboeebimpjfagammfmiepdadlgmoddag); in Chrome, Brave, Opera and Vivaldi, **Add to Chrome** on [its page in the Chrome Web Store](https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp). [Browser integration](browser-integration.md) shows how.
 
 ### Uninstall
 
@@ -370,7 +372,6 @@ On Linux in a native Wayland session the compositor decides where windows go, so
 - **Mister Download Manager Home Page** opens the website.
 - **Report a problem** opens a new issue on GitHub with your version, system and how MDM was installed filled in.
 - **Check for updates...** checks now; **Check for updates at every start** is in that window ([Updates](troubleshooting.md#updates)).
-- **Statistics...** shows what MDM has downloaded for you ([Statistics](download-list.md#statistics)).
 - **About Mister Download Manager** shows the version you have.
 - **Tell a friend** gives you a few lines about MDM to send to someone; **Support MDM** opens its maker's GitHub Sponsors page.
 
