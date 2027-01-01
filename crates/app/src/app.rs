@@ -2186,6 +2186,13 @@ pub struct App {
     cert_asks: std::collections::VecDeque<(u64, mdm_engine::CertInfo, String)>,
     /// The refused-certificate prompt currently open (#1964).
     cert_ask: Option<(u64, mdm_engine::CertInfo, String)>,
+    /// Repairs chosen from the mismatch dialog, consumed by the next start of that item.
+    repair_modes: HashMap<u64, mdm_engine::RepairMode>,
+    /// Items already offered a repair prompt (shown again only after another Resume click).
+    repair_asked: std::collections::HashSet<u64>,
+    /// Eligible mismatch prompts waiting, and the one currently open.
+    repair_pending: std::collections::VecDeque<crate::dialogs::RepairChoice>,
+    repair_ask: Option<crate::dialogs::RepairChoice>,
     /// Help menu windows.
     about: Option<crate::help::About>,
     updates: Option<crate::help::Updates>,
@@ -3757,6 +3764,10 @@ impl App {
             interactive_starts: Default::default(),
             cert_asks: Default::default(),
             cert_ask: None,
+            repair_modes: Default::default(),
+            repair_asked: Default::default(),
+            repair_pending: Default::default(),
+            repair_ask: None,
             progress: Vec::new(),
             complete: Vec::new(),
             finishing: Vec::new(),
@@ -4430,6 +4441,7 @@ impl App {
                     it.finishing(false)
                         .or_else(|| it.damaged_text(false))
                         .or_else(|| it.checksum_warning_text(false))
+                        .or_else(|| it.repair_text(false))
                         .or_else(|| {
                             it.video_start()
                                 .filter(|_| it.list_downloaded() == 0)
@@ -6161,6 +6173,20 @@ impl App {
             }
             // Zip preview (#1775) from the newest Download File Info, as its Preview opens it.
             "zip-preview" => self.zip_preview_asked = Some(tab.parse().unwrap_or(0)),
+            // Off-screen copies only: the resume mismatch dialog, without and with a checksum,
+            // for the help screenshots.
+            "repair-dialog" if crate::offscreen() => {
+                let known = mdm_engine::verify::Hash::parse(tab);
+                self.repair_ask = Some(dialogs::RepairChoice::new(
+                    0,
+                    "archive.rar".into(),
+                    mdm_engine::RepairOffer {
+                        saved: 1_640_000_000,
+                        missing: 1_581_225_472,
+                    },
+                    known.as_ref(),
+                ));
+            }
             // MDM_CRASH_TEST=1 only (crash.rs): the crash reports' own check.
             "crash-test" => crate::crash::test(tab),
             "batch" => self.run(Cmd::Batch, None, ctx),
@@ -7074,6 +7100,13 @@ impl App {
             // Drive names its file itself; its page's title ("… - Google Drive") doesn't.
             cmd.video_title = None;
         }
+        // A folder written with `/`, as scripts and other programs do: Windows' own separators in
+        // the list (#3848).
+        if cfg!(windows)
+            && let Some(dir) = &mut cmd.dir
+        {
+            *dir = dir.replace('/', "\\");
+        }
         // The button over a video that plays a plain file (#703): downloaded as any file (its
         // page the referrer), without the Download video window. Through Download File Info as a
         // caught download is, when Options says to show it (#3383); at once otherwise.
@@ -7470,6 +7503,7 @@ impl App {
             // The browser's cookies for each host the download goes through (#1540): the
             // address's, its redirects', where they ended; each to its own hosts only.
             cookie_jar: browser_jar(&context.cookie_jar),
+            report_dir: mdm_ipc::resume_reports_dir(),
             ..Options::default()
         };
         // A site rule's User-Agent is the user's choice for that site, above the browser's and
@@ -7783,6 +7817,7 @@ impl App {
     }
 
     fn start(&mut self, id: u64, show: bool) {
+        self.repair_asked.remove(&id);
         let show = show && self.settings.show_progress;
         self.stopped_by_hand.remove(&id);
         // Queues never start one whose saving failed (`member_of`): this is the user's start.
@@ -7893,6 +7928,11 @@ impl App {
             mut headers,
             mut opts,
         } = self.request_parts(&url, login.as_ref(), &context, direct, self.listed(id));
+        let repair = self.repair_modes.remove(&id);
+        opts.repair = repair;
+        if let Some(item) = self.items.iter_mut().find(|i| i.id == id) {
+            item.repair_mode = repair;
+        }
         // Its own settings, from its Properties (#1778): above the site rules' and Options'.
         if let Some(own) = self
             .items
@@ -15932,6 +15972,36 @@ impl App {
         self.retry_due(ctx);
         failed.extend(self.healed(ctx));
         failed.extend(self.relocated(ctx));
+        for id in &failed {
+            if self.repair_asked.contains(id) {
+                continue;
+            }
+            let Some(item) = self.items.iter().find(|i| i.id == *id) else {
+                continue;
+            };
+            if item.live.is_some()
+                || item.status != Status::Error
+                || !matches!(
+                    item.snap.as_ref().and_then(|s| s.failure.as_ref()),
+                    Some(mdm_engine::Error::FileChanged)
+                )
+            {
+                continue;
+            }
+            let state = state_path(&item.dest);
+            if let Ok(Some(offer)) =
+                mdm_engine::repair_offer(&state, &mdm_engine::Options::default())
+            {
+                self.repair_asked.insert(*id);
+                self.repair_pending
+                    .push_back(crate::dialogs::RepairChoice::new(
+                        *id,
+                        item.file_name.clone(),
+                        offer,
+                        item.checksum.as_ref(),
+                    ));
+            }
+        }
         self.record_stats(&finished, &failed);
         for id in &finished {
             self.heal_retry.remove(id);
@@ -15962,7 +16032,10 @@ impl App {
                 .iter()
                 .find(|i| i.id == *id)
                 .and_then(|i| i.snap.as_ref())
-                && let Some(symptom) = snap.failure.as_ref().and_then(crate::netcheck::of_engine)
+                && let Some(symptom) = snap
+                    .failure
+                    .as_ref()
+                    .and_then(|e| crate::netcheck::of_download(e, &snap.url))
             {
                 self.netcheck.failed(Some(*id), &snap.url, symptom);
             }
@@ -16562,12 +16635,17 @@ impl App {
         }
     }
 
+    /// A finished download's window is made by a pass of the main window's UI, which a window out
+    /// of sight (minimized, covered, hidden) runs only when asked.
     #[cfg(target_os = "macos")]
     fn wake_completion_window(&self) {
-        if self.hidden && !self.headless {
-            crate::unix::macos_unhide_app();
-            self.ui_ctx.request_ui_pass(egui::ViewportId::ROOT);
+        if self.headless {
+            return;
         }
+        if self.hidden {
+            crate::unix::macos_unhide_app();
+        }
+        self.ui_ctx.request_ui_pass(egui::ViewportId::ROOT);
     }
 
     /// Where a group's download stands (#766): running, or waiting in a running queue for its
@@ -19466,6 +19544,9 @@ impl App {
                 false
             }
         });
+        if came.is_empty() {
+            return;
+        }
         for (dup, dest, gone, waiting) in came {
             for pending in waiting {
                 self.gone_known = Some((dup, dest.clone(), gone));
@@ -19473,6 +19554,14 @@ impl App {
             }
             self.gone_known = None;
         }
+        // What waited may open its window now (Download File Info, the duplicate question), some
+        // time after its command: a hidden app is unhidden and a pass of the main window's UI
+        // asked for, as at the command (`tick`).
+        #[cfg(all(target_os = "macos", not(test)))]
+        if !crate::offscreen() {
+            crate::unix::macos_unhide_app();
+        }
+        ctx.request_ui_pass(egui::ViewportId::ROOT);
     }
 
     /// "Duplicate download link" about `dup`, for `pending`. One question at a time; the others
@@ -20378,9 +20467,13 @@ impl App {
     /// saved place then follows (`remember_layout`). A maximized window already fills the
     /// new screen, and a minimized one's rect is its taskbar icon's: neither is moved, and
     /// a minimized one's last area is kept, so a change made while it was minimized is
-    /// followed when it comes back. Where the work area isn't known (macOS, native
-    /// Wayland) nothing is done, as in `fit_window`.
+    /// followed when it comes back. Where the work area isn't known (native
+    /// Wayland) nothing is done, as in `fit_window`; nor on macOS, which keeps windows on the
+    /// screen itself, and whose work area changes with the Dock too.
     fn follow_screen(&mut self, ctx: &egui::Context) {
+        if cfg!(target_os = "macos") {
+            return;
+        }
         let (outer, maximized, minimized) = ctx.input(|i| {
             let v = i.viewport();
             (v.outer_rect, v.maximized, v.minimized)
@@ -22252,6 +22345,36 @@ impl App {
 
     fn dialogs(&mut self, ctx: &egui::Context) {
         self.phone_dialogs(ctx);
+        if self.repair_ask.is_none() {
+            while let Some(choice) = self.repair_pending.pop_front() {
+                if self.items.iter().any(|i| i.id == choice.id) {
+                    self.repair_ask = Some(choice);
+                    break;
+                }
+            }
+        }
+        if let Some(mut choice) = self.repair_ask.take() {
+            match choice.show(ctx) {
+                crate::dialogs::Outcome::Open => self.repair_ask = Some(choice),
+                crate::dialogs::Outcome::Closed => {}
+                crate::dialogs::Outcome::Done(decision) => {
+                    let mode = match decision {
+                        crate::dialogs::RepairDecision::Safe => mdm_engine::RepairMode::Safe,
+                        // Kept with the download, as Verify checksum… keeps one: the finished
+                        // file is checked against it.
+                        crate::dialogs::RepairDecision::Unsafe(hash) => {
+                            if let Some(item) = self.items.iter_mut().find(|i| i.id == choice.id) {
+                                item.checksum = Some(hash);
+                                self.dirty = true;
+                            }
+                            mdm_engine::RepairMode::Unsafe
+                        }
+                    };
+                    self.repair_modes.insert(choice.id, mode);
+                    self.start(choice.id, true);
+                }
+            }
+        }
         // The windows that come up by themselves wait while a full-screen app, a presentation or
         // the locked screen is on (#1773): the system asked, each such window below asks whether
         // it may show, and those no longer asked for leave the line at the end.
@@ -23930,6 +24053,50 @@ fn main_minimized(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().minimized == Some(true))
 }
 
+/// How long the main window must read back from the Dock ([`say_it_is_back`]): longer than its way
+/// there, on which AppKit doesn't call it minimized yet.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const BACK_FOR: Duration = Duration::from_secs(1);
+
+/// macOS: egui says the main window is minimized, as MDM last asked, and doesn't read it again
+/// (egui#3494), so a window that came back by itself (its picture in the Dock clicked, MDM unhidden)
+/// was drawn no more: it kept the picture it had when it was minimized. Once AppKit says
+/// for [`BACK_FOR`] that it isn't minimized (`system`; it says so while the window is still
+/// on its way to the Dock too), egui is told. Unknown (no such window): nothing is.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn say_it_is_back(ctx: &egui::Context, system: Option<bool>, now: Instant) {
+    let id = egui::Id::unique("main-is-back-since");
+    let stale = system == Some(false) && ctx.input(|i| i.viewport().minimized == Some(true));
+    if !stale {
+        ctx.data_mut(|d| d.remove::<Instant>(id));
+        return;
+    }
+    let since = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(id, || now));
+    let left = BACK_FOR.saturating_sub(now.duration_since(since));
+    if left.is_zero() {
+        ctx.data_mut(|d| d.remove::<Instant>(id));
+        ctx.send_viewport_cmd_to(
+            egui::ViewportId::ROOT,
+            egui::ViewportCommand::Minimized(false),
+        );
+        ctx.request_repaint_of(egui::ViewportId::ROOT);
+    } else {
+        ctx.request_repaint_after(left);
+    }
+}
+
+/// With the main window out of sight, the windows the clock opens (Download complete, a limit's
+/// notice, Download File Info for a copied link, an update) are made by a pass of its UI, which
+/// egui runs then only when asked: every 2 s, as the clock repaints. Out of sight is minimized,
+/// or, as macOS says it, covered: minimized to the Dock, behind other windows, on another desktop
+/// or hidden (macOS's `minimized` isn't read again while running, egui#3494). Those windows
+/// waited there until MDM was opened from the Dock.
+fn open_out_of_sight(ctx: &egui::Context) {
+    if ctx.input(|i| i.viewport().visible() == Some(false)) {
+        ctx.request_ui_pass(egui::ViewportId::ROOT);
+    }
+}
+
 /// The desktop list's rows, made as the list draws them (`list::Rows`, #2726): the rows on
 /// screen, not one for every download at every frame.
 struct ListRows<'a> {
@@ -24063,6 +24230,12 @@ impl App {
         // nobody (#1126, #1481).
         let windows = ctx.input(|i| i.raw.viewports.len());
         let down = !self.hidden && main_minimized(ctx);
+        #[cfg(target_os = "macos")]
+        say_it_is_back(
+            ctx,
+            crate::unix::macos_window_miniaturized(crate::MAIN_TITLE),
+            Instant::now(),
+        );
         // MDM started again (a lost graphics card) opens the window as it is now.
         crate::renderer::note_window(self.hidden, down);
         let minimized = down && windows <= 1;
@@ -24235,12 +24408,7 @@ impl App {
             );
             crate::crash::step(crate::crash::Step::Torrents);
             self.torrent_tick();
-            // Minimized, the windows these open (Download complete, a limit's notice, Download
-            // File Info for a copied link, an update) are made by a pass of the main window's
-            // UI, which egui runs then only when asked: every 2 s, as the clock repaints.
-            if ctx.input(|i| i.viewport().minimized == Some(true)) {
-                ctx.request_ui_pass(egui::ViewportId::ROOT);
-            }
+            open_out_of_sight(ctx);
         }
         // Windows waiting for the user (#1773): the system is asked again, and once back they
         // show one by one, by passes of the main window's UI (asked for: a minimized or hidden
@@ -30590,6 +30758,29 @@ mod start_disk_tests {
         );
     }
 
+    /// #3848: a folder written with `/` (`/p E:/DOWNLOAD/test`, the automation API's `dir`) is
+    /// kept with Windows' own separators.
+    #[test]
+    #[cfg(windows)]
+    fn a_commands_folder_takes_either_slash() {
+        let mut app = app_with(vec![]);
+        for (file, folder) in [
+            ("a.bin", "E:/DOWNLOAD/test"),
+            ("b.bin", r"E:\DOWNLOAD/test\"),
+        ] {
+            let cmd = ipc::Command {
+                url: Some(address(file).to_string()),
+                dir: Some(folder.into()),
+                silent: true,
+                later: true,
+                ..Default::default()
+            };
+            app.handle_command(cmd, &egui::Context::default());
+            let dest = app.items.last().unwrap().dest.display().to_string();
+            assert_eq!(dest, format!(r"E:\DOWNLOAD\test\{file}"));
+        }
+    }
+
     #[test]
     fn browser_captures_distinguish_the_files_served_by_one_address() {
         let folder = tempfile::tempdir().unwrap();
@@ -31233,6 +31424,100 @@ mod start_disk_tests {
             app.setup.is_some(),
             "opening the window must offer language setup"
         );
+    }
+
+    /// The clock's windows (Download complete, a copied link's Download File Info) open with the
+    /// main window out of sight: minimized, or covered as macOS says it of a window in the Dock,
+    /// behind others or hidden. There they waited until MDM was opened from the Dock (#2735).
+    #[test]
+    fn the_clocks_windows_open_with_the_main_window_out_of_sight() {
+        let asks = |minimized: bool, occluded: Option<bool>| {
+            let ctx = egui::Context::default();
+            let mut raw = egui::RawInput::default();
+            raw.viewports.insert(
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    minimized: Some(minimized),
+                    occluded,
+                    ..Default::default()
+                },
+            );
+            let mut out = ctx.run_ui(raw, |ui| open_out_of_sight(ui.ctx()));
+            out.textures_delta.clear();
+            ctx.take_ui_pass_request(egui::ViewportId::ROOT)
+        };
+        assert!(asks(false, Some(true)), "covered, in the Dock or hidden");
+        assert!(asks(true, None), "minimized");
+        assert!(!asks(false, Some(false)), "in sight: its own passes run");
+        assert!(!asks(false, None));
+    }
+
+    /// A main window that came back from the Dock by itself is told to egui, which still says
+    /// minimized and draws it no more (#2735): once it has been back a moment, never while it is
+    /// on its way to the Dock, in it, or unknown.
+    #[test]
+    fn a_main_window_that_came_back_by_itself_is_drawn_again() {
+        let ctx = egui::Context::default();
+        let told = |minimized: bool, system: Option<bool>, now: Instant| {
+            let mut raw = egui::RawInput::default();
+            raw.viewports.insert(
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    minimized: Some(minimized),
+                    ..Default::default()
+                },
+            );
+            let mut out = ctx.run_ui(raw, |ui| say_it_is_back(ui.ctx(), system, now));
+            out.textures_delta.clear();
+            out.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .contains(&egui::ViewportCommand::Minimized(false))
+        };
+        let start = Instant::now();
+        let later = start + BACK_FOR;
+        assert!(!told(true, Some(false), start), "still on its way, maybe");
+        assert!(!told(true, Some(true), later), "in the Dock");
+        assert!(!told(true, Some(false), later), "from the start again");
+        assert!(told(true, Some(false), later + BACK_FOR), "back");
+        let late = later + 5 * BACK_FOR;
+        for (minimized, system) in [(false, Some(false)), (true, None)] {
+            assert!(!told(minimized, system, late));
+            assert!(!told(minimized, system, late + BACK_FOR));
+        }
+    }
+
+    /// A download added again whose finished file was looked at first opens its window when the
+    /// look answers, even with the main window out of sight: a pass of its UI is asked for then,
+    /// not only at the command.
+    #[test]
+    fn an_add_that_waited_for_a_look_opens_its_window_out_of_sight() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a.bin");
+        std::fs::write(&a, b"here").unwrap();
+        let mut app = app_with(vec![row(1, a, Status::Complete)]);
+        app.settings.duplicate_action = 0;
+        let ctx = egui::Context::default();
+        app.apply_gone_looks(&ctx);
+        assert!(
+            !ctx.take_ui_pass_request(egui::ViewportId::ROOT),
+            "no look: nothing asked at each frame"
+        );
+        let add = ipc::Command {
+            url: Some(address("a.bin").to_string()),
+            ..Default::default()
+        };
+        app.handle_command(add, &ctx);
+        assert_eq!(app.gone_looks.len(), 1);
+        ctx.take_ui_pass_request(egui::ViewportId::ROOT);
+        let look = &mut app.gone_looks[0];
+        let gone = look.answer.recv_timeout(Duration::from_secs(10)).unwrap();
+        let (tx, answer) = std::sync::mpsc::channel();
+        tx.send(gone).unwrap();
+        look.answer = answer;
+        app.apply_gone_looks(&ctx);
+        assert!(app.gone_looks.is_empty());
+        assert!(app.duplicate.is_some(), "the duplicate question");
+        assert!(ctx.take_ui_pass_request(egui::ViewportId::ROOT));
     }
 
     #[test]
