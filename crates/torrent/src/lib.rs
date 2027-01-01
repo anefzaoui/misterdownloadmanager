@@ -687,6 +687,11 @@ pub struct Config {
     /// that a magnet link's look-up asks too, as a `.torrent`'s add does (the local test swarm).
     /// Empty otherwise.
     pub lab_peers: Vec<SocketAddr>,
+    /// Trackers a magnet link's look-up may use when the link names none the session may
+    /// contact (Torrent settings' own trackers, then the public tracker list, #1959, #1776):
+    /// added to the link for the look-up only. The torrent kept gets its trackers after the
+    /// metadata, as before. Empty: none.
+    pub lookup_trackers: Vec<String>,
     /// The DHT's first nodes (`host:port`); None: librqbit's own (public routers). Tests and test
     /// tools name nodes on loopback.
     pub dht_bootstrap: Option<Vec<String>>,
@@ -821,6 +826,7 @@ impl Config {
             banned: Vec::new(),
             offline: false,
             lab_peers: Vec::new(),
+            lookup_trackers: Vec::new(),
             dht_bootstrap: None,
             local_udp_trackers: false,
             bind: None,
@@ -926,6 +932,9 @@ pub struct Torrents {
     offline: bool,
     /// A test copy's peers on this computer, asked by magnet look-ups too ([`Config::lab_peers`]).
     lab_peers: Vec<SocketAddr>,
+    /// Trackers a magnet link's look-up adds when the link names none the session may contact
+    /// ([`Config::lookup_trackers`]).
+    lookup_trackers: Vec<String>,
     /// librqbit's saved state (`session.json`, and each torrent's .torrent and piece map).
     session_dir: PathBuf,
     /// Each checking torrent's bytes checked and when they last moved: librqbit leaves a check
@@ -1531,6 +1540,7 @@ impl Torrents {
             proxied,
             offline: cfg.offline,
             lab_peers: cfg.lab_peers.clone(),
+            lookup_trackers: cfg.lookup_trackers.clone(),
             session_dir: cfg.state_dir.join("session"),
             checks,
             watch,
@@ -1577,9 +1587,13 @@ impl Torrents {
         // A test copy's local swarm (`Config::lab_peers`, empty outside tests).
         named.extend(self.lab_peers.iter().copied());
         let add = match src {
-            // Only the trackers MDM may contact (#40, `trackers`).
+            // Only the trackers MDM may contact (#40, `trackers`). A link that names none the
+            // session may contact (a bare hash, or only UDP trackers behind a proxy) is looked
+            // up through the session's own and public trackers when it has them: without the
+            // DHT it would otherwise have no way to resolve peers at all.
             Source::Magnet(m) => {
-                let m = trackers::filter_magnet(m, self.proxied);
+                let m = trackers::with_fallback_trackers(m, &self.lookup_trackers, self.proxied);
+                let m = trackers::filter_magnet(&m, self.proxied);
                 if let Some(l) = lookup {
                     l.trackers
                         .store(trackers::in_magnet(&m).len(), Ordering::Relaxed);
@@ -7303,6 +7317,50 @@ mod tests {
         eprintln!("#92: the file list through the DHT in {took:?}");
         seeder.stop().await;
         leecher.stop().await;
+    }
+
+    /// A magnet that names no tracker is looked up through the trackers the session was given
+    /// (Torrent settings' own trackers and the public tracker list) when there is no DHT to
+    /// find peers: as behind the SOCKS5 proxy, which carries no UDP and turns the DHT off.
+    /// Only trackers the session may contact are added: the UDP and local ones stay out, and
+    /// the look-up starts with them instead of failing that it has no way to resolve peers.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_magnet_without_trackers_uses_the_sessions_lookup_trackers() {
+        let tmp = tempfile::tempdir().unwrap();
+        let t = Torrents::start(Config {
+            listen: false,
+            utp: false,
+            upnp: false,
+            lsd: false,
+            dht: false,
+            // A SOCKS5 proxy that is not there: the tracker request fails, nothing listens.
+            proxy: Some("socks5://127.0.0.1:9".into()),
+            lookup_trackers: vec![
+                "http://192.0.2.1:1/announce".into(),
+                "udp://192.0.2.1:2/announce".into(),
+                "http://127.0.0.1:9/announce".into(),
+            ],
+            ..Config::new(tmp.path().join("state"))
+        })
+        .await
+        .unwrap();
+        let lookup = Lookup::default();
+        let hash = "0123456789abcdef0123456789abcdef01234567";
+        let res = t
+            .metadata(
+                &Source::Magnet(format!("magnet:?xt=urn:btih:{hash}")),
+                Duration::from_millis(300),
+                Some(&lookup),
+            )
+            .await;
+        let s = lookup.status();
+        assert!(res.is_err(), "no peer answers: {res:?}");
+        assert!(
+            s.trackers == 1,
+            "only the internet HTTP tracker may be asked: {s:?}"
+        );
+        assert!(!s.dht, "the proxy turns the DHT off: {s:?}");
+        t.stop().await;
     }
 
     /// A peer on this computer that the DHT names is left alone: like a tracker there

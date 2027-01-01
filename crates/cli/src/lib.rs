@@ -3405,11 +3405,35 @@ fn mb(b: u64) -> String {
 }
 
 /// A throwaway torrent session for the command line (its own state folder, nothing kept), as
-/// Torrent settings say ([`session_config`]).
+/// Torrent settings say ([`session_config`]). A magnet link that names no tracker the session
+/// may contact is looked up through the user's own trackers and the public list (#1959,
+/// #1776), as the app's, so it still finds peers without the DHT.
 async fn torrents() -> anyhow::Result<(mdm_torrent::Torrents, tempfile::TempDir)> {
     let dir = tempfile::tempdir()?;
-    let t = mdm_torrent::Torrents::start(session_config(&conn(), dir.path().to_owned())?).await?;
+    let c = conn();
+    let public = match &c.public_trackers {
+        Some(p) => public_tracker_cache(p).await.trackers(&p.url).to_vec(),
+        None => Vec::new(),
+    };
+    let mut cfg = session_config(&c, dir.path().to_owned())?;
+    cfg.lookup_trackers = c.extra_trackers.clone();
+    cfg.lookup_trackers.extend(public);
+    let t = mdm_torrent::Torrents::start(cfg).await?;
     Ok((t, dir))
+}
+
+/// The public tracker list's cache for `p`, fetched again when due (this command's connection,
+/// MDM's downloader), from the app's torrent data folder.
+async fn public_tracker_cache(p: &PublicTrackers) -> mdm_torrent::public_trackers::Cache {
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+    };
+    mdm_torrent::public_trackers::refresh_file(&p.dir, &p.url, now, || {
+        mdm_torrent::public_trackers::download(&p.url, &p.dir, own_net())
+    })
+    .await
 }
 
 /// The command line's torrent session in `dir`: Torrent settings' network switches (the DHT off
@@ -3451,15 +3475,7 @@ async fn with_public_list(torrent: &[u8]) -> Vec<u8> {
     let Some(p) = conn().public_trackers else {
         return torrent.to_vec();
     };
-    let now = || {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs())
-    };
-    let cache = mdm_torrent::public_trackers::refresh_file(&p.dir, &p.url, now, || {
-        mdm_torrent::public_trackers::download(&p.url, &p.dir, own_net())
-    })
-    .await;
+    let cache = public_tracker_cache(&p).await;
     let (out, said) = public_list_added(torrent, cache.trackers(&p.url));
     if let Some(said) = said {
         eprintln!("{said}");
