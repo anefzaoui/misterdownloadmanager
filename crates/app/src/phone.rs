@@ -4063,6 +4063,15 @@ impl App {
             .collect()
     }
 
+    /// The finished downloads' files, for Android's media library (android.rs `media`).
+    #[cfg(target_os = "android")]
+    pub(crate) fn finished_files(&self) -> impl Iterator<Item = (u64, &std::path::Path)> {
+        self.items
+            .iter()
+            .filter(|i| i.status == model::Status::Complete && i.live.is_none())
+            .map(|i| (i.id, i.dest.as_path()))
+    }
+
     /// The downloads running now, for the notifications' thread (android.rs `notices`), which
     /// reads their jobs while the window draws nothing.
     #[cfg(any(target_os = "android", feature = "android-core"))]
@@ -4096,11 +4105,7 @@ impl App {
     /// when it came while the app was starting. An app that has ticked keeps its own clock.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub(crate) fn scheduler_since(&mut self, since: chrono::NaiveDateTime) {
-        use chrono::Timelike;
-        if self.clock.is_none() {
-            self.clock = Some(since.time().num_seconds_from_midnight());
-            self.clock_day = Some(since.date());
-        }
+        self.clock.get_or_insert(since);
     }
 
     /// The queue named `name` started by the user (the alarm's notice tapped, #2515), as its

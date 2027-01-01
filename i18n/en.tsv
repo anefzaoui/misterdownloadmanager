@@ -2363,6 +2363,8 @@
 	Download Now	Download Now
 #. text in galleryphone.rs; text in torrentphone.rs; text in videophone.rs
 	Download now	Download now
+#. text in a dialog box
+	Download only the damaged parts	Download only the damaged parts
 #. window title in the Options window
 #. window title: the download button the extension shows over videos
 	Download panels	Download panels
@@ -2391,6 +2393,8 @@
 	Download supported file-host links through these accounts	Download supported file-host links through these accounts
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Download the links in the clipboard (Add batch download from clipboard)	Download the links in the clipboard (Add batch download from clipboard)
+#. text in a dialog box
+	Download the whole file again	Download the whole file again
 #. text in phonebrowser.rs
 #. the phone's browser: Video found's sheet: download the page's video file itself, with MDM (no helper needed)
 	Download this file	Download this file
@@ -2717,7 +2721,7 @@
 #. text in a dialog box
 #. button, the Exit when done window's countdown (#2487): MDM exits at once
 	Exit now	Exit now
-#. text in the Checksum window
+#. text in the Checksum window; text in a dialog box
 	Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):	Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):
 #. message or event log entry in the main window
 #. event log entry: the user gave the checksum the file must have
@@ -3407,6 +3411,9 @@
 #. text in extension.rs
 #. under "macOS keeps Mister Download Manager out of …'s folder" (Test browser integration, the browser extension's window): how to allow it. The quoted words and System Settings → Privacy & Security → Full Disk Access are macOS's own: use Apple's words in this language, or keep the English ones when unsure
 	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.
+#. text in netcheck.rs
+#. the network notice's steps (#2735) on a Mac; Allow is the button of macOS's own question; System Settings, Privacy & Security, Local Network are macOS's own names (use Apple's own translations)
+	If macOS is asking about devices on your local network, choose Allow. Otherwise open System Settings → Privacy & Security → Local Network and turn on Mister Download Manager. If it is already on, check that the device is on and that no VPN is in the way.	If macOS is asking about devices on your local network, choose Allow. Otherwise open System Settings → Privacy & Security → Local Network and turn on Mister Download Manager. If it is already on, check that the device is on and that no VPN is in the way.
 #. text in errors.rs
 #. what to do when a helper's server couldn't be reached; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -4072,6 +4079,12 @@
 #. text in extension.rs
 #. a check of Test browser integration, and the browser extension's window (macOS): macOS refused to let MDM read or write {browser}'s folder (where the browser finds MDM's helper); {browser} is a browser's name
 	macOS keeps Mister Download Manager out of {browser}'s folder.	macOS keeps Mister Download Manager out of {browser}'s folder.
+#. text in netcheck.rs
+#. the network notice's headline (#2735) on a Mac: a download from a device on the local network (a NAS, a router) failed, and macOS lets an app reach them only once it is allowed
+	macOS may be keeping MDM from the devices on your local network.	macOS may be keeping MDM from the devices on your local network.
+#. text in netcheck.rs
+#. added to a download's error (#2735): macOS lets an app reach the devices on the local network (a NAS, a router) only once it is allowed
+	macOS may be keeping MDM off the local network	macOS may be keeping MDM off the local network
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Madagascar	Madagascar
@@ -5538,7 +5551,7 @@
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: reads settings copied as text from the clipboard, then shows what they change
 	Paste text	Paste text
-#. text in the Checksum window
+#. text in the Checksum window; tooltip (why a control is greyed) in a dialog box
 #. why Verify / OK is greyed in Verify checksum
 	Paste the checksum the download's page gives	Paste the checksum the download's page gives
 #. text in the Options window; text in phoneoptions.rs
@@ -6004,6 +6017,16 @@
 #. event log entry: a file or folder inside a torrent was renamed (Torrent → Files..., Rename); {name} its new name
 #. {name} = a file name (keep the braces as they are)
 	Renamed to {name}	Renamed to {name}
+#. text in a dialog box
+	Repair download	Repair download
+#. text in a dialog box
+	Repair {file}?	Repair {file}?
+#. text in the download list (sizes, speeds, status)
+	Repaired	Repaired
+#. text in the download list (sizes, speeds, status)
+	Repaired: the damaged parts were downloaded again, and the file matches its checksum	Repaired: the damaged parts were downloaded again, and the file matches its checksum
+#. text in the download list (sizes, speeds, status)
+	Repaired: the whole file was downloaded again	Repaired: the whole file was downloaded again
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
 	Replace asterisk to	Replace asterisk to
@@ -9000,6 +9023,8 @@
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Options → Archives: a label before the list of where extracted files go
 	What an archive holds goes:	What an archive holds goes:
+#. text in a dialog box
+	What is on the disk ({saved}) doesn't match what the server sends now. MDM can download the whole file again ({total}), so that nothing damaged stays in it.	What is on the disk ({saved}) doesn't match what the server sends now. MDM can download the whole file again ({total}), so that nothing damaged stays in it.
 #. text in crashui.rs
 #. crash report window: label above the exact data an automatic report sends (See what's sent)
 	What is sent automatically, exactly	What is sent automatically, exactly
@@ -9143,6 +9168,8 @@
 #. text in phonebrowser.rs
 #. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
 	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.
+#. text in a dialog box
+	With the file's checksum from its site, MDM can download only the damaged parts and the {missing} still missing. The checksum then proves that the file is whole.	With the file's checksum from its site, MDM can download only the damaged parts and the {missing} still missing. The checksum then proves that the file is whole.
 #. text in phonesystem.rs
 #. the phone's queue page: under "Allow alarms to start while closed"
 	Without Alarms & reminders, the queue starts by itself only while the app is open; otherwise a notice around the start time lets you start it.	Without Alarms & reminders, the queue starts by itself only while the app is open; otherwise a notice around the start time lets you start it.

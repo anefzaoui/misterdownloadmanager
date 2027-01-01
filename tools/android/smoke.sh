@@ -170,6 +170,14 @@ in_downloads() {
   grep -q "/$name\$" <<< "$files"
 }
 
+# Whether Android's media library has a file named `$1` in `$2` (`file`: any; `video/media`: the
+# gallery's videos): what the gallery and the photo picker show (#2736).
+in_library() {
+  local rows
+  rows=$(adb shell content query --uri "content://media/external/$2" --projection _display_name 2>/dev/null | tr -d '\r')
+  grep -qF "_display_name=$1" <<< "$rows"
+}
+
 # The resume states the app keeps in its own storage (files/mdm/states), one per line: none is
 # left once its download is done.
 states() { as_app ls "$APPDATA/states" 2>/dev/null | tr -d '\r' || true; }
@@ -562,6 +570,7 @@ dl_files > "$OUT/full-download-folder.txt"
 cat "$OUT/full-download-folder.txt"
 for n in $(seq "$QUEUE_FILES"); do
   in_downloads "queue$n.bin" || fail "queue$n.bin isn't in the Download folder under its name"
+  wait_for 10 in_library "queue$n.bin" file || fail "Android's media library doesn't know queue$n.bin, finished in the background"
 done
 left=$(leftovers)
 [ -z "$left" ] || fail "a finished download left its files in the Download folder: $left"
@@ -788,6 +797,29 @@ adb shell am start -n "$PKG/$ACTIVITY" > /dev/null
 wait_for 20 app_on || fail "MDM's screen didn't come back"
 sleep 2
 echo "handed over: asked about each time, started only on Start download, with its cookies and Referer; nothing of it logged"
+
+# A page that starts eight downloads, as Google Drive gives a big folder (#3964): the browser's
+# screen closes at the first, to show MDM's question, and the page starts the rest without it.
+# MDM asks about all eight, and nothing is added before Start download. MDM is stopped after it, so
+# its open questions don't stay over the next steps.
+echo "== a page that starts eight downloads: MDM asks about every one"
+parts_asked() { app_log | grep -cF "the browser: a page's download, asked about" || true; }
+parts_before=$(parts_asked)
+all_parts_asked() { [ "$(parts_asked)" -ge $((parts_before + 8)) ]; }
+adb logcat -c
+adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true \
+  --es com.misterdownloadmanager.android.BROWSER_URL "$(device_arg "http://10.0.2.2:8090/parts")" > /dev/null
+wait_for 90 all_parts_asked || { shot failed-parts; fail "MDM asked about $(($(parts_asked) - parts_before)) of the page's 8 downloads"; }
+shot 10-browser-eight-parts
+adb logcat -d > "$OUT/parts-logcat.txt"
+grep -qF "a page's download with the browser closed: to MDM" "$OUT/parts-logcat.txt" \
+  || fail "every part came while the browser's screen was still there: this step checked nothing"
+as_app cat "$APPDATA/downloads.json" > "$OUT/parts-list.json"
+if grep -qF "/part-" "$OUT/parts-list.json"; then fail "a page's download was added before it was asked about"; fi
+adb shell am force-stop "$PKG"
+adb shell am start -W -n "$PKG/$ACTIVITY" > /dev/null
+wait_for 30 app_on || fail "MDM's screen didn't come back after the page's downloads"
+sleep 5
 
 # Click'n'Load in the browser (crates/cnl, ClickNLoad.kt): a link site's page posts its links to
 # 127.0.0.1:9666; the browser hands them to MDM, no port opened. Off, nothing is taken. On (the
@@ -1080,6 +1112,7 @@ video_pick merge audio:false
 wait_for 180 merged_there \
   || { dl_files > "$OUT/video-download-folder.txt"; fail "the merged video wasn't in the Download folder alone, its parts gone, in 180 s (video-download-folder.txt)"; }
 merged=$(video_file "smoke video merge" mp4)
+wait_for 10 in_library "$(basename "$merged")" video/media || fail "the merged video isn't in the gallery's videos 10 s after it was done"
 dl_files > "$OUT/video-download-folder.txt"
 adb pull "$merged" "$OUT/video-merged.mp4" > /dev/null
 got=$(codecs_of "$OUT/video-merged.mp4")

@@ -1109,9 +1109,19 @@ enum Press {
     Text(String),
 }
 
+/// The arrows for going back and forward on a menu or the toolbar, in layout order (#4015).
+fn horizontal_arrows() -> (egui::Key, egui::Key) {
+    use egui::Key::{ArrowLeft, ArrowRight};
+    if winui::rtl() {
+        (ArrowRight, ArrowLeft)
+    } else {
+        (ArrowLeft, ArrowRight)
+    }
+}
+
 /// Keys for an open menu (pressed in the main window or in the menu's own windows): Up and Down
-/// move the highlight (Home / End to the first / last), Right opens a submenu or the next menu, Left closes a submenu or opens
-/// the previous menu, Enter or an item's underlined letter runs it, Escape closes a submenu.
+/// move the highlight (Home / End to the first / last), forward opens a submenu or the next menu,
+/// back closes a submenu or opens the previous menu. Enter or an item's letter runs it.
 /// `whole`: the menu has the whole keyboard (a menu: [`takes_keyboard`]); else it takes its keys
 /// as the controls drawn before it leave them, the typed text left (an editable combo's list).
 fn keyboard<C: Clone>(
@@ -1185,6 +1195,7 @@ fn keyboard<C: Clone>(
         return None;
     }
     let mut open_sub = ctx.data(|d| d.get_temp::<usize>(sub_key));
+    let (back, forward) = horizontal_arrows();
     let mut out = None;
     // A letter's key ran an item (or opened a submenu): the text it typed, next, is the same
     // press, not another.
@@ -1248,17 +1259,19 @@ fn keyboard<C: Clone>(
                 let n = step(level, None, if key == egui::Key::Home { 1 } else { -1 });
                 if in_sub { hl1 = n } else { hl0 = n }
             }
-            egui::Key::Escape if in_sub => {
-                open_sub = None;
+            // Hover can open a submenu without lighting a child. Return to its parent row
+            // so the resting pointer doesn't open it again on the next pass.
+            egui::Key::Escape if children.is_some() => {
+                hl0 = open_sub.take();
                 hl1 = None;
             }
             egui::Key::Escape => out = Some(PopupResult::Dismissed),
-            egui::Key::ArrowLeft if in_sub => {
+            k if k == back && in_sub => {
                 open_sub = None;
                 hl1 = None;
             }
-            egui::Key::ArrowLeft => out = Some(PopupResult::Neighbor(-1)),
-            egui::Key::ArrowRight => match hl.and_then(|h| level.get(h)) {
+            k if k == back => out = Some(PopupResult::Neighbor(-1)),
+            k if k == forward => match hl.and_then(|h| level.get(h)) {
                 Some(MenuEntry::Sub(_, true, c)) if !in_sub => {
                     open_sub = hl;
                     hl1 = step(c, None, 1);
@@ -1519,10 +1532,13 @@ fn popup_all<C: Clone>(
     // Away from our windows, the system may say who has it now: another program (#859). On
     // Linux's X11 windows a menu never takes the focus, and XWayland can leave the input focus
     // with the main window while the user is in another program, so there the window manager's
-    // active window says, whatever the focus reports. Elsewhere only a lost focus counts.
+    // active window says, whatever the focus reports. On macOS the system says whether MDM is
+    // the active app, whatever the focus reports. On Windows only a lost focus counts.
     #[cfg(target_os = "linux")]
     let elsewhere = !crate::unix::on_wayland() && crate::unix::active_window_is_another_program();
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    let elsewhere = another_program_in_front();
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let elsewhere = !focused && another_program_in_front();
     // (first pass, last pass, the focus): focus is only *lost* if it was had, and then at once
     // when another program has it, else when no window of ours gets it back within FOCUS_GRACE
@@ -1603,15 +1619,19 @@ const FOCUS_GRACE: f64 = 0.4;
 /// menu on the screen 0.4 s after such a click (#859): a menu's window never takes the focus on
 /// Windows (WS_EX_NOACTIVATE), so there the grace only ever delayed the close. On Linux the
 /// window manager's active window is asked in popup() itself, whether or not the focus still
-/// says ours (XWayland can leave it with MDM); on macOS nothing knows whose window has it, so
-/// FOCUS_GRACE decides there, as before. On Windows: the foreground window.
+/// says ours (XWayland can leave it with MDM). On Windows: the foreground window. On macOS:
+/// whether MDM is the active app, which Cmd+Tab, the Dock and a click elsewhere all change.
 #[cfg(not(target_os = "linux"))]
 fn another_program_in_front() -> bool {
     #[cfg(windows)]
     {
         crate::win32::foreground_is_another_program()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        crate::unix::macos_another_app_active()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         false
     }
@@ -2149,7 +2169,7 @@ fn entry_span<C>(entries: &[MenuEntry<C>], i: usize) -> Option<(f32, f32)> {
 
 /// Where a drop-down list is kept: the monitor's work area around its box `anchor` (screen
 /// points), or the window when it is drawn in it ([`menus_in_window`]). None where the system
-/// doesn't say (macOS, an off-screen test copy).
+/// doesn't say (an off-screen test copy).
 fn list_area(ctx: &egui::Context, anchor: Rect, in_window: bool) -> Option<Rect> {
     #[cfg(test)]
     if let Some(area) = ctx.data(|d| d.get_temp::<Rect>(egui::Id::unique("test-list-area"))) {
@@ -3513,11 +3533,7 @@ fn toolbar_keys(
     at: Pos2,
 ) -> Option<ToolbarEvent> {
     use egui::{Key, Modifiers};
-    let (back, on) = if winui::rtl() {
-        (Key::ArrowRight, Key::ArrowLeft)
-    } else {
-        (Key::ArrowLeft, Key::ArrowRight)
-    };
+    let (back, on) = horizontal_arrows();
     let last = n.saturating_sub(1);
     let mut take = |m, key| i.consume_key(m, key);
     if take(Modifiers::NONE, back) {
@@ -4837,6 +4853,45 @@ mod tests {
         }
     }
 
+    #[test]
+    fn escape_closes_a_hovered_submenu_before_its_parent() {
+        let ctx = egui::Context::default();
+        let sub_key = egui::Id::unique(("popup-sub", "t3950"));
+        let [import, file] = ["Import", "From a file"];
+        let entries = [MenuEntry::Sub(
+            import,
+            true,
+            vec![MenuEntry::Item(file, 1, true, false)],
+        )];
+        let press = |k| {
+            let mut result = None;
+            let input = egui::RawInput {
+                events: vec![key(k, egui::Modifiers::NONE)],
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                result = super::keyboard(ui.ctx(), &entries, sub_key, true);
+            });
+            out.textures_delta.clear();
+            result
+        };
+        let open = || ctx.data(|d| d.get_temp::<usize>(sub_key));
+
+        // Hovering Import opens it without a keyboard selection.
+        ctx.data_mut(|d| d.insert_temp(sub_key, 0usize));
+        assert!(press(egui::Key::Escape).is_none());
+        assert_eq!(open(), None);
+        // Enter on the parent opens it again. Two Escapes now close the two levels.
+        assert!(press(egui::Key::Enter).is_none());
+        assert_eq!(open(), Some(0));
+        assert!(press(egui::Key::Escape).is_none());
+        assert_eq!(open(), None);
+        assert!(matches!(
+            press(egui::Key::Escape),
+            Some(super::PopupResult::Dismissed)
+        ));
+    }
+
     /// #579: Tasks with Export's submenu open to the right (menu 200 wide, Export's slot at
     /// y 190..212). The pointer going on down or up the menu is not heading into the submenu, so
     /// the next item closes it at once; crossing the item below diagonally towards the submenu
@@ -5936,6 +5991,51 @@ mod tests {
         let pointer = egui::Id::unique(("popup-sub", "t328")).with("kb");
         ctx.data_mut(|d| d.remove::<(Option<usize>, Option<usize>)>(pointer));
         assert_eq!(pass(true, Vec::new()), (true, None, 0));
+    }
+
+    /// #4015: the menu bar and submenus follow the layout, even if it differs from the language.
+    #[test]
+    fn menu_arrows_follow_the_layout() {
+        use super::PopupResult;
+        use egui::Key::{ArrowLeft, ArrowRight, Enter};
+        // Named here, not in the entries: the text catalog takes a literal there for the app's.
+        let [more, child, next] = ["more", "child", "next"];
+        let entries = [
+            MenuEntry::Sub(more, true, vec![MenuEntry::Item(child, 1, true, false)]),
+            MenuEntry::Item(next, 2, true, false),
+        ];
+        for (rtl, back, forward) in [
+            (true, ArrowRight, ArrowLeft),
+            (false, ArrowLeft, ArrowRight),
+        ] {
+            let _surface = crate::winui::Surface::enter_if(rtl, 0.0, 800.0);
+            let ctx = egui::Context::default();
+            let id = "menu-arrows";
+            let sub_key = egui::Id::unique(("popup-sub", id));
+            let press = |arrow| {
+                let mut result = None;
+                let raw = egui::RawInput {
+                    events: vec![key(arrow, egui::Modifiers::NONE)],
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(raw, |ui| {
+                    result = super::keyboard(ui.ctx(), &entries, sub_key, true);
+                });
+                out.textures_delta.clear();
+                result
+            };
+            super::start_at(&ctx, id, 1);
+            assert!(matches!(press(back), Some(PopupResult::Neighbor(-1))));
+            assert!(matches!(press(forward), Some(PopupResult::Neighbor(1))));
+
+            super::start_at(&ctx, id, 0);
+            assert!(press(forward).is_none(), "{forward:?} should open More");
+            assert_eq!(ctx.data(|d| d.get_temp::<usize>(sub_key)), Some(0));
+            assert!(press(back).is_none(), "{back:?} should close More");
+            assert_eq!(ctx.data(|d| d.get_temp::<usize>(sub_key)), None);
+            assert!(press(forward).is_none());
+            assert!(matches!(press(Enter), Some(PopupResult::Chosen(1))));
+        }
     }
 
     fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {

@@ -559,6 +559,10 @@ impl LeftoverSearch {
     fn among(places: &Places, item: &Item, outputs: bool, turn: usize) -> Option<LeftoverSearch> {
         let low = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
         item.video.as_ref()?;
+        // A separate picture or subtitle job has no media parts beside its file (#4010).
+        if video_companion(item) {
+            return None;
+        }
         let (dir, stem) = (item.dest.parent()?, item.dest.file_stem()?);
         let folder = low(dir);
         let stem = stem.to_string_lossy().into_owned();
@@ -1042,8 +1046,6 @@ pub(crate) struct BinChoice {
         std::collections::HashSet<u64>,
         std::collections::HashSet<u64>,
     )>,
-    /// Each folder's bin looked up once, by the list's size (no file looked at).
-    bins: crate::trash::Bins,
     /// Options → General → "Delete files for good" (#2661): no file goes to the bin, and no
     /// drive is asked whether it has one.
     for_good: bool,
@@ -1055,7 +1057,6 @@ impl BinChoice {
     pub(crate) fn now(for_good: bool) -> BinChoice {
         BinChoice {
             asked: None,
-            bins: Default::default(),
             for_good,
         }
     }
@@ -1069,24 +1070,46 @@ impl BinChoice {
     ) -> BinChoice {
         BinChoice {
             asked: Some((weighed, to_bin)),
-            bins: Default::default(),
             for_good,
         }
     }
 
-    /// Whether `item`'s finished file goes to the bin. A torrent's files are the torrent's.
-    fn goes_to_bin(&mut self, item: &Item) -> bool {
+    /// Only a finished file can go to the bin. Leave any drive lookup to a worker (#3874).
+    fn decision(&self, item: &Item) -> crate::trash::Decision {
+        use crate::trash::Decision::{Check, Known};
+        if item.status != Status::Complete
+            || item.torrent.is_some()
+            || item.gallery.is_some()
+            || item.zip.is_some()
+        {
+            return Known(false);
+        }
         match &self.asked {
-            Some((weighed, to_bin)) if weighed.contains(&item.id) => to_bin.contains(&item.id),
-            _ => {
-                !self.for_good
-                    && item.torrent.is_none()
-                    && self
-                        .bins
-                        .take(&item.dest, item.size.unwrap_or(item.downloaded))
+            Some((weighed, to_bin)) if weighed.contains(&item.id) => {
+                Known(to_bin.contains(&item.id))
             }
+            _ if self.for_good => Known(false),
+            _ => Check(item.size.unwrap_or(item.downloaded)),
         }
     }
+}
+
+/// What the delete question will describe, checked again before showing the answer (#3874).
+#[derive(PartialEq)]
+struct DeleteRow {
+    id: u64,
+    dest: PathBuf,
+    name: String,
+    complete: bool,
+    weighed: bool,
+    moved_away: bool,
+    moving: bool,
+    bin: crate::trash::Decision,
+}
+
+struct PendingDelete {
+    question: dialogs::ConfirmDelete,
+    answer: tokio::sync::oneshot::Receiver<(Vec<DeleteRow>, HashSet<u64>)>,
 }
 
 fn torrent_claims(
@@ -1554,6 +1577,15 @@ fn place_to_take(item: &Item, items: &[Item]) -> Option<PathBuf> {
     }
 }
 
+/// A thumbnail or subtitles chosen on their own. Only the final file names matter for
+/// these jobs: the helper works in its own temporary folder (#4010).
+fn video_companion(item: &Item) -> bool {
+    item.video.as_ref().is_some_and(|v| {
+        mdm_tools::resolve::thumbnail_only(&v.selector)
+            || mdm_tools::resolve::subtitles_only(&v.selector)
+    })
+}
+
 /// Where video `item` goes as it starts, given copies of it and of the other rows in its folder:
 /// on the disk, so beside the window (videoplace.rs). A name given before its folder was looked
 /// at (`number_at_start`: Download video's) is numbered on past what the folder holds and the
@@ -1574,6 +1606,11 @@ fn video_place(item: &Item, items: &[Item]) -> Option<PathBuf> {
         if item.video.is_some() {
             let _ = std::fs::create_dir_all(dir);
         }
+    }
+    // Only the helper knows the final type and subtitle languages. It claims each complete
+    // name without overwriting a file when saving it, including after a restart (#4010).
+    if video_companion(item) {
+        return None;
     }
     let dir = item.dest.parent();
     if !item.number_at_start {
@@ -1596,6 +1633,7 @@ fn video_place(item: &Item, items: &[Item]) -> Option<PathBuf> {
         items.iter().any(|o| {
             o.id != item.id
                 && !o.number_at_start
+                && !video_companion(o)
                 && o.dest.parent() == Some(dir)
                 && o.dest
                     .file_stem()
@@ -2186,6 +2224,13 @@ pub struct App {
     cert_asks: std::collections::VecDeque<(u64, mdm_engine::CertInfo, String)>,
     /// The refused-certificate prompt currently open (#1964).
     cert_ask: Option<(u64, mdm_engine::CertInfo, String)>,
+    /// Repairs chosen from the mismatch dialog, consumed by the next start of that item.
+    repair_modes: HashMap<u64, mdm_engine::RepairMode>,
+    /// Items already offered a repair prompt (shown again only after another Resume click).
+    repair_asked: std::collections::HashSet<u64>,
+    /// Eligible mismatch prompts waiting, and the one currently open.
+    repair_pending: std::collections::VecDeque<crate::dialogs::RepairChoice>,
+    repair_ask: Option<crate::dialogs::RepairChoice>,
     /// Help menu windows.
     about: Option<crate::help::About>,
     updates: Option<crate::help::Updates>,
@@ -2535,6 +2580,8 @@ pub struct App {
     /// Delete Missing's look at the disk under way (#2574): for the question, or, Yes pressed,
     /// once more just before the entries go.
     missing_scan: Option<(MissingScanFor, crate::recent::MissingScan)>,
+    /// The finished files' bins being asked before the delete question opens (#3874).
+    pending_delete: Option<PendingDelete>,
     /// Move/Rename asked for downloads whose files were all missing as last seen: them, and the
     /// look at the disk that decides (#3674).
     move_look: Option<(Vec<u64>, crate::recent::MissingScan)>,
@@ -2725,7 +2772,7 @@ pub struct App {
     last_layout: Option<list::Layout>,
     /// Main download queue (0), synchronization queue (1).
     queues: Vec<Queue>,
-    /// Failure time and count per download, for queue retries.
+    /// Earliest queue retry time and failure count per download.
     failures: HashMap<u64, (Instant, u32)>,
     /// Sites resting after their bot check refused a download (`crate::sitewait`).
     site_waits: crate::sitewait::SiteWaits,
@@ -2757,10 +2804,8 @@ pub struct App {
     /// own start of it. Memory only: after a restart MDM's next start of it sets the recording
     /// aside (never over it).
     saved_by_hand: std::collections::HashSet<u64>,
-    /// Seconds since local midnight at the last scheduler tick (`None` until the clock's first
-    /// answer, #536), and the local date then (a clock that goes back is not midnight).
-    clock: Option<u32>,
-    clock_day: Option<chrono::NaiveDate>,
+    /// The local time at the last scheduler tick (`None` until the clock's first answer, #536).
+    clock: Option<chrono::NaiveDateTime>,
     /// Scheduler → "Wake the computer to run this queue": the wake set with the system (#142).
     wake: crate::wake::Waker,
     /// Commands from ipc.rs (command line, second launch, browser).
@@ -3766,6 +3811,10 @@ impl App {
             interactive_starts: Default::default(),
             cert_asks: Default::default(),
             cert_ask: None,
+            repair_modes: Default::default(),
+            repair_asked: Default::default(),
+            repair_pending: Default::default(),
+            repair_ask: None,
             progress: Vec::new(),
             complete: Vec::new(),
             finishing: Vec::new(),
@@ -3914,6 +3963,7 @@ impl App {
             on_disk: Default::default(),
             missing: Default::default(),
             missing_scan: None,
+            pending_delete: None,
             move_look: None,
             last_window_focused: None,
             recheck_visible_on_focus: false,
@@ -4021,7 +4071,6 @@ impl App {
             stopped_by_hand: Default::default(),
             saved_by_hand: Default::default(),
             clock: None,
-            clock_day: None,
             wake: Default::default(),
             commands,
         }
@@ -4439,6 +4488,7 @@ impl App {
                     it.finishing(false)
                         .or_else(|| it.damaged_text(false))
                         .or_else(|| it.checksum_warning_text(false))
+                        .or_else(|| it.repair_text(false))
                         .or_else(|| {
                             it.video_start()
                                 .filter(|_| it.list_downloaded() == 0)
@@ -6183,6 +6233,20 @@ impl App {
             }
             // Zip preview (#1775) from the newest Download File Info, as its Preview opens it.
             "zip-preview" => self.zip_preview_asked = Some(tab.parse().unwrap_or(0)),
+            // Off-screen copies only: the resume mismatch dialog, without and with a checksum,
+            // for the help screenshots.
+            "repair-dialog" if crate::offscreen() => {
+                let known = mdm_engine::verify::Hash::parse(tab);
+                self.repair_ask = Some(dialogs::RepairChoice::new(
+                    0,
+                    "archive.rar".into(),
+                    mdm_engine::RepairOffer {
+                        saved: 1_640_000_000,
+                        missing: 1_581_225_472,
+                    },
+                    known.as_ref(),
+                ));
+            }
             // MDM_CRASH_TEST=1 only (crash.rs): the crash reports' own check.
             "crash-test" => crate::crash::test(tab),
             "batch" => self.run(Cmd::Batch, None, ctx),
@@ -7096,6 +7160,13 @@ impl App {
             // Drive names its file itself; its page's title ("… - Google Drive") doesn't.
             cmd.video_title = None;
         }
+        // A folder written with `/`, as scripts and other programs do: Windows' own separators in
+        // the list (#3848).
+        if cfg!(windows)
+            && let Some(dir) = &mut cmd.dir
+        {
+            *dir = dir.replace('/', "\\");
+        }
         // The button over a video that plays a plain file (#703): downloaded as any file (its
         // page the referrer), without the Download video window. Through Download File Info as a
         // caught download is, when Options says to show it (#3383); at once otherwise.
@@ -7492,6 +7563,7 @@ impl App {
             // The browser's cookies for each host the download goes through (#1540): the
             // address's, its redirects', where they ended; each to its own hosts only.
             cookie_jar: browser_jar(&context.cookie_jar),
+            report_dir: mdm_ipc::resume_reports_dir(),
             ..Options::default()
         };
         // A site rule's User-Agent is the user's choice for that site, above the browser's and
@@ -7652,7 +7724,9 @@ impl App {
             }
             let target = a.place.unwrap_or_else(|| item.dest.clone());
             let named_now = item.number_at_start;
-            let taken = if item.video.is_some() {
+            let taken = if video_companion(item) {
+                false
+            } else if item.video.is_some() {
                 self.stem_taken(a.id, &target, named_now)
             } else {
                 self.place_taken(a.id, &target)
@@ -7701,6 +7775,7 @@ impl App {
         self.items.iter().any(|o| {
             o.id != id
                 && o.dest.parent() == target.parent()
+                && !video_companion(o)
                 && lower(&o.dest) == stem
                 && (o.live.is_some() || (settled && !o.number_at_start))
         })
@@ -7805,6 +7880,7 @@ impl App {
     }
 
     fn start(&mut self, id: u64, show: bool) {
+        self.repair_asked.remove(&id);
         let show = show && self.settings.show_progress;
         self.stopped_by_hand.remove(&id);
         // Queues never start one whose saving failed (`member_of`): this is the user's start.
@@ -7915,6 +7991,11 @@ impl App {
             mut headers,
             mut opts,
         } = self.request_parts(&url, login.as_ref(), &context, direct, self.listed(id));
+        let repair = self.repair_modes.remove(&id);
+        opts.repair = repair;
+        if let Some(item) = self.items.iter_mut().find(|i| i.id == id) {
+            item.repair_mode = repair;
+        }
         // Its own settings, from its Properties (#1778): above the site rules' and Options'.
         if let Some(own) = self
             .items
@@ -8350,7 +8431,7 @@ impl App {
 
     /// [`Self::remove_downloads`], their finished files sent to the bin as `bin` says: as the
     /// delete question promised, or decided now when no question was asked (#2946).
-    fn remove_downloads_to(&mut self, ids: &[u64], files: bool, mut bin: BinChoice) {
+    fn remove_downloads_to(&mut self, ids: &[u64], files: bool, bin: BinChoice) {
         let before = self.shown_ids();
         let asked: HashSet<u64> = ids.iter().copied().collect();
         let mut removed_paths: HashSet<PathBuf> = (self.items.iter())
@@ -8359,7 +8440,7 @@ impl App {
             .collect();
         self.extracts.forget(ids);
         self.tests.forget(ids);
-        let doomed = self.take_off_list(ids, files, &mut bin);
+        let doomed = self.take_off_list(ids, files, &bin);
         self.deleter.delete(doomed);
         for i in &self.items {
             removed_paths.remove(&i.dest);
@@ -8422,7 +8503,7 @@ impl App {
         &mut self,
         ids: &[u64],
         files: bool,
-        bin: &mut BinChoice,
+        bin: &BinChoice,
     ) -> Vec<crate::deleter::Doomed> {
         let at: HashMap<u64, usize> = (self.items.iter().enumerate())
             .map(|(n, i)| (i.id, n))
@@ -8501,7 +8582,6 @@ impl App {
                     .flatten()
                     .map(|s| Box::new(move |looks: &mut _| s.find(looks)) as crate::deleter::Later);
                 // Its finished file to the system's bin where it can be (#2661), as decided once.
-                let to_bin = bin.goes_to_bin(i);
                 doomed.push(
                     crate::deleter::Doomed::new(
                         i.file_name.clone(),
@@ -8509,7 +8589,7 @@ impl App {
                         i.status == Status::Complete,
                         later,
                     )
-                    .binned(to_bin),
+                    .with_bin_decision(bin.decision(i)),
                 );
             }
         }
@@ -8537,56 +8617,117 @@ impl App {
     /// Delete only takes the downloads off the list, never their files; Shift+Delete still asks,
     /// as nothing leaves the disk unasked (#1563). Running downloads are left alone.
     fn ask_delete(&mut self, ids: Vec<u64>, files: bool) {
+        // A newer request replaces an unanswered one. Its drive may still be waking up.
+        let previous = self.pending_delete.take();
+        self.confirm_delete = None;
         // A phone: a sheet with the choice about the files, then Undo (phonedl.rs).
         if phone::active(&self.ui_ctx) {
             return self.phone_ask_delete(ids);
         }
-        let gone: Vec<&Item> = ids
-            .iter()
-            .filter_map(|id| self.items.iter().find(|i| i.id == *id && i.live.is_none()))
-            .collect();
-        let Some(first) = gone.first() else { return };
-        if self.settings.confirm_delete || files {
-            let unfinished_choice = gone
-                .iter()
-                .all(|i| i.status != Status::Complete)
-                .then_some(self.settings.delete_unfinished_files);
-            // A finished file goes with a ticked box: the window says how many (#1563).
-            let finished = gone
-                .iter()
-                .filter(|i| i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none())
-                .count() as u64;
-            // Of those, which go to the system's bin (#2661): the question says which go for good
-            // (a drive with none, a bin turned off or too small for the file), and that answer
-            // is kept for the delete (#2946). Each folder's drive looked up once, by the list's
-            // sizes (`trash::Bins`).
-            let mut bins = BinChoice::now(self.settings.delete_for_good);
-            let weighed: Vec<&Item> = gone
-                .iter()
-                .copied()
-                .filter(|i| i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none())
-                .collect();
-            let to_bin: std::collections::HashSet<u64> = weighed
-                .iter()
-                .filter(|i| bins.goes_to_bin(i))
-                .map(|i| i.id)
-                .collect();
-            let mut question = dialogs::ConfirmDelete::new(
-                gone.iter().map(|i| i.id).collect(),
-                first.file_name.clone(),
-                unfinished_choice,
-                files,
-                finished,
-            );
-            question.binned = to_bin.len() as u64;
-            question.to_bin = to_bin;
-            question.for_good = self.settings.delete_for_good;
-            question.weighed = weighed.iter().map(|i| i.id).collect();
-            self.confirm_delete = Some(question);
-        } else {
-            let ids: Vec<u64> = gone.into_iter().map(|i| i.id).collect();
+        let rows = self.delete_rows(&ids);
+        let Some(first) = rows.first() else { return };
+        if !self.settings.confirm_delete && !files {
+            let ids: Vec<_> = rows.iter().map(|i| i.id).collect();
             self.remove_downloads(&ids, false);
+            return;
         }
+        let unfinished_choice = rows
+            .iter()
+            .all(|i| !i.complete)
+            .then_some(self.settings.delete_unfinished_files);
+        let mut question = dialogs::ConfirmDelete::new(
+            rows.iter().map(|i| i.id).collect(),
+            first.name.clone(),
+            unfinished_choice,
+            files,
+            rows.iter().filter(|i| i.weighed).count() as u64,
+        );
+        question.weighed = rows.iter().filter(|i| i.weighed).map(|i| i.id).collect();
+        question.for_good = self.settings.delete_for_good;
+        if !rows
+            .iter()
+            .any(|r| matches!(r.bin, crate::trash::Decision::Check(_)))
+        {
+            self.confirm_delete = Some(question);
+            return;
+        }
+        // Holding Delete down needn't ask the same slow drive again.
+        if let Some(pending) = previous
+            && pending.question.ids == question.ids
+            && pending.question.weighed == question.weighed
+        {
+            self.pending_delete = Some(PendingDelete {
+                question,
+                ..pending
+            });
+            return;
+        }
+        let (tx, answer) = tokio::sync::oneshot::channel();
+        self.pending_delete = Some(PendingDelete { question, answer });
+        let wake = self.ui_ctx.clone();
+        self.rt.spawn_blocking(move || {
+            let mut bins = crate::trash::Bins::default();
+            let mut to_bin = HashSet::new();
+            for row in &rows {
+                if tx.is_closed() {
+                    return;
+                }
+                if row.bin.resolve(&mut bins, &row.dest) {
+                    to_bin.insert(row.id);
+                }
+            }
+            if tx.send((rows, to_bin)).is_ok() {
+                wake.request_repaint();
+            }
+        });
+    }
+
+    fn delete_rows(&self, ids: &[u64]) -> Vec<DeleteRow> {
+        let items: HashMap<_, _> = self.items.iter().map(|i| (i.id, i)).collect();
+        let bin = BinChoice::now(self.settings.delete_for_good);
+        ids.iter()
+            .filter_map(|id| items.get(id))
+            .filter(|i| i.live.is_none())
+            .map(|i| DeleteRow {
+                id: i.id,
+                dest: i.dest.clone(),
+                name: i.file_name.clone(),
+                complete: i.status == Status::Complete,
+                weighed: i.status == Status::Complete && i.gallery.is_none() && i.zip.is_none(),
+                moved_away: i.moved_away,
+                moving: i.move_from.is_some() || self.mover.is_moving(i.id),
+                bin: bin.decision(i),
+            })
+            .collect()
+    }
+
+    /// A drive's answer can arrive after Escape, another request, a move or a queue start.
+    /// Only show a question about the very rows looked at, and never act on the answer alone.
+    fn poll_delete_bins(&mut self) {
+        use tokio::sync::oneshot::error::TryRecvError;
+        let Some(mut pending) = self.pending_delete.take() else {
+            return;
+        };
+        if self.ui_ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            return;
+        }
+        let (rows, to_bin) = match pending.answer.try_recv() {
+            Ok(answer) => answer,
+            Err(TryRecvError::Empty) => {
+                self.pending_delete = Some(pending);
+                return;
+            }
+            Err(TryRecvError::Closed) => return,
+        };
+        let mut question = pending.question;
+        if question.for_good != self.settings.delete_for_good
+            || rows != self.delete_rows(&question.ids)
+        {
+            return;
+        }
+        question.binned = to_bin.len() as u64;
+        question.to_bin = to_bin;
+        self.confirm_delete = Some(question);
     }
 
     /// Yes in the desktop delete question. Only its ordinary, all-unfinished choice is saved.
@@ -9000,6 +9141,8 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
         }
         crate::dialogs::focus(ctx, egui::ViewportId::ROOT);
+        #[cfg(target_os = "macos")]
+        crate::dialogs::main_comes_forward(ctx);
         ctx.request_repaint();
     }
 
@@ -11409,7 +11552,7 @@ impl App {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "video".into());
-        // yt-dlp takes any `<stem>.*` there as its own: a stem no file and no other download
+        // For media, yt-dlp takes any `<stem>.*` there as its own: a stem no file and no other download
         // in the folder has, whatever the extension (#32). The page's title is shortened to
         // fit the path limits with the files the video has beside it; a name the user typed is
         // kept as typed (#1102). The folder is read beside the window (`video_place`): the row
@@ -13835,7 +13978,17 @@ impl App {
                 _ => {}
             }
         }
-        let name = mdm_engine::naming::sanitize(&mdm_engine::naming::file_name(None, &url));
+        let from_url = mdm_engine::naming::sanitize(&mdm_engine::naming::file_name(None, &url));
+        // The name it has on the MDM that sent it (#2141). The address's own is still a guess: an
+        // older MDM sends it without anything having named the file.
+        let given = cmd
+            .name
+            .as_deref()
+            .filter(|_| cmd.remote)
+            .map(mdm_engine::naming::sanitize)
+            .filter(|n| *n != from_url);
+        let guessed = given.is_none();
+        let name = given.unwrap_or(from_url);
         let category = category.unwrap_or_else(|| Category::of_download(&name, url.as_str(), &cmd));
         let dir = self.settings.save_dir(category, &self.downloads);
         // Numbered on as it starts if the name is taken then (#743): no disk here.
@@ -13852,7 +14005,7 @@ impl App {
             // i18n: where a download came from (its Properties): a phone or computer paired in Options → Remote
             crate::i18n::mark("from a paired device"),
         );
-        self.name_guessed(id, true);
+        self.name_guessed(id, guessed);
         self.number_at_start(id);
         match queue {
             Some(q) => self.queues[q].items.push(id),
@@ -14414,11 +14567,11 @@ impl App {
         }
         if !going.is_empty() {
             // In the order asked; their files go together, beside the window (#1170).
-            let mut bin = BinChoice::now(self.settings.delete_for_good);
+            let bin = BinChoice::now(self.settings.delete_for_good);
             let ids: Vec<u64> = (answer.done.iter().copied())
                 .filter(|id| going.contains(id))
                 .collect();
-            let doomed = self.take_off_list(&ids, action == "delete", &mut bin);
+            let doomed = self.take_off_list(&ids, action == "delete", &bin);
             self.deleter.delete(doomed);
         }
         Ok(answer)
@@ -14664,9 +14817,8 @@ impl App {
             Status::Complete if i.testing => Member::Running,
             Status::Complete => Member::Complete,
             Status::Error => {
-                let long_ago = now.checked_sub(queue::RETRY_DELAY).unwrap_or(now);
-                let (at, tries) = self.failures.get(&id).copied().unwrap_or((long_ago, 0));
-                Member::Failed { at, tries }
+                let (retry_at, tries) = self.failures.get(&id).copied().unwrap_or((now, 0));
+                Member::Failed { retry_at, tries }
             }
         }
     }
@@ -14687,34 +14839,31 @@ impl App {
         use chrono::{Datelike, Timelike};
         // The local time with the offset the clock's thread keeps: asking Windows here held the
         // window for 8 s (#536). Until its first answer, schedules wait.
-        let local = crate::clock::now_known();
-        let now_s = local.map(|t| t.num_seconds_from_midnight());
-        let day = local.map(|t| t.date_naive());
-        // Only a date that moved forward is midnight crossed: a clock that went back (summer
-        // time's fall-back, an NTP step, the user setting it, to the day before as well) is not
-        // a day's worth of schedule times coming due at once.
-        let moved = match (self.clock_day, day) {
-            (Some(before), Some(now)) => now.cmp(&before),
-            _ => std::cmp::Ordering::Equal,
-        };
-        if day.is_some() {
-            self.clock_day = day;
-        }
-        let prev = std::mem::replace(&mut self.clock, now_s).or(now_s);
-        if let (Some(local), Some(now_s), Some(prev)) = (local, now_s, prev) {
-            let today = local.date_naive();
-            let weekday = today.weekday().num_days_from_sunday() as usize;
-            let date = (today.year(), today.month(), today.day());
+        if let Some(local) = crate::clock::now_known() {
+            let now = local.naive_local();
+            let prev = self.clock.replace(now).unwrap_or(now);
+            // Only a date that moved forward is midnight crossed: a clock that went back (summer
+            // time's fall-back, an NTP step, the user setting it, to the day before as well) is
+            // not a day's worth of schedule times coming due at once.
+            let moved = now.date().cmp(&prev.date());
+            let (prev_s, now_s) = (
+                prev.num_seconds_from_midnight(),
+                now.num_seconds_from_midnight(),
+            );
+            let weekday = now.weekday().num_days_from_sunday() as usize;
+            let date = (now.year(), now.month(), now.day());
             for q in 0..self.queues.len() {
                 let sch = self.queues[q].schedule.clone();
                 if let Some(t) = sch.start_at
                     && sch.starts_on(date, weekday)
-                    && queue::crossed(t, prev, now_s, moved)
+                    && queue::crossed(t, prev_s, now_s, moved)
+                    // Yesterday's 23:00, slept through, is not today's, which is still to come.
+                    && crate::wake::next_start(&sch, prev).is_some_and(|at| at <= now)
                 {
                     self.queues[q].running = true;
                 }
                 if let Some(t) = sch.stop_at
-                    && queue::crossed(t, prev, now_s, moved)
+                    && queue::crossed(t, prev_s, now_s, moved)
                 {
                     self.stop_queue(q);
                 }
@@ -15954,6 +16103,36 @@ impl App {
         self.retry_due(ctx);
         failed.extend(self.healed(ctx));
         failed.extend(self.relocated(ctx));
+        for id in &failed {
+            if self.repair_asked.contains(id) {
+                continue;
+            }
+            let Some(item) = self.items.iter().find(|i| i.id == *id) else {
+                continue;
+            };
+            if item.live.is_some()
+                || item.status != Status::Error
+                || !matches!(
+                    item.snap.as_ref().and_then(|s| s.failure.as_ref()),
+                    Some(mdm_engine::Error::FileChanged)
+                )
+            {
+                continue;
+            }
+            let state = state_path(&item.dest);
+            if let Ok(Some(offer)) =
+                mdm_engine::repair_offer(&state, &mdm_engine::Options::default())
+            {
+                self.repair_asked.insert(*id);
+                self.repair_pending
+                    .push_back(crate::dialogs::RepairChoice::new(
+                        *id,
+                        item.file_name.clone(),
+                        offer,
+                        item.checksum.as_ref(),
+                    ));
+            }
+        }
         self.record_stats(&finished, &failed);
         for id in &finished {
             self.heal_retry.remove(id);
@@ -15984,7 +16163,10 @@ impl App {
                 .iter()
                 .find(|i| i.id == *id)
                 .and_then(|i| i.snap.as_ref())
-                && let Some(symptom) = snap.failure.as_ref().and_then(crate::netcheck::of_engine)
+                && let Some(symptom) = snap
+                    .failure
+                    .as_ref()
+                    .and_then(|e| crate::netcheck::of_download(e, &snap.url))
             {
                 self.netcheck.failed(Some(*id), &snap.url, symptom);
             }
@@ -16033,14 +16215,15 @@ impl App {
             }
         }
         for id in failed {
+            let item = self.items.iter().find(|i| i.id == id);
             let e = self.failures.entry(id).or_insert((now, 0));
-            *e = (now, e.1 + 1);
+            e.1 += 1;
+            // Work out the wait once, not on every pass over the queue (#3943).
+            e.0 = now + item.map_or(queue::RETRY_DELAY, |i| i.queue_retry_delay(e.1));
             // The site's bot check refused it: the whole site rests (`crate::sitewait`), so a
             // queue doesn't go on through that site's other files as fast as they are refused.
-            if let Some(site) = self
-                .items
-                .iter()
-                .find(|i| i.id == id && i.refused_by_site)
+            if let Some(site) = item
+                .filter(|i| i.refused_by_site)
                 .and_then(|i| crate::sitewait::site_of(&i.url))
             {
                 let rest = self.site_waits.refused(&site, now);
@@ -16584,12 +16767,17 @@ impl App {
         }
     }
 
+    /// A finished download's window is made by a pass of the main window's UI, which a window out
+    /// of sight (minimized, covered, hidden) runs only when asked.
     #[cfg(target_os = "macos")]
     fn wake_completion_window(&self) {
-        if self.hidden && !self.headless {
-            crate::unix::macos_unhide_app();
-            self.ui_ctx.request_ui_pass(egui::ViewportId::ROOT);
+        if self.headless {
+            return;
         }
+        if self.hidden {
+            crate::unix::macos_unhide_app();
+        }
+        self.ui_ctx.request_ui_pass(egui::ViewportId::ROOT);
     }
 
     /// Where a group's download stands (#766): running, or waiting in a running queue for its
@@ -19488,6 +19676,9 @@ impl App {
                 false
             }
         });
+        if came.is_empty() {
+            return;
+        }
         for (dup, dest, gone, waiting) in came {
             for pending in waiting {
                 self.gone_known = Some((dup, dest.clone(), gone));
@@ -19495,6 +19686,14 @@ impl App {
             }
             self.gone_known = None;
         }
+        // What waited may open its window now (Download File Info, the duplicate question), some
+        // time after its command: a hidden app is unhidden and a pass of the main window's UI
+        // asked for, as at the command (`tick`).
+        #[cfg(all(target_os = "macos", not(test)))]
+        if !crate::offscreen() {
+            crate::unix::macos_unhide_app();
+        }
+        ctx.request_ui_pass(egui::ViewportId::ROOT);
     }
 
     /// "Duplicate download link" about `dup`, for `pending`. One question at a time; the others
@@ -20400,9 +20599,13 @@ impl App {
     /// saved place then follows (`remember_layout`). A maximized window already fills the
     /// new screen, and a minimized one's rect is its taskbar icon's: neither is moved, and
     /// a minimized one's last area is kept, so a change made while it was minimized is
-    /// followed when it comes back. Where the work area isn't known (macOS, native
-    /// Wayland) nothing is done, as in `fit_window`.
+    /// followed when it comes back. Where the work area isn't known (native
+    /// Wayland) nothing is done, as in `fit_window`; nor on macOS, which keeps windows on the
+    /// screen itself, and whose work area changes with the Dock too.
     fn follow_screen(&mut self, ctx: &egui::Context) {
+        if cfg!(target_os = "macos") {
+            return;
+        }
         let (outer, maximized, minimized) = ctx.input(|i| {
             let v = i.viewport();
             (v.outer_rect, v.maximized, v.minimized)
@@ -22274,6 +22477,36 @@ impl App {
 
     fn dialogs(&mut self, ctx: &egui::Context) {
         self.phone_dialogs(ctx);
+        if self.repair_ask.is_none() {
+            while let Some(choice) = self.repair_pending.pop_front() {
+                if self.items.iter().any(|i| i.id == choice.id) {
+                    self.repair_ask = Some(choice);
+                    break;
+                }
+            }
+        }
+        if let Some(mut choice) = self.repair_ask.take() {
+            match choice.show(ctx) {
+                crate::dialogs::Outcome::Open => self.repair_ask = Some(choice),
+                crate::dialogs::Outcome::Closed => {}
+                crate::dialogs::Outcome::Done(decision) => {
+                    let mode = match decision {
+                        crate::dialogs::RepairDecision::Safe => mdm_engine::RepairMode::Safe,
+                        // Kept with the download, as Verify checksum… keeps one: the finished
+                        // file is checked against it.
+                        crate::dialogs::RepairDecision::Unsafe(hash) => {
+                            if let Some(item) = self.items.iter_mut().find(|i| i.id == choice.id) {
+                                item.checksum = Some(hash);
+                                self.dirty = true;
+                            }
+                            mdm_engine::RepairMode::Unsafe
+                        }
+                    };
+                    self.repair_modes.insert(choice.id, mode);
+                    self.start(choice.id, true);
+                }
+            }
+        }
         // The windows that come up by themselves wait while a full-screen app, a presentation or
         // the locked screen is on (#1773): the system asked, each such window below asks whether
         // it may show, and those no longer asked for leave the line at the end.
@@ -23468,6 +23701,7 @@ impl App {
                             name: fi
                                 .dest()
                                 .file_name()
+                                .filter(|_| !fi.name_guessed())
                                 .map(|n| n.to_string_lossy().into_owned()),
                         };
                         if let Some(job) = remote.send(&peer.id, mdm_remote::What::Address(send)) {
@@ -23952,6 +24186,50 @@ fn main_minimized(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().minimized == Some(true))
 }
 
+/// How long the main window must read back from the Dock ([`say_it_is_back`]): longer than its way
+/// there, on which AppKit doesn't call it minimized yet.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const BACK_FOR: Duration = Duration::from_secs(1);
+
+/// macOS: egui says the main window is minimized, as MDM last asked, and doesn't read it again
+/// (egui#3494), so a window that came back by itself (its picture in the Dock clicked, MDM unhidden)
+/// was drawn no more: it kept the picture it had when it was minimized. Once AppKit says
+/// for [`BACK_FOR`] that it isn't minimized (`system`; it says so while the window is still
+/// on its way to the Dock too), egui is told. Unknown (no such window): nothing is.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn say_it_is_back(ctx: &egui::Context, system: Option<bool>, now: Instant) {
+    let id = egui::Id::unique("main-is-back-since");
+    let stale = system == Some(false) && ctx.input(|i| i.viewport().minimized == Some(true));
+    if !stale {
+        ctx.data_mut(|d| d.remove::<Instant>(id));
+        return;
+    }
+    let since = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(id, || now));
+    let left = BACK_FOR.saturating_sub(now.duration_since(since));
+    if left.is_zero() {
+        ctx.data_mut(|d| d.remove::<Instant>(id));
+        ctx.send_viewport_cmd_to(
+            egui::ViewportId::ROOT,
+            egui::ViewportCommand::Minimized(false),
+        );
+        ctx.request_repaint_of(egui::ViewportId::ROOT);
+    } else {
+        ctx.request_repaint_after(left);
+    }
+}
+
+/// With the main window out of sight, the windows the clock opens (Download complete, a limit's
+/// notice, Download File Info for a copied link, an update) are made by a pass of its UI, which
+/// egui runs then only when asked: every 2 s, as the clock repaints. Out of sight is minimized,
+/// or, as macOS says it, covered: minimized to the Dock, behind other windows, on another desktop
+/// or hidden (macOS's `minimized` isn't read again while running, egui#3494). Those windows
+/// waited there until MDM was opened from the Dock.
+fn open_out_of_sight(ctx: &egui::Context) {
+    if ctx.input(|i| i.viewport().visible() == Some(false)) {
+        ctx.request_ui_pass(egui::ViewportId::ROOT);
+    }
+}
+
 /// The desktop list's rows, made as the list draws them (`list::Rows`, #2726): the rows on
 /// screen, not one for every download at every frame.
 struct ListRows<'a> {
@@ -24000,6 +24278,7 @@ impl eframe::App for App {
         #[cfg(target_os = "macos")]
         if !crate::offscreen() {
             crate::unix::macos_step_back_if_lifted();
+            crate::dialogs::keep_above_main(ctx);
         }
         crate::renderer::own_work_end();
     }
@@ -24085,6 +24364,12 @@ impl App {
         // nobody (#1126, #1481).
         let windows = ctx.input(|i| i.raw.viewports.len());
         let down = !self.hidden && main_minimized(ctx);
+        #[cfg(target_os = "macos")]
+        say_it_is_back(
+            ctx,
+            crate::unix::macos_window_miniaturized(crate::MAIN_TITLE),
+            Instant::now(),
+        );
         // MDM started again (a lost graphics card) opens the window as it is now.
         crate::renderer::note_window(self.hidden, down);
         let minimized = down && windows <= 1;
@@ -24201,6 +24486,7 @@ impl App {
             self.quick_look.tend();
         }
         self.poll_missing_scan();
+        self.poll_delete_bins();
         self.poll_move_look();
         self.poll(ctx);
         crate::crash::step(crate::crash::Step::RemoteTorrents);
@@ -24257,12 +24543,7 @@ impl App {
             );
             crate::crash::step(crate::crash::Step::Torrents);
             self.torrent_tick();
-            // Minimized, the windows these open (Download complete, a limit's notice, Download
-            // File Info for a copied link, an update) are made by a pass of the main window's
-            // UI, which egui runs then only when asked: every 2 s, as the clock repaints.
-            if ctx.input(|i| i.viewport().minimized == Some(true)) {
-                ctx.request_ui_pass(egui::ViewportId::ROOT);
-            }
+            open_out_of_sight(ctx);
         }
         // Windows waiting for the user (#1773): the system is asked again, and once back they
         // show one by one, by passes of the main window's UI (asked for: a minimized or hidden
@@ -25030,7 +25311,8 @@ fn send_of(item: &Item) -> mdm_remote::client::Send {
             .user_agent
             .clone()
             .or_else(|| ctx.user_agent.clone()),
-        name: Some(item.file_name.clone()).filter(|n| !n.is_empty()),
+        // Not a guess from the address: the other MDM would take it for the file's name.
+        name: Some(item.file_name.clone()).filter(|n| !n.is_empty() && !item.name_from_url),
     }
 }
 
@@ -29142,6 +29424,45 @@ mod live_save_tests {
         assert!(queue::to_start(&q(vec![2, 3]), |id| member_in(&members, id), now).is_empty());
     }
 
+    /// The computer slept past midnight, its clock at the last look later in the day than now: a
+    /// start still to come waits for its time, one slept through is caught up.
+    #[test]
+    fn a_queue_waits_for_its_start_after_a_night_asleep() {
+        use chrono::{Datelike, Timelike};
+        let end = Instant::now() + Duration::from_secs(30);
+        let now = loop {
+            if let Some(t) = crate::clock::now_known() {
+                break t.naive_local();
+            }
+            assert!(Instant::now() < end, "the clock never answered");
+            // sleep-ok: a poll interval
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        let minutes = chrono::Duration::minutes;
+        let runs = |start: chrono::NaiveDateTime, once: bool| {
+            let mut waiting = Item::new(
+                1,
+                url::Url::parse("http://127.0.0.1:9/file.bin").unwrap(),
+                PathBuf::from("file.bin"),
+                Category::General,
+            );
+            waiting.status = Status::Queued;
+            let mut app = super::start_disk_tests::app_with(vec![waiting]);
+            // Held back by the download limit, so that nothing downloads in the test.
+            app.settings.limits_on = true;
+            app.quota.blocked = true;
+            app.queues[0].items = vec![1];
+            let (h, m, s) = (start.hour(), start.minute(), start.second());
+            app.queues[0].schedule.start_at = Some((h as u8, m as u8, s as u8));
+            app.queues[0].schedule.once = once.then(|| (start.year(), start.month(), start.day()));
+            app.scheduler_since(now - minutes(24 * 60 - 10));
+            app.tick_queues();
+            app.queues[0].running
+        };
+        assert!(!runs(now + minutes(20), true), "started before its time");
+        assert!(runs(now - minutes(20), false), "slept through");
+    }
+
     /// A live stream a stop began to save, whose saving failed (its recording left as it was), is
     /// held in a running queue, and in one started anew, never retried; one that failed by itself
     /// is retried as before; the user's own start of it is a start like any other.
@@ -30210,6 +30531,42 @@ mod start_disk_tests {
         }
     }
 
+    /// #4010: a separate thumbnail and a separate language track belong beside the video.
+    /// Check both a video already on disk and three requests made together.
+    #[test]
+    fn video_companions_keep_the_title() {
+        use mdm_tools::resolve::{SUBS_ONLY, THUMB_ONLY};
+        for saved in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_with(Vec::new());
+            if saved {
+                std::fs::write(dir.path().join("Talk.mp4"), b"film").unwrap();
+            } else {
+                app.add_video(add(dir.path(), "Talk.mp4"), true);
+            }
+            for (name, selector) in [("Talk.jpg", THUMB_ONLY), ("Talk.srt", SUBS_ONLY)] {
+                let mut pick = add(dir.path(), name);
+                pick.selector = selector.into();
+                if selector == SUBS_ONLY {
+                    pick.subs.langs.push("zh".into());
+                }
+                app.add_video(pick, true);
+            }
+            until(&mut app, App::apply_video_places, |app| {
+                app.items.iter().all(|i| !i.number_at_start)
+            });
+            let names: Vec<_> = app.items.iter().map(|i| i.file_name.as_str()).collect();
+            assert_eq!(&names[names.len() - 2..], ["Talk.jpg", "Talk.srt"]);
+            if saved {
+                for item in &app.items {
+                    assert!(video_leftovers(&app.items, item.id, true).is_empty());
+                }
+            } else {
+                assert_eq!(names[0], "Talk.mp4");
+            }
+        }
+    }
+
     /// Two videos of one name added together are looked at together: both may find the stem
     /// free, and the second answer taken finds the first row under it and asks again.
     #[test]
@@ -30610,6 +30967,29 @@ mod start_disk_tests {
             but(3),
             ["from before", "first", "second", "stays.zip"].map(at)
         );
+    }
+
+    /// #3848: a folder written with `/` (`/p E:/DOWNLOAD/test`, the automation API's `dir`) is
+    /// kept with Windows' own separators.
+    #[test]
+    #[cfg(windows)]
+    fn a_commands_folder_takes_either_slash() {
+        let mut app = app_with(vec![]);
+        for (file, folder) in [
+            ("a.bin", "E:/DOWNLOAD/test"),
+            ("b.bin", r"E:\DOWNLOAD/test\"),
+        ] {
+            let cmd = ipc::Command {
+                url: Some(address(file).to_string()),
+                dir: Some(folder.into()),
+                silent: true,
+                later: true,
+                ..Default::default()
+            };
+            app.handle_command(cmd, &egui::Context::default());
+            let dest = app.items.last().unwrap().dest.display().to_string();
+            assert_eq!(dest, format!(r"E:\DOWNLOAD\test\{file}"));
+        }
     }
 
     #[test]
@@ -31257,6 +31637,100 @@ mod start_disk_tests {
         );
     }
 
+    /// The clock's windows (Download complete, a copied link's Download File Info) open with the
+    /// main window out of sight: minimized, or covered as macOS says it of a window in the Dock,
+    /// behind others or hidden. There they waited until MDM was opened from the Dock (#2735).
+    #[test]
+    fn the_clocks_windows_open_with_the_main_window_out_of_sight() {
+        let asks = |minimized: bool, occluded: Option<bool>| {
+            let ctx = egui::Context::default();
+            let mut raw = egui::RawInput::default();
+            raw.viewports.insert(
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    minimized: Some(minimized),
+                    occluded,
+                    ..Default::default()
+                },
+            );
+            let mut out = ctx.run_ui(raw, |ui| open_out_of_sight(ui.ctx()));
+            out.textures_delta.clear();
+            ctx.take_ui_pass_request(egui::ViewportId::ROOT)
+        };
+        assert!(asks(false, Some(true)), "covered, in the Dock or hidden");
+        assert!(asks(true, None), "minimized");
+        assert!(!asks(false, Some(false)), "in sight: its own passes run");
+        assert!(!asks(false, None));
+    }
+
+    /// A main window that came back from the Dock by itself is told to egui, which still says
+    /// minimized and draws it no more (#2735): once it has been back a moment, never while it is
+    /// on its way to the Dock, in it, or unknown.
+    #[test]
+    fn a_main_window_that_came_back_by_itself_is_drawn_again() {
+        let ctx = egui::Context::default();
+        let told = |minimized: bool, system: Option<bool>, now: Instant| {
+            let mut raw = egui::RawInput::default();
+            raw.viewports.insert(
+                egui::ViewportId::ROOT,
+                egui::ViewportInfo {
+                    minimized: Some(minimized),
+                    ..Default::default()
+                },
+            );
+            let mut out = ctx.run_ui(raw, |ui| say_it_is_back(ui.ctx(), system, now));
+            out.textures_delta.clear();
+            out.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .contains(&egui::ViewportCommand::Minimized(false))
+        };
+        let start = Instant::now();
+        let later = start + BACK_FOR;
+        assert!(!told(true, Some(false), start), "still on its way, maybe");
+        assert!(!told(true, Some(true), later), "in the Dock");
+        assert!(!told(true, Some(false), later), "from the start again");
+        assert!(told(true, Some(false), later + BACK_FOR), "back");
+        let late = later + 5 * BACK_FOR;
+        for (minimized, system) in [(false, Some(false)), (true, None)] {
+            assert!(!told(minimized, system, late));
+            assert!(!told(minimized, system, late + BACK_FOR));
+        }
+    }
+
+    /// A download added again whose finished file was looked at first opens its window when the
+    /// look answers, even with the main window out of sight: a pass of its UI is asked for then,
+    /// not only at the command.
+    #[test]
+    fn an_add_that_waited_for_a_look_opens_its_window_out_of_sight() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a.bin");
+        std::fs::write(&a, b"here").unwrap();
+        let mut app = app_with(vec![row(1, a, Status::Complete)]);
+        app.settings.duplicate_action = 0;
+        let ctx = egui::Context::default();
+        app.apply_gone_looks(&ctx);
+        assert!(
+            !ctx.take_ui_pass_request(egui::ViewportId::ROOT),
+            "no look: nothing asked at each frame"
+        );
+        let add = ipc::Command {
+            url: Some(address("a.bin").to_string()),
+            ..Default::default()
+        };
+        app.handle_command(add, &ctx);
+        assert_eq!(app.gone_looks.len(), 1);
+        ctx.take_ui_pass_request(egui::ViewportId::ROOT);
+        let look = &mut app.gone_looks[0];
+        let gone = look.answer.recv_timeout(Duration::from_secs(10)).unwrap();
+        let (tx, answer) = std::sync::mpsc::channel();
+        tx.send(gone).unwrap();
+        look.answer = answer;
+        app.apply_gone_looks(&ctx);
+        assert!(app.gone_looks.is_empty());
+        assert!(app.duplicate.is_some(), "the duplicate question");
+        assert!(ctx.take_ui_pass_request(egui::ViewportId::ROOT));
+    }
+
     #[test]
     fn command_with_hidden_flag_alone_does_not_show_window() {
         let mut app = app_with(vec![]);
@@ -31306,6 +31780,59 @@ mod start_disk_tests {
         let begun = app.items.iter().find(|i| i.id == 2).unwrap();
         assert_eq!(begun.file_name, "Begun.pdf");
         assert_eq!(begun.rename_on_complete.as_deref(), Some("Later"));
+    }
+
+    /// #2141: a download another MDM sends keeps the name it has there, and the category (so
+    /// the folder) that name's type gives; one the address says by itself stays a guess, which
+    /// the server's name replaces.
+    #[test]
+    fn a_download_another_mdm_sends_keeps_its_name() {
+        let sent = |name: Option<&str>, category: Option<&str>| {
+            let mut app = app_with(vec![]);
+            let answer = app.remote_add(ipc::Command {
+                url: Some("http://127.0.0.1:9/get.php?id=7".into()),
+                name: name.map(Into::into),
+                category: category.map(Into::into),
+                later: true,
+                silent: true,
+                remote: true,
+                ..Default::default()
+            });
+            assert_eq!(app.items.len(), 1, "{answer}");
+            let i = &app.items[0];
+            let folder = app.settings.save_dir(i.category, &app.downloads);
+            assert_eq!(i.dest, folder.join(&i.file_name));
+            (i.file_name.clone(), i.category, i.name_from_url)
+        };
+        let film = |name: &str, category| (name.to_owned(), category, false);
+        let guess = ("get.php".to_owned(), Category::General, true);
+        assert_eq!(
+            sent(Some("Holiday film.mkv"), None),
+            film("Holiday film.mkv", Category::Video)
+        );
+        assert_eq!(
+            sent(Some("Holiday film.mkv"), Some("Music")),
+            film("Holiday film.mkv", Category::Music),
+            "the category chosen, before the name's"
+        );
+        assert_eq!(
+            sent(Some("../a:b.mkv"), None),
+            film(".._a_b.mkv", Category::Video),
+            "a plain file name only"
+        );
+        assert_eq!(sent(None, None), guess);
+        assert_eq!(sent(Some("get.php"), None), guess, "the address's own");
+    }
+
+    /// #2141: what a download is sent with has its name only once something gave it one: a
+    /// guess from the address would pass for the file's name on the other MDM.
+    #[test]
+    fn a_guessed_name_is_not_sent_to_another_mdm() {
+        let mut i = row(1, PathBuf::from("get.php"), Status::Stopped);
+        i.name_from_url = true;
+        assert_eq!(send_of(&i).name, None);
+        take_place(&mut i, PathBuf::from("Holiday film.mkv"));
+        assert_eq!(send_of(&i).name.as_deref(), Some("Holiday film.mkv"));
     }
 }
 
@@ -33125,6 +33652,112 @@ mod delete_tests {
         app.confirm_delete.as_ref().expect("the question is shown")
     }
 
+    fn wait_for_bins(app: &mut App) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while app.pending_delete.is_some() && Instant::now() < deadline {
+            app.poll_delete_bins();
+            if app.pending_delete.is_some() {
+                std::thread::sleep(Duration::from_millis(5)); // sleep-ok: poll the worker for up to 10 s
+            }
+        }
+        assert!(app.pending_delete.is_none(), "the drive answered in time");
+    }
+
+    #[test]
+    fn a_late_bin_answer_cannot_confirm_a_moved_file_or_replace_a_newer_question() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        app.ask_delete(vec![1], true);
+        assert!(app.confirm_delete.is_none());
+        app.items[0].dest = dir.path().join("renamed.bin");
+        wait_for_bins(&mut app);
+        assert!(app.confirm_delete.is_none());
+
+        app.ask_delete(vec![2], true);
+        app.ask_delete(vec![3], false);
+        wait_for_bins(&mut app);
+        assert_eq!(asked(&app).ids, [3]);
+        assert!(!asked(&app).files);
+        assert_eq!(ids(&app), [1, 2, 3]);
+        assert!(files.iter().all(|f| f.exists()));
+    }
+
+    #[test]
+    fn only_a_late_finish_needs_a_bin_check_after_yes() {
+        use crate::trash::{BIN_PROBES, BinProbe};
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        let (checked, calls) = std::sync::mpsc::channel();
+        BIN_PROBES.lock().unwrap().extend([0, 2].map(|n| BinProbe {
+            file: files[n].clone(),
+            checked: checked.clone(),
+        }));
+        let (sent, binned) = std::sync::mpsc::channel();
+        app.deleter = crate::deleter::Deleter::with_bin(
+            |_| Ok(()),
+            move |p| {
+                sent.send(p.to_owned()).unwrap();
+                Ok(())
+            },
+            |_| {},
+        );
+        app.ask_delete(vec![1, 3], true);
+        wait_for_bins(&mut app);
+        assert_eq!(asked(&app).to_bin, HashSet::from([1]));
+        assert_ne!(calls.try_recv().unwrap(), std::thread::current().id());
+        app.items[2].status = Status::Complete;
+        app.confirmed_delete(true, false);
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        BIN_PROBES
+            .lock()
+            .unwrap()
+            .retain(|p| !files.contains(&p.file));
+        assert_ne!(calls.try_recv().unwrap(), std::thread::current().id());
+        assert!(
+            calls.try_recv().is_err(),
+            "the bin promise wasn't checked again"
+        );
+        assert_eq!(
+            binned.try_iter().collect::<Vec<_>>(),
+            [files[0].clone(), files[2].clone()]
+        );
+    }
+
+    /// #3874: a drive may take seconds to answer. Neither opening the question for a finished
+    /// download nor saying Yes for a stopped one may ask it on the window's thread.
+    #[test]
+    fn the_delete_question_and_its_answer_never_ask_the_drive_on_the_window_thread() {
+        use crate::trash::{BIN_PROBES, BinProbe};
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        let (checked, calls) = std::sync::mpsc::channel();
+        BIN_PROBES.lock().unwrap().push(BinProbe {
+            file: files[2].clone(),
+            checked: checked.clone(),
+        });
+        // The reported stack reaches take_off_list after Yes. A stopped download has only
+        // working files to remove, never a finished file to send to the bin.
+        app.ask_delete(vec![3], true);
+        app.confirmed_delete(true, false);
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        BIN_PROBES.lock().unwrap().retain(|p| p.file != files[2]);
+        assert_eq!(calls.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty));
+        assert!(files[2].exists());
+
+        BIN_PROBES.lock().unwrap().push(BinProbe {
+            file: files[0].clone(),
+            checked,
+        });
+        app.ask_delete(vec![1], true);
+        let caller = calls.recv_timeout(Duration::from_secs(10));
+        BIN_PROBES.lock().unwrap().retain(|p| p.file != files[0]);
+        assert_ne!(caller.unwrap(), std::thread::current().id());
+        assert!(files[0].exists());
+    }
+
     #[test]
     fn without_the_question_deleting_only_takes_rows_off_the_list() {
         let dir = tempfile::tempdir().unwrap();
@@ -33150,6 +33783,7 @@ mod delete_tests {
         let mut app = app_from_052(items, true);
         let ctx = egui::Context::default();
         app.run(Cmd::DeleteCompleted, None, &ctx);
+        wait_for_bins(&mut app);
         let ask = asked(&app);
         assert!(!ask.files, "Delete All Completed starts unticked");
         assert_eq!((ask.ids.clone(), ask.finished), (vec![1, 2], 2));
@@ -33197,6 +33831,7 @@ mod delete_tests {
             },
         );
         app.ask_delete(vec![1, 2], true);
+        wait_for_bins(&mut app);
         // What the question promised, whatever this machine's bins are: 1 to the bin, 2 not.
         let question = app.confirm_delete.as_mut().expect("the question is shown");
         question.to_bin = [1].into();
@@ -33224,27 +33859,18 @@ mod delete_tests {
         let dir = tempfile::tempdir().unwrap();
         let (mut items, _) = three(dir.path());
         items[2].status = Status::Complete;
-        let asked = |room| BinChoice {
-            asked: Some(([1, 2].into(), [1].into())),
-            bins: crate::trash::Bins::knowing(dir.path(), room),
-            for_good: false,
+        let asked = |room| {
+            let choice = BinChoice::asked([1, 2].into(), [1].into(), false);
+            let mut bins = crate::trash::Bins::knowing(dir.path(), room);
+            move |i: &Item| choice.decision(i).resolve(&mut bins, &i.dest)
         };
         let mut with_bin = asked(Some(u64::MAX));
-        assert!(with_bin.goes_to_bin(&items[0]), "promised to the bin");
-        assert!(!with_bin.goes_to_bin(&items[1]), "said to go for good");
-        assert!(
-            with_bin.goes_to_bin(&items[2]),
-            "not weighed: its drive has a bin"
-        );
+        assert!(with_bin(&items[0]), "promised to the bin");
+        assert!(!with_bin(&items[1]), "said to go for good");
+        assert!(with_bin(&items[2]), "not weighed: its drive has a bin");
         let mut no_bin = asked(None);
-        assert!(
-            no_bin.goes_to_bin(&items[0]),
-            "the question's answer stands"
-        );
-        assert!(
-            !no_bin.goes_to_bin(&items[2]),
-            "not weighed: its drive has none"
-        );
+        assert!(no_bin(&items[0]), "the question's answer stands");
+        assert!(!no_bin(&items[2]), "not weighed: its drive has none");
     }
 
     /// #2661: Options → General → "Delete files for good": no file goes to the bin, even on a
@@ -33254,12 +33880,12 @@ mod delete_tests {
     fn delete_for_good_sends_nothing_to_the_bin() {
         let dir = tempfile::tempdir().unwrap();
         let (items, files) = three(dir.path());
-        let mut choice = BinChoice {
-            asked: None,
-            bins: crate::trash::Bins::knowing(dir.path(), Some(u64::MAX)),
-            for_good: true,
-        };
-        assert!(!choice.goes_to_bin(&items[0]), "its drive has a bin");
+        let choice = BinChoice::now(true);
+        let mut bins = crate::trash::Bins::knowing(dir.path(), Some(u64::MAX));
+        assert!(
+            !choice.decision(&items[0]).resolve(&mut bins, &files[0]),
+            "its drive has a bin"
+        );
         let mut app = app_from_052(items, true);
         app.settings.delete_for_good = true;
         let asked_bin: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
@@ -33299,6 +33925,7 @@ mod delete_tests {
         app.ask_delete(vec![1], false);
         assert!(asked(&app).files);
         app.ask_delete(vec![1, 2], false);
+        wait_for_bins(&mut app);
         assert!(
             !asked(&app).files,
             "a mixed selection always starts unticked"
@@ -33326,6 +33953,7 @@ mod delete_tests {
         assert!(asked(&app).files);
         app.items[2].status = Status::Complete;
         app.confirmed_delete(true, true);
+        wait_for_bins(&mut app);
         assert!(!asked(&app).files);
         assert_eq!(asked(&app).finished, 1);
         assert!(app.settings.confirm_delete);
@@ -33370,6 +33998,7 @@ mod delete_tests {
         let ctx = egui::Context::default();
         app.selection.set_many(&[1, 2, 3]);
         app.run(Cmd::RemoveWithFiles, None, &ctx);
+        wait_for_bins(&mut app);
         let ask = asked(&app);
         assert!(ask.files, "Shift+Delete ticks it, this once");
         assert_eq!(ask.ids, [1, 2, 3]);
@@ -33415,6 +34044,7 @@ mod delete_tests {
         let mut app = app_from_052(vec![item], false);
         let ctx = egui::Context::default();
         app.run(Cmd::RemoveWithFiles, Some(1), &ctx);
+        wait_for_bins(&mut app);
         app.confirmed_delete(true, false);
         assert!(app.deleter.finish(Duration::from_secs(10)));
 
@@ -33942,7 +34572,7 @@ mod move_unfinished_tests {
         );
         assert!(!app.can_redownload(1));
         assert!(
-            app.take_off_list(&[2], true, &mut BinChoice::now(false))
+            app.take_off_list(&[2], true, &BinChoice::now(false))
                 .is_empty()
         );
         assert_eq!(get(&app, 6).dest, dst.join("v.mp4"));
