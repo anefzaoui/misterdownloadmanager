@@ -1140,6 +1140,7 @@ fn forget(ways: &[Way]) {
     for &way in ways {
         if let Some((starting, failed)) = way.files() {
             let _ = std::fs::remove_file(starting);
+            let _ = std::fs::remove_file(recovered_file(&failed));
             let _ = std::fs::remove_file(failed);
         }
         if let Ok(mut r) = way.record().lock() {
@@ -1820,15 +1821,139 @@ pub fn remember_gl_crashed(module: &str, llvmpipe: bool) {
 /// The window froze inside OpenGL's driver (the crash report's window read it from the freeze's
 /// stack, [`gl_driver_frame`]): remembered, so the next starts draw with the system's API on its
 /// software renderer when the card has none (#847). Windows only ([`WATCH_GL`]). `llvmpipe` as
-/// for [`remember_gl_crashed`].
-pub fn remember_gl_froze(module: &str, seconds: u64, llvmpipe: bool) {
+/// for [`remember_gl_crashed`]; `over`: the window had answered again.
+pub fn remember_gl_froze(module: &str, seconds: u64, llvmpipe: bool, over: bool) {
     if !WATCH_GL {
         return;
     }
     let (way, name) = gl_way(llvmpipe);
     let details = format!("the window froze for {seconds} s inside {module} as {name} drew");
+    remember_freeze(way, name, &details, over);
+}
+
+/// How soon a second freeze that ended by itself counts against the driver ([`forgiven`]).
+const FROZE_AGAIN_WITHIN: u64 = 7 * DAY;
+
+/// The freeze this process, the crash report's, is about. One lock over both parts: whichever
+/// comes first, its report read or its window answering again, the other sees it whole.
+static FREEZE: Mutex<FreezeSeen> = Mutex::new(FreezeSeen {
+    over: false,
+    noted: None,
+});
+
+struct FreezeSeen {
+    /// The window answered again.
+    over: bool,
+    /// Remembered while the window was still stuck.
+    noted: Option<FreezeNote>,
+}
+
+impl FreezeSeen {
+    /// The window answers again at `now`: whether the freeze remembered before is forgiven, its
+    /// note taken back. None when there was none.
+    fn ended(&mut self, now: u64, drivers: Option<&str>) -> Option<bool> {
+        self.over = true;
+        let note = self.noted.take()?;
+        let forgive = forgiven(&note.file, now, drivers);
+        if forgive {
+            note.undo();
+        }
+        Some(forgive)
+    }
+}
+
+/// A freeze written to a way's file: what the file said before, and what it says since.
+struct FreezeNote {
+    way: Way,
+    file: PathBuf,
+    before: Option<String>,
+    ours: String,
+}
+
+impl FreezeNote {
+    /// The file as it was before the freeze, unless something else was written there since.
+    fn undo(&self) {
+        let now = std::fs::read_to_string(&self.file).ok();
+        if now.as_deref() != Some(self.ours.as_str()) {
+            return;
+        }
+        let _ = match &self.before {
+            Some(text) => std::fs::write(&self.file, text),
+            None => std::fs::remove_file(&self.file),
+        };
+    }
+}
+
+/// Where a way's last freeze that ended by itself is kept, beside its failure's file `failed`:
+/// when, and the drivers then.
+fn recovered_file(failed: &std::path::Path) -> PathBuf {
+    failed.with_extension("recovered")
+}
+
+/// A freeze inside a driver that ended by itself at `now` is forgiven the first time: a graphics
+/// reset or a driver's update holds a window once. A second within [`FROZE_AGAIN_WITHIN`] on the
+/// same drivers isn't: a driver that hangs for some seconds every day also lets go each time (#1456,
+/// #1838 and #2958 did). Keeps this one for the next to be told by.
+fn forgiven(failed: &std::path::Path, now: u64, drivers: Option<&str>) -> bool {
+    let file = recovered_file(failed);
+    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    let (when, then) = text.split_once('\n').unwrap_or((text.as_str(), ""));
+    let same = then.is_empty() || drivers.is_none_or(|d| d == then);
+    let again = same
+        && when
+            .parse::<u64>()
+            .is_ok_and(|t| now.abs_diff(t) < FROZE_AGAIN_WITHIN);
+    let _ = std::fs::write(&file, format!("{now}\n{}", drivers.unwrap_or_default()));
+    !again
+}
+
+/// [`remember_failure`] for a freeze inside `way`'s driver (`name`), which can end by itself:
+/// `over`, it had when its report was read ([`freeze_over`] tells when it does later).
+fn remember_freeze(way: Way, name: &str, details: &str, over: bool) {
+    let mut seen = FREEZE.lock().unwrap_or_else(|e| e.into_inner());
+    let failed = way.files().map(|(_, failed)| failed);
+    let over = over || seen.over;
+    if over
+        && failed
+            .as_ref()
+            .is_some_and(|f| forgiven(f, unix_now(), drivers(way).as_deref()))
+    {
+        tracing::info!("{details}, and answers again: not held against {name} the first time");
+        return;
+    }
     tracing::warn!("{name} can't draw MDM here: {details}; passed over from the next start");
-    remember_failure(way, Why::FrozeInDriver, &details);
+    let read = |f: &PathBuf| std::fs::read_to_string(f).ok();
+    let before = failed.as_ref().and_then(read);
+    remember_failure(way, Why::FrozeInDriver, details);
+    let ours = failed.as_ref().and_then(read);
+    if !over && let (Some(file), Some(ours)) = (failed, ours) {
+        seen.noted = Some(FreezeNote {
+            way,
+            file,
+            before,
+            ours,
+        });
+    }
+}
+
+/// The window answers again after the freeze this process is about (the crash report's window
+/// tells): what was remembered of it, as soon as its report was read since a stuck MDM is often
+/// ended there, is taken back the first time ([`forgiven`]), so the next start draws as this one
+/// (#2729).
+pub fn freeze_over() {
+    let mut seen = FREEZE.lock().unwrap_or_else(|e| e.into_inner());
+    let drivers = seen.noted.as_ref().and_then(|n| drivers(n.way));
+    match seen.ended(unix_now(), drivers.as_deref()) {
+        Some(true) => {
+            tracing::info!("the window answers again: its freeze isn't held against the driver");
+        }
+        Some(false) => {
+            tracing::warn!(
+                "the window answers again, as it did after another freeze in the last 7 days: this one counts"
+            );
+        }
+        None => {}
+    }
 }
 
 /// Where a frozen window thread's stack (its frames' modules, top first) shows it stuck inside
@@ -1838,16 +1963,29 @@ pub fn remember_gl_froze(module: &str, seconds: u64, llvmpipe: bool) {
 /// AMD's `amdxc*.dll` or Intel's `igd12um*.dll`. Its module's name, if so. Below the program's
 /// code they don't count (a window's message handling), and neither does WARP's `d3d10warp.dll`:
 /// a software renderer has no other card to move to.
+///
+/// The thread is stuck where the topmost module that isn't Windows' own runtime is: another
+/// program's there makes the freeze that program's (an overlay or a recorder hooks the call that
+/// shows a frame and waits in its own code, `dxgi.dll` under it or not), and the card would be
+/// given up for nothing (#2729). Under Direct3D or the driver, a hook only passed the call on: a
+/// driver that hangs is one with Bandicam or ShadowPlay running too. A frame of no known module
+/// says nothing either way (#1914's report has some between Direct3D's own).
 pub fn d3d_driver_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
-    let driver = |m: &str| {
-        let m = m.to_ascii_lowercase();
-        m == "d3d12.dll" || m == "d3d12core.dll" || m == "dxgi.dll" || d3d_maker_driver(&m)
-    };
+    // The card maker's compiler or memory manager was on top: the driver's work.
+    let mut makers = false;
     for m in modules.into_iter().flatten() {
-        if driver(m) {
+        let name = m.to_ascii_lowercase();
+        if name.ends_with(".exe") {
+            return None;
+        }
+        if d3d_maker_driver(&name)
+            || matches!(name.as_str(), "d3d12.dll" | "d3d12core.dll" | "dxgi.dll")
+        {
             return Some(m.to_owned());
         }
-        if m.to_ascii_lowercase().ends_with(".exe") {
+        if driver_helper(&name) {
+            makers = true;
+        } else if !makers && !windows_runtime(&name) {
             return None;
         }
     }
@@ -1962,14 +2100,20 @@ fn d3d_maker_driver(module: &str) -> bool {
 }
 
 /// Modules (lower case) that stand on a Direct3D 12 driver's stack without being another
-/// program's: Direct3D itself, Windows' runtime, and the makers' shader compilers and memory
-/// managers.
+/// program's: Direct3D itself, Windows' runtime, and the makers' own helpers.
 fn beside_d3d_driver(module: &str) -> bool {
+    matches!(module, "d3d12.dll" | "d3d12core.dll" | "dxgi.dll")
+        || windows_runtime(module)
+        || driver_helper(module)
+}
+
+/// Is `module` (lower case) Windows' own runtime: the waits and calls into Windows that Direct3D,
+/// the drivers and other programs' hooks all end in, and what Direct3D shows frames with?
+fn windows_runtime(module: &str) -> bool {
     matches!(
         module,
-        "d3d12.dll"
-            | "d3d12core.dll"
-            | "dxgi.dll"
+        "dxcore.dll"
+            | "dcomp.dll"
             | "ntdll.dll"
             | "kernelbase.dll"
             | "kernel32.dll"
@@ -1980,9 +2124,15 @@ fn beside_d3d_driver(module: &str) -> bool {
             | "gdi32.dll"
             | "gdi32full.dll"
             | "user32.dll"
-            | "nvgpucomp64.dll"
-            | "igc64.dll"
-            | "igdgmm64.dll"
+    )
+}
+
+/// Is `module` (lower case) a card maker's shader compiler or memory manager, which its driver
+/// calls?
+fn driver_helper(module: &str) -> bool {
+    matches!(
+        module,
+        "nvgpucomp64.dll" | "igc64.dll" | "igdgmm64.dll" | "igdgmm2_64.dll"
     )
 }
 
@@ -1990,15 +2140,15 @@ fn beside_d3d_driver(module: &str) -> bool {
 /// crash report's window read it from the freeze's stack, [`d3d_driver_frame`],
 /// [`d3d_wait_frame`]): remembered as for OpenGL's
 /// ([`remember_gl_froze`]), so the next starts draw with OpenGL, and Direct3D 12 is tried again
-/// as [`wait`] says or after a driver update (#847). Windows only.
-pub fn remember_d3d_froze(place: &str, seconds: u64) {
+/// as [`wait`] says or after a driver update (#847). `over`: the window had answered again.
+/// Windows only.
+pub fn remember_d3d_froze(place: &str, seconds: u64, over: bool) {
     if !cfg!(windows) {
         return;
     }
     let name = Way::Card.name();
     let details = format!("the window froze for {seconds} s inside {place} as {name} drew");
-    tracing::warn!("{name} can't draw MDM here: {details}; passed over from the next start");
-    remember_failure(Way::Card, Why::FrozeInDriver, &details);
+    remember_freeze(Way::Card, name, &details, over);
 }
 
 /// MDM crashed inside the card maker's Direct3D 12 driver (the crash report's window read it from
@@ -2031,7 +2181,8 @@ fn gl_way(llvmpipe: bool) -> (Way, &'static str) {
 
 /// `MDM_TEST_GL_STALL=1` (off-screen test copies): once, a few seconds after the first frame
 /// drawn with OpenGL, the window stalls past the freeze watchdog's limit, as in a driver's
-/// present (#847's freezes), and the crash report's window takes it for one.
+/// present (#847's freezes), and the crash report's window takes it for one, until the window
+/// answers again ([`freeze_over`]).
 fn stall_test() {
     static DONE: AtomicBool = AtomicBool::new(false);
     if !testing("MDM_TEST_GL_STALL")
@@ -2419,6 +2570,7 @@ fn gl_paint_failed(main: bool, error: &str, in_a_row: u32, failing_for: std::tim
     if !gl_lost(main, in_a_row, failing_for) || LOST.swap(true, Ordering::Relaxed) {
         return;
     }
+    crate::crash::answers_again();
     let window = if main { "the main window" } else { "a window" };
     let why = format!(
         "OpenGL couldn't draw {window} for {} s ({in_a_row} paints in a row: {error})",
@@ -2588,6 +2740,18 @@ fn pace(ctx: &egui::Context) {
 
 /// The first frame was drawn (presented).
 static DRAWN: AtomicBool = AtomicBool::new(false);
+
+/// Whether the first frame was drawn: until then its own watch looks ([`run`]).
+#[cfg(windows)]
+pub fn drawn() -> bool {
+    DRAWN.load(Ordering::Relaxed)
+}
+
+/// As if the first frame was drawn, for a test of what comes after it.
+#[cfg(all(test, windows))]
+pub fn set_drawn_for_test() {
+    DRAWN.store(true, Ordering::Relaxed);
+}
 
 /// The end of every main-window pass. Once a frame has been completed before this one (egui's
 /// frame count, not its passes: a first frame can run two), the first was drawn: a watched
@@ -3299,6 +3463,8 @@ mod gpu {
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
         let last = super::losses()[0];
+        // A window stuck until the reset: the driver let go, and this copy ends before its frame.
+        crate::crash::answers_again();
         if super::lost_again(last, now) {
             // The card's, or its software renderer's when that is what drew.
             let way = if super::software() {
@@ -4232,6 +4398,53 @@ mod tests {
         assert!(!plan(Some(api), None, k(true, false, false)).watched());
     }
 
+    /// #2729: a freeze that ended by itself is taken back the first time, the way's file as it was
+    /// before; a second within 7 days on the same drivers stays. What was written since stays too.
+    #[test]
+    fn the_first_freeze_that_ends_is_forgiven() {
+        use super::DAY;
+        const T: u64 = 1_800_000_000;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("direct3d-failed.txt");
+        let ours = "froze-in-driver\nthis one";
+        let froze = |before: Option<&str>| {
+            std::fs::write(&file, ours).unwrap();
+            super::FreezeSeen {
+                over: false,
+                noted: Some(super::FreezeNote {
+                    way: super::Way::Card,
+                    file: file.clone(),
+                    before: before.map(str::to_owned),
+                    ours: ours.to_owned(),
+                }),
+            }
+        };
+        let says = || std::fs::read_to_string(&file).ok();
+        let old = "lost-twice\nan earlier one";
+        // A driver's update: gone with its note, once however often the window says so.
+        let mut seen = froze(None);
+        assert_eq!(seen.ended(T, Some("A 1")), Some(true));
+        assert_eq!(says(), None);
+        assert_eq!(seen.ended(T, Some("A 1")), None);
+        assert!(seen.over);
+        // The day after, the same drivers: a driver that hangs now and then.
+        assert_eq!(froze(None).ended(T + DAY, Some("A 1")), Some(false));
+        assert_eq!(says().as_deref(), Some(ours));
+        // Each counts from the last; new drivers and more than a week start afresh.
+        assert_eq!(froze(None).ended(T + 7 * DAY, Some("A 1")), Some(false));
+        assert_eq!(froze(Some(old)).ended(T + 8 * DAY, Some("A 2")), Some(true));
+        assert_eq!(says().as_deref(), Some(old), "the earlier failure is back");
+        assert_eq!(froze(None).ended(T + 9 * DAY, None), Some(false));
+        assert_eq!(froze(None).ended(T + 16 * DAY, Some("A 2")), Some(true));
+        // Over before its report was read: the same count, with nothing written.
+        assert!(!super::forgiven(&file, T + 17 * DAY, Some("A 2")));
+        // Another failure written since isn't touched.
+        let mut seen = froze(None);
+        std::fs::write(&file, old).unwrap();
+        assert_eq!(seen.ended(T + 30 * DAY, Some("A 2")), Some(true));
+        assert_eq!(says().as_deref(), Some(old));
+    }
+
     /// A freeze's window thread inside Direct3D 12's driver (#807's stack), and not in the
     /// program's own code, WARP, or OpenGL's driver (#847).
     #[test]
@@ -4258,6 +4471,127 @@ mod tests {
             vec![None, None],
         ] {
             assert_eq!(d3d_driver_frame(stack), None);
+        }
+    }
+
+    /// A freeze inside another program's overlay or recorder, hooked between MDM, Direct3D and
+    /// the driver, is that program's: the card isn't given up for it (#2729). A driver that hangs
+    /// under a hook that only passed the call on is the driver's, as are the freezes the reports
+    /// show inside Direct3D and the driver.
+    #[test]
+    fn a_freeze_inside_another_programs_hook_is_not_the_drivers() {
+        let mdm = "misterdownloadmanager.exe";
+        let at = |modules: &[&'static str]| {
+            modules
+                .iter()
+                .map(|m| (*m != "?").then_some(*m))
+                .collect::<Vec<_>>()
+        };
+        for stack in [
+            // The overlay waits in its own code, called by MDM's present or from inside DXGI's.
+            at(&["ntdll.dll", "KERNELBASE.dll", "RTSSHooks64.dll", mdm]),
+            at(&[
+                "ntdll.dll",
+                "KERNELBASE.dll",
+                "RTSSHooks64.dll",
+                "dxgi.dll",
+                mdm,
+            ]),
+            // Above the driver's own frames too, where the driver called something hooked.
+            at(&[
+                "ntdll.dll",
+                "bdcam64.dll",
+                "nvwgf2umx.dll",
+                "D3D12Core.dll",
+                "dxgi.dll",
+                mdm,
+            ]),
+        ] {
+            assert_eq!(d3d_driver_frame(stack.clone()), None, "{stack:?}");
+        }
+        for (stack, place) in [
+            // The hook passed the call on, and Direct3D or the driver hangs below it.
+            (
+                at(&[
+                    "win32u.dll",
+                    "D3D12Core.dll",
+                    "dxgi.dll",
+                    "bdcam64.dll",
+                    mdm,
+                ]),
+                "D3D12Core.dll",
+            ),
+            (
+                at(&[
+                    "win32u.dll",
+                    "nvwgf2umx.dll",
+                    "D3D12Core.dll",
+                    "?",
+                    "nvspcap64.dll",
+                    "dxgi.dll",
+                    mdm,
+                ]),
+                "nvwgf2umx.dll",
+            ),
+            // Intel's memory manager, called by its driver (loaded in #2958's report).
+            (
+                at(&[
+                    "ntdll.dll",
+                    "igdgmm2_64.dll",
+                    "igd12um64xel.dll",
+                    "D3D12Core.dll",
+                    mdm,
+                ]),
+                "igd12um64xel.dll",
+            ),
+            // #807, #1456, #2163: Intel's driver.
+            (
+                at(&[
+                    "win32u.dll",
+                    "D3D12Core.dll",
+                    "igd12um64xel.dll",
+                    "D3D12Core.dll",
+                    "D3D12.dll",
+                    "D3D12Core.dll",
+                    mdm,
+                ]),
+                "D3D12Core.dll",
+            ),
+            // #1838, #2958: showing a frame, no driver's module.
+            (
+                at(&[
+                    "win32u.dll",
+                    "D3D12Core.dll",
+                    "dxgi.dll",
+                    "D3D12Core.dll",
+                    mdm,
+                ]),
+                "D3D12Core.dll",
+            ),
+            // #1914: frames of no known module between DXGI's.
+            (
+                at(&[
+                    "win32u.dll",
+                    "D3D12Core.dll",
+                    "dxgi.dll",
+                    "?",
+                    "dxgi.dll",
+                    "?",
+                    mdm,
+                ]),
+                "D3D12Core.dll",
+            ),
+            // Below MDM's own code, an overlay's window hook says nothing.
+            (
+                at(&["ntdll.dll", "dxgi.dll", mdm, "RTSSHooks64.dll", mdm]),
+                "dxgi.dll",
+            ),
+        ] {
+            assert_eq!(
+                d3d_driver_frame(stack.clone()).as_deref(),
+                Some(place),
+                "{stack:?}"
+            );
         }
     }
 
