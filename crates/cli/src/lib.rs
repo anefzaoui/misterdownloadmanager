@@ -1986,10 +1986,9 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             Ok(())
         }
         Cmd::TorrentInfo { source } => {
-            let (t, _dir) = torrents().await?;
-            let m = t
-                .metadata(&torrent_source(&source)?, Duration::from_secs(180), None)
-                .await?;
+            let source = torrent_source(&source)?;
+            let (t, _dir) = torrents(&source).await?;
+            let m = t.metadata(&source, Duration::from_secs(180), None).await?;
             let files = m.files.iter().enumerate().filter(|(_, f)| !f.padding);
             if json {
                 let files: Vec<_> = files
@@ -2017,10 +2016,9 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             seconds,
             use_existing,
         } => {
-            let (t, _dir) = torrents().await?;
-            let m = t
-                .metadata(&torrent_source(&source)?, Duration::from_secs(180), None)
-                .await?;
+            let source = torrent_source(&source)?;
+            let (t, _dir) = torrents(&source).await?;
+            let m = t.metadata(&source, Duration::from_secs(180), None).await?;
             // The app asks first; here, the flag says yes (#40).
             let there = m.existing_in(&output);
             if let (false, Some(first)) = (use_existing, there.first()) {
@@ -3561,11 +3559,59 @@ fn mb(b: u64) -> String {
 }
 
 /// A throwaway torrent session for the command line (its own state folder, nothing kept), as
-/// Torrent settings say ([`session_config`]).
-async fn torrents() -> anyhow::Result<(mdm_torrent::Torrents, tempfile::TempDir)> {
+/// Torrent settings say, to look `source` up ([`look_up_config`]).
+async fn torrents(
+    source: &mdm_torrent::Source,
+) -> anyhow::Result<(mdm_torrent::Torrents, tempfile::TempDir)> {
     let dir = tempfile::tempdir()?;
-    let t = mdm_torrent::Torrents::start(session_config(&conn(), dir.path().to_owned())?).await?;
+    let cfg = look_up_config(&conn(), dir.path().to_owned(), source, |p| async move {
+        let cache = public_tracker_cache(&p).await;
+        cache.trackers(&p.url).to_vec()
+    })
+    .await?;
+    let t = mdm_torrent::Torrents::start(cfg).await?;
     Ok((t, dir))
+}
+
+/// [`session_config`] to look `source` up. A magnet link that names no tracker the session may
+/// contact is looked up through the user's own trackers and the public list (#1959, #1776), as
+/// the app's, so it still finds peers without the DHT. `public` gives that list, fetching it when
+/// it is due: asked for such a link only, and after the proxy and the adapter are known to be
+/// there.
+async fn look_up_config<F, Fut>(
+    c: &Conn,
+    dir: std::path::PathBuf,
+    source: &mdm_torrent::Source,
+    public: F,
+) -> anyhow::Result<mdm_torrent::Config>
+where
+    F: FnOnce(PublicTrackers) -> Fut,
+    Fut: std::future::Future<Output = Vec<String>>,
+{
+    let mut cfg = session_config(c, dir)?;
+    if let mdm_torrent::Source::Magnet(m) = source
+        && mdm_torrent::trackers::needs_fallback(m, cfg.proxy.is_some())
+    {
+        cfg.lookup_trackers = c.extra_trackers.clone();
+        if let Some(p) = &c.public_trackers {
+            cfg.lookup_trackers.extend(public(p.clone()).await);
+        }
+    }
+    Ok(cfg)
+}
+
+/// The public tracker list's cache for `p`, fetched again when due (this command's connection,
+/// MDM's downloader), from the app's torrent data folder.
+async fn public_tracker_cache(p: &PublicTrackers) -> mdm_torrent::public_trackers::Cache {
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+    };
+    mdm_torrent::public_trackers::refresh_file(&p.dir, &p.url, now, || {
+        mdm_torrent::public_trackers::download(&p.url, &p.dir, own_net())
+    })
+    .await
 }
 
 /// The command line's torrent session in `dir`: Torrent settings' network switches (the DHT off
@@ -3607,15 +3653,7 @@ async fn with_public_list(torrent: &[u8]) -> Vec<u8> {
     let Some(p) = conn().public_trackers else {
         return torrent.to_vec();
     };
-    let now = || {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs())
-    };
-    let cache = mdm_torrent::public_trackers::refresh_file(&p.dir, &p.url, now, || {
-        mdm_torrent::public_trackers::download(&p.url, &p.dir, own_net())
-    })
-    .await;
+    let cache = public_tracker_cache(&p).await;
     let (out, said) = public_list_added(torrent, cache.trackers(&p.url));
     if let Some(said) = said {
         eprintln!("{said}");
@@ -4194,6 +4232,92 @@ mod tests {
             let msg = err.to_string();
             assert!(msg.contains("no-such-adapter-2050"), "{msg}");
             assert!(msg.contains("not connected"), "{msg}");
+        }
+    }
+
+    /// #4093: the public list is asked for (and so fetched when due) only for a magnet link that
+    /// names no tracker the session may contact, and never when the command can't start: its
+    /// network adapter gone, or the proxy it is told to use not set.
+    #[tokio::test]
+    async fn the_public_list_is_asked_for_only_by_a_link_that_needs_it() {
+        let own = "https://own.example/announce";
+        let listed = "https://public.example/announce";
+        let conn = |torrent_proxy: TorrentProxy, route: mdm_engine::Route| Conn {
+            torrent_proxy,
+            route,
+            extra_trackers: vec![own.into()],
+            public_trackers: Some(PublicTrackers {
+                url: "https://lists.example/t.txt".into(),
+                dir: "lists".into(),
+            }),
+            ..Conn::default()
+        };
+        let direct = mdm_engine::Route::default;
+        let proxied = || TorrentProxy::Through("socks5://127.0.0.1:1080".into());
+        let bare = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
+        let udp = format!("{bare}&tr=udp%3A%2F%2Ft.example%3A1337");
+        let http = format!("{bare}&tr=https%3A%2F%2Ft.example%2Fannounce");
+        let magnet = |m: &str| mdm_torrent::Source::magnet(m).unwrap();
+        let file = || mdm_torrent::Source::File(b"de".to_vec());
+        let down = || mdm_engine::Route::Down {
+            label: "no-such-adapter".into(),
+        };
+        // The connection, what is looked up, and the trackers lent (None: it can't start).
+        let both = || Some(vec![own.to_owned(), listed.to_owned()]);
+        let cases = [
+            (
+                "bare",
+                conn(TorrentProxy::Off, direct()),
+                magnet(bare),
+                both(),
+            ),
+            (
+                "UDP, proxied",
+                conn(proxied(), direct()),
+                magnet(&udp),
+                both(),
+            ),
+            (
+                "UDP, no proxy",
+                conn(TorrentProxy::Off, direct()),
+                magnet(&udp),
+                Some(Vec::new()),
+            ),
+            (
+                "HTTPS",
+                conn(proxied(), direct()),
+                magnet(&http),
+                Some(Vec::new()),
+            ),
+            (
+                "a .torrent",
+                conn(proxied(), direct()),
+                file(),
+                Some(Vec::new()),
+            ),
+            (
+                "adapter gone",
+                conn(TorrentProxy::Off, down()),
+                magnet(bare),
+                None,
+            ),
+            (
+                "proxy not set",
+                conn(TorrentProxy::Missing, direct()),
+                magnet(bare),
+                None,
+            ),
+        ];
+        for (what, c, source, want) in cases {
+            let asked = std::cell::Cell::new(false);
+            let got = look_up_config(&c, "state".into(), &source, |_| {
+                asked.set(true);
+                async move { vec![listed.to_owned()] }
+            })
+            .await;
+            let needed = want.as_ref().is_some_and(|w| !w.is_empty());
+            assert_eq!(got.ok().map(|c| c.lookup_trackers), want, "{what}");
+            assert_eq!(asked.get(), needed, "{what}: the list asked for");
         }
     }
 

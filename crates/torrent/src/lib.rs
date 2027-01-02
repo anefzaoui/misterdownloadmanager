@@ -686,6 +686,11 @@ pub struct Config {
     /// that a magnet link's look-up asks too, as a `.torrent`'s add does (the local test swarm).
     /// Empty otherwise.
     pub lab_peers: Vec<SocketAddr>,
+    /// Trackers a magnet link's look-up may use when the link names none the session may
+    /// contact (Torrent settings' own trackers, then the public tracker list, #1959, #1776):
+    /// added to the link for the look-up only, and never in the .torrent it gives
+    /// ([`Meta::torrent`]): whether the torrent is private is known only then. Empty: none.
+    pub lookup_trackers: Vec<String>,
     /// The DHT's first nodes (`host:port`); None: librqbit's own (public routers). Tests and test
     /// tools name nodes on loopback.
     pub dht_bootstrap: Option<Vec<String>>,
@@ -820,6 +825,7 @@ impl Config {
             banned: Vec::new(),
             offline: false,
             lab_peers: Vec::new(),
+            lookup_trackers: Vec::new(),
             dht_bootstrap: None,
             local_udp_trackers: false,
             bind: None,
@@ -925,6 +931,9 @@ pub struct Torrents {
     offline: bool,
     /// A test copy's peers on this computer, asked by magnet look-ups too ([`Config::lab_peers`]).
     lab_peers: Vec<SocketAddr>,
+    /// Trackers a magnet link's look-up adds when the link names none the session may contact
+    /// ([`Config::lookup_trackers`]): changed while it runs ([`Torrents::set_lookup_trackers`]).
+    lookup_trackers: std::sync::RwLock<Vec<String>>,
     /// librqbit's saved state (`session.json`, and each torrent's .torrent and piece map).
     session_dir: PathBuf,
     /// Each checking torrent's bytes checked and when they last moved: librqbit leaves a check
@@ -1530,6 +1539,7 @@ impl Torrents {
             proxied,
             offline: cfg.offline,
             lab_peers: cfg.lab_peers.clone(),
+            lookup_trackers: std::sync::RwLock::new(cfg.lookup_trackers.clone()),
             session_dir: cfg.state_dir.join("session"),
             checks,
             watch,
@@ -1575,10 +1585,21 @@ impl Torrents {
         };
         // A test copy's local swarm (`Config::lab_peers`, empty outside tests).
         named.extend(self.lab_peers.iter().copied());
+        // Whether the link is looked up through trackers it doesn't name (`lookup_trackers`).
+        let mut lent = false;
         let add = match src {
-            // Only the trackers MDM may contact (#40, `trackers`).
+            // Only the trackers MDM may contact (#40, `trackers`). A link that names none the
+            // session may contact (a bare hash, or only UDP trackers behind a proxy) is looked
+            // up through the session's own and public trackers when it has them: without the
+            // DHT it would otherwise have no way to resolve peers at all.
             Source::Magnet(m) => {
-                let m = trackers::filter_magnet(m, self.proxied);
+                let own = trackers::filter_magnet(m, self.proxied);
+                let m = trackers::with_fallback_trackers(
+                    &own,
+                    &self.lookup_trackers.read().unwrap(),
+                    self.proxied,
+                );
+                lent = m != own;
                 if let Some(l) = lookup {
                     l.trackers
                         .store(trackers::in_magnet(&m).len(), Ordering::Relaxed);
@@ -1643,6 +1664,15 @@ impl Torrents {
                 padding: f.attrs().padding,
             })
             .collect();
+        // librqbit writes the link's trackers in the .torrent it makes. Those lent for the
+        // look-up go: a private torrent must never ask them (BEP 27), and a public one is given
+        // its own after this, as any other. They are all it has: a link that names a usable
+        // tracker is lent none.
+        let torrent = if lent {
+            trackers::without_trackers(&r.torrent_bytes).ok_or(TorrentError::NotATorrent)?
+        } else {
+            r.torrent_bytes.to_vec()
+        };
         Ok(Meta {
             name: r
                 .info
@@ -1652,7 +1682,7 @@ impl Torrents {
             info_hash: r.info_hash.as_string(),
             files,
             piece_length: r.info.lengths().default_piece_length(),
-            torrent: r.torrent_bytes.to_vec(),
+            torrent,
             peers,
         })
     }
@@ -2335,6 +2365,15 @@ impl Torrents {
         let mut now = self.banned.write().unwrap();
         if *now != wanted {
             *now = wanted;
+        }
+    }
+
+    /// The trackers lent to the look-ups from now on ([`Config::lookup_trackers`]): the public
+    /// list came, or Torrent settings changed, while the session runs.
+    pub fn set_lookup_trackers(&self, list: &[String]) {
+        let mut now = self.lookup_trackers.write().unwrap();
+        if *now != list {
+            *now = list.to_vec();
         }
     }
 
@@ -7369,6 +7408,168 @@ mod tests {
         eprintln!("#92: the file list through the DHT in {took:?}");
         seeder.stop().await;
         leecher.stop().await;
+    }
+
+    /// A magnet that names no tracker is looked up through the trackers the session was given
+    /// (Torrent settings' own trackers and the public tracker list) when there is no DHT to
+    /// find peers: as behind the SOCKS5 proxy, which carries no UDP and turns the DHT off.
+    /// Only trackers the session may contact are added: the UDP and local ones stay out, and
+    /// the look-up starts with them instead of failing that it has no way to resolve peers.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_magnet_without_trackers_uses_the_sessions_lookup_trackers() {
+        let tmp = tempfile::tempdir().unwrap();
+        let t = Torrents::start(Config {
+            listen: false,
+            utp: false,
+            upnp: false,
+            lsd: false,
+            dht: false,
+            // A SOCKS5 proxy that is not there: the tracker request fails, nothing listens.
+            proxy: Some("socks5://127.0.0.1:9".into()),
+            lookup_trackers: vec![
+                "http://192.0.2.1:1/announce".into(),
+                "udp://192.0.2.1:2/announce".into(),
+                "http://127.0.0.1:9/announce".into(),
+            ],
+            ..Config::new(tmp.path().join("state"))
+        })
+        .await
+        .unwrap();
+        let lookup = Lookup::default();
+        let hash = "0123456789abcdef0123456789abcdef01234567";
+        let res = t
+            .metadata(
+                &Source::Magnet(format!("magnet:?xt=urn:btih:{hash}")),
+                Duration::from_millis(300),
+                Some(&lookup),
+            )
+            .await;
+        let s = lookup.status();
+        assert!(res.is_err(), "no peer answers: {res:?}");
+        assert!(
+            s.trackers == 1,
+            "only the internet HTTP tracker may be asked: {s:?}"
+        );
+        assert!(!s.dht, "the proxy turns the DHT off: {s:?}");
+        t.stop().await;
+    }
+
+    /// A peer on this computer that gives `torrent`'s info dictionary to whoever asks for it
+    /// (BEP 9), a private torrent's too: a librqbit seed leaves those requests unanswered. It
+    /// speaks plainly, so the session asking it has encryption off.
+    async fn info_peer(torrent: &[u8]) -> SocketAddr {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        // An extended message (BEP 10): its length, 20, the extension's number, the rest.
+        fn message(id: u8, body: &[u8]) -> Vec<u8> {
+            let mut m = (body.len() as u32 + 2).to_be_bytes().to_vec();
+            m.extend([20, id]);
+            m.extend_from_slice(body);
+            m
+        }
+        async fn serve(mut s: tokio::net::TcpStream, info: Vec<u8>) -> std::io::Result<()> {
+            let size = info.len();
+            let mut hello = [0u8; 68];
+            s.read_exact(&mut hello).await?;
+            let mut answer = b"\x13BitTorrent protocol\0\0\0\0\0\x10\0\0".to_vec();
+            answer.extend_from_slice(&hello[28..48]);
+            answer.extend_from_slice(b"-MD0000-000000000000");
+            let offer = format!("d1:md11:ut_metadatai3ee13:metadata_sizei{size}ee");
+            answer.extend(message(0, offer.as_bytes()));
+            s.write_all(&answer).await?;
+            // The number the other side gave the extension, in its own offer.
+            let mut theirs = 0u8;
+            loop {
+                let mut m = vec![0u8; s.read_u32().await? as usize];
+                s.read_exact(&mut m).await?;
+                match m.as_slice() {
+                    [20, 0, offer @ ..] => {
+                        theirs = String::from_utf8_lossy(offer)
+                            .split_once("11:ut_metadatai")
+                            .and_then(|(_, n)| n.split_once('e'))
+                            .and_then(|(n, _)| n.parse().ok())
+                            .unwrap_or(0);
+                    }
+                    // Its one request: the dictionary fits in one piece.
+                    [20, 3, ..] => {
+                        let mut data =
+                            format!("d8:msg_typei1e5:piecei0e10:total_sizei{size}ee").into_bytes();
+                        data.extend_from_slice(&info);
+                        s.write_all(&message(theirs, &data)).await?;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        // `info` is the torrent's last entry.
+        let at = torrent.windows(6).position(|w| w == b"4:info").unwrap() + 6;
+        let info = torrent[at..torrent.len() - 1].to_vec();
+        assert!(info.len() <= 16 * 1024, "one piece: {}", info.len());
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((s, _)) = listener.accept().await {
+                tokio::spawn(serve(s, info.clone()));
+            }
+        });
+        addr
+    }
+
+    /// The trackers lent to a link's look-up ([`Config::lookup_trackers`]) aren't in the .torrent
+    /// it gives, private or public: a private torrent saved with them would ask them for as long
+    /// as it runs. The same for a link whose only tracker is named in a way librqbit doesn't read
+    /// (`TR=`). The session is a test's: the file list comes from a peer on this computer
+    /// ([`info_peer`]), and no tracker is contacted.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_trackers_lent_to_a_look_up_stay_out_of_the_torrent() {
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("source");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(source.join("a.bin"), vec![3u8; 50_000]).unwrap();
+        std::fs::write(source.join("b.bin"), vec![4u8; 20_000]).unwrap();
+        let public = make_torrent(&source).await;
+        // The same one marked private, in its info dictionary (the last entry, and `private` its
+        // last key).
+        let mut private = public.clone();
+        let end = private.len() - 2;
+        assert_eq!(&private[end..], b"ee");
+        private.truncate(end);
+        private.extend_from_slice(b"7:privatei1eee");
+
+        let t = Torrents::start(Config {
+            lookup_trackers: vec!["https://192.0.2.1/announce".into()],
+            encryption: Encryption::Disabled,
+            ..offline(&tmp.path().join("state"))
+        })
+        .await
+        .unwrap();
+        for (kind, bytes, is_private) in [("public", public, false), ("private", private, true)] {
+            let hash = info_hash_of(&bytes).unwrap();
+            let peer = info_peer(&bytes).await;
+            for tracker in ["", "&TR=https%3A%2F%2F192.0.2.2%2Fannounce"] {
+                let round = format!("{kind} torrent, tracker in the link: {tracker:?}");
+                let link = format!("magnet:?xt=urn:btih:{hash}&x.pe={peer}{tracker}");
+                let lookup = Lookup::default();
+                let meta = t
+                    .metadata(
+                        &Source::magnet(&link).unwrap(),
+                        Duration::from_secs(20),
+                        Some(&lookup),
+                    )
+                    .await
+                    .unwrap_or_else(|e| panic!("{round}: {e}; {:?}", lookup.status()));
+                assert_eq!(lookup.status().trackers, 1, "{round}: lent to the look-up");
+                assert_eq!(meta.info_hash, hash, "{round}");
+                assert_eq!(
+                    trackers::listed(&meta.torrent),
+                    Vec::<String>::new(),
+                    "{round}: in the torrent"
+                );
+                assert_eq!(trackers::private(&meta.torrent), is_private, "{round}");
+            }
+        }
+        t.stop().await;
     }
 
     /// A peer on this computer that the DHT names is left alone: like a tracker there

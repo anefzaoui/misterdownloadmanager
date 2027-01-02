@@ -112,6 +112,8 @@ uTP is on the **Connection** tab, the other two on the **Peers** tab.
 
 **Add the trackers of this public list to public torrents**, on the **Trackers** tab, is off by default. While it is on, every public torrent also asks the trackers of a public tracker list, so it finds peers sooner, above all an old torrent whose own trackers have gone quiet. The list is [ngosang/trackerslist](https://github.com/ngosang/trackerslist)'s best trackers unless you type another address in the box. MDM fetches it once a day. A private torrent never gets them, and turning it off doesn't take away the trackers already added.
 
+A magnet link that names no tracker MDM may contact is also looked up through this list while it is on, and through your own trackers (below), so its files can be found without the DHT too. MDM can't tell yet then whether the torrent is private ([what the trackers see](torrent-security.md#a-public-tracker-list)).
+
 **Own trackers...**, on the same tab, opens a window for your own trackers, one address a line (`http`, `https` or `udp`), asked by every public torrent you add from then on. Addresses on your computer or local network are refused, and torrents already in your list keep their trackers (right-click → **Add trackers...** for those).
 
 ## Add torrents saved in a folder automatically {#watch-folder}

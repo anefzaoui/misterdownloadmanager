@@ -291,6 +291,48 @@ pub fn filter_magnet(magnet: &str, proxied: bool) -> String {
     format!("{}?{}", &url[..url::Position::AfterPath], kept.join("&"))
 }
 
+/// Whether a look-up of `magnet` has no tracker of the link's own to ask under `proxied`, as the
+/// session reads it ([`filter_magnet`]), and is lent some ([`with_fallback_trackers`]).
+pub fn needs_fallback(magnet: &str, proxied: bool) -> bool {
+    in_magnet(&filter_magnet(magnet, proxied)).is_empty()
+}
+
+/// `magnet` with `list`'s trackers added when it names none [`allowed`] may contact under
+/// `proxied`: what a look-up asks when the link itself has no usable tracker (a bare hash, or
+/// only UDP trackers behind a SOCKS5 proxy, which carries no UDP). A link with one is returned
+/// unchanged. Added trackers go through [`allowed`], those already in the link or repeated are
+/// skipped, and the pairs already there stay as written (`xt`, `dn`, `ws`, ...).
+pub fn with_fallback_trackers(magnet: &str, list: &[String], proxied: bool) -> String {
+    let Some(url) = magnet_url(magnet) else {
+        return magnet.to_owned();
+    };
+    let have = in_magnet(magnet);
+    if have.iter().any(|t| allowed(t, proxied)) {
+        return magnet.to_owned();
+    }
+    let mut seen: Vec<&str> = have.iter().map(String::as_str).collect();
+    let mut add: Vec<&str> = Vec::new();
+    for t in list.iter().map(|t| t.trim()) {
+        if !t.is_empty() && allowed(t, proxied) && !seen.contains(&t) {
+            seen.push(t);
+            add.push(t);
+        }
+    }
+    if add.is_empty() {
+        return magnet.to_owned();
+    }
+    let enc = |s: &str| url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>();
+    // The URL parser drops the fragment; the query pairs before it stay as written.
+    let mut out = url[..url::Position::AfterQuery]
+        .trim_end_matches('&')
+        .to_owned();
+    for t in add {
+        out.push_str("&tr=");
+        out.push_str(&enc(t));
+    }
+    out
+}
+
 /// A .torrent with only the trackers MDM may contact; everything else byte for byte, so its
 /// info hash is the same. An `announce` or `announce-list` that can't be read goes as a whole.
 /// None when it isn't a bencoded dictionary: the torrent is then refused (`lib.rs`).
@@ -335,6 +377,20 @@ pub fn filter_torrent(bytes: &[u8], proxied: bool) -> Option<Vec<u8>> {
                 push_string(&mut out, key);
                 out.extend_from_slice(value);
             }
+        }
+    }
+    out.push(b'e');
+    Some(out)
+}
+
+/// A .torrent with no trackers at all; everything else byte for byte, so its info hash is the
+/// same. None when it isn't a bencoded dictionary.
+pub fn without_trackers(bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut out = b"d".to_vec();
+    for (key, value) in tracker_entries(bytes)? {
+        if !matches!(key, b"announce" | b"announce-list") {
+            push_string(&mut out, key);
+            out.extend_from_slice(value);
         }
     }
     out.push(b'e');
@@ -783,6 +839,89 @@ mod tests {
             ["udp://t.example:1337", "http://127.0.0.1/a"]
         );
         assert!(in_magnet("magnet:?xt=urn:btih:abc").is_empty());
+    }
+
+    #[test]
+    fn a_magnet_without_a_usable_tracker_gets_the_fallback_trackers() {
+        let s = |v: &[&str]| v.iter().map(|u| u.to_string()).collect::<Vec<_>>();
+        let bare = "magnet:?xt=urn:btih:abc&dn=set";
+        let udp_only = format!("{bare}&tr=udp%3A%2F%2Ft.example%3A1337");
+        let http_only = format!("{bare}&tr=http%3A%2F%2Fown.example%2Fannounce");
+        let list = s(&[
+            " udp://tracker.example:1337/announce ",
+            "https://one.example/announce",
+            "http://127.0.0.1:9/announce",
+            "https://one.example/announce",
+            "https://two.example/announce",
+            "udp://tracker.example:1337/announce",
+        ]);
+        // Behind a proxy only HTTP(S) trackers are usable: the bare and UDP-only links get
+        // those, each once, in the order given; the local and UDP ones stay out.
+        let added =
+            "&tr=https%3A%2F%2Fone.example%2Fannounce&tr=https%3A%2F%2Ftwo.example%2Fannounce";
+        assert_eq!(
+            with_fallback_trackers(bare, &list, true),
+            format!("{bare}{added}")
+        );
+        assert_eq!(
+            with_fallback_trackers(&udp_only, &list, true),
+            format!("{udp_only}{added}")
+        );
+        // A link that already has a usable tracker is left as it is.
+        assert_eq!(with_fallback_trackers(&http_only, &list, true), http_only);
+        // Without a proxy UDP is usable too, so it is added as well.
+        assert_eq!(
+            with_fallback_trackers(bare, &list, false),
+            format!(
+                "{bare}&tr=udp%3A%2F%2Ftracker.example%3A1337%2Fannounce\
+                 &tr=https%3A%2F%2Fone.example%2Fannounce&tr=https%3A%2F%2Ftwo.example%2Fannounce"
+            )
+        );
+        // Nothing in the list may be contacted: unchanged.
+        let unusable = s(&[
+            "http://10.0.0.1/announce",
+            "udp://tracker.example:1337/announce",
+        ]);
+        assert_eq!(with_fallback_trackers(bare, &unusable, true), bare);
+        // Asking again adds nothing: the link now has a usable tracker.
+        let once = with_fallback_trackers(bare, &list, true);
+        assert_eq!(with_fallback_trackers(&once, &list, true), once);
+        assert_eq!(
+            with_fallback_trackers("not a magnet", &list, true),
+            "not a magnet"
+        );
+        // The fragment is dropped as librqbit's parser drops it; the pairs stay.
+        assert_eq!(
+            with_fallback_trackers(&format!("{http_only}#x"), &list, true),
+            format!("{http_only}#x")
+        );
+        assert_eq!(
+            with_fallback_trackers(
+                &format!("{bare}#x"),
+                &s(&["https://one.example/announce"]),
+                true
+            ),
+            format!("{bare}&tr=https%3A%2F%2Fone.example%2Fannounce")
+        );
+    }
+
+    /// A .torrent loses its trackers, one or a list, and nothing else.
+    #[test]
+    fn a_torrent_without_its_trackers_keeps_the_rest() {
+        let rest = "4:infod6:lengthi5e4:name1:ae8:url-list18:https://w.example/e";
+        let one = format!("d8:announce17:https://t.example{rest}");
+        let list = format!(
+            "d8:announce17:https://t.example13:announce-listll17:https://t.exampleee{rest}"
+        );
+        let none = format!("d{rest}");
+        for torrent in [&one, &list, &none] {
+            assert_eq!(
+                without_trackers(torrent.as_bytes()).as_deref(),
+                Some(none.as_bytes()),
+                "{torrent}"
+            );
+        }
+        assert_eq!(without_trackers(b"not a torrent"), None);
     }
 
     /// Only the hash, the name, the trackers and the web seeds go on: a file range (`so=`) and

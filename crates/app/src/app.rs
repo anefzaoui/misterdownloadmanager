@@ -3664,11 +3664,13 @@ impl App {
         let settings = loaded.settings;
         let share_cap = crate::sharecap::UploadCap::new(settings.torrent_upload_measured.clone());
         let extracts = crate::extractq::Extracts::new(settings.hide_auto_7zip_notice);
+        let public_trackers = crate::torrents::PublicTrackers::default();
         // Torrent settings from the start: a command at the first frame (a magnet link Windows
         // started MDM for) may start the session before the clock's first `torrent_tick`.
-        let torrent_host = crate::torrents::Host::new(
-            crate::torrents::state_dir().and_then(|d| settings.torrent_config(d)),
-        );
+        let torrent_host = crate::torrents::Host::new(crate::torrents::session_config(
+            &settings,
+            &public_trackers,
+        ));
         let mut queues = loaded.queues;
         if queues.len() < 2 {
             // The built-in queues' names are saved in English and translated where shown
@@ -3947,7 +3949,7 @@ impl App {
             global_cap: None,
             file_speed: (0.0, Instant::now(), 0),
             blocklist_busy: Default::default(),
-            public_trackers: Default::default(),
+            public_trackers,
             torrents_started: false,
             torrent_host,
             remote: None,
@@ -6072,7 +6074,7 @@ impl App {
     }
 
     fn torrent_tick(&mut self) {
-        let cfg = crate::torrents::state_dir().and_then(|d| self.settings.torrent_config(d));
+        let cfg = crate::torrents::session_config(&self.settings, &self.public_trackers);
         self.torrent_host.set_config(cfg);
         self.torrent_outcomes();
         // Finished, never asked: "Keep sharing?" (one question for all of them), before their

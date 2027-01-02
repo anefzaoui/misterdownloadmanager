@@ -1576,6 +1576,19 @@ impl Settings {
         }
     }
 
+    /// The trackers a magnet link that names none the session may contact is looked up
+    /// through: the user's own trackers (#1959), then the public tracker list when its switch
+    /// is on (#1776). Empty: none. The session adds them to that look-up only
+    /// (`mdm_torrent::Config::lookup_trackers`); a public torrent is given them once it is
+    /// known to be one, a private torrent never.
+    pub fn magnet_lookup_trackers(&self, public: &[String]) -> Vec<String> {
+        let mut out = self.torrent_extra_trackers.clone();
+        if self.torrent_public_trackers {
+            out.extend_from_slice(public);
+        }
+        out
+    }
+
     /// The torrent engine as Torrent settings say (#40), its data in `state_dir`. None when they
     /// say to use the proxy and Proxy / Socks has no SOCKS5 one: torrents then don't start, never
     /// going around the proxy unasked.
@@ -2452,6 +2465,36 @@ mod tests {
         let again: Settings = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
         assert_eq!(again.torrent_extra_trackers, want);
         assert_eq!(again.cli_net().extra_trackers, want);
+    }
+
+    /// A magnet link's look-up gets the user's own trackers first, then the public list when
+    /// its switch is on (#1959, #1776): the same order a torrent's own trackers are followed
+    /// by when its metadata is known. Off, the public list is left out.
+    #[test]
+    fn magnet_lookup_trackers_are_own_then_public_when_on() {
+        use super::Settings;
+        let mut s = Settings {
+            torrent_extra_trackers: vec!["https://own.example/announce".into()],
+            ..Settings::default()
+        };
+        let public = vec!["https://public.example/announce".to_owned()];
+        assert_eq!(
+            s.magnet_lookup_trackers(&public),
+            ["https://own.example/announce"]
+        );
+        s.torrent_public_trackers = true;
+        assert_eq!(
+            s.magnet_lookup_trackers(&public),
+            [
+                "https://own.example/announce",
+                "https://public.example/announce"
+            ]
+        );
+        s.torrent_extra_trackers.clear();
+        assert_eq!(
+            s.magnet_lookup_trackers(&public),
+            ["https://public.example/announce"]
+        );
     }
 
     /// #1966: a settings file from before has only the bool (shown normally, never minimized);
