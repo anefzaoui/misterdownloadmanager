@@ -334,7 +334,7 @@ struct View {
 pub struct Grabber {
     pub packages: Vec<Package>,
     pub links: Vec<Link>,
-    source: String,
+    pub source: String,
     rows: winui::RowList,
     pub hide_pages: bool,
     /// "Hide images located on this web page" (#1781): ticked again by each list that brings

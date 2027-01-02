@@ -41,6 +41,10 @@ address in it, and you untick the ones you don't want. **From IDM export file** 
 list, with each download's referrer and cookies, so a list exported from IDM comes over with
 what its downloads need. You can also drop a `.txt` or `.ef2` list on the download list.
 
+In the version after 0.6.1, **From text file** also opens an `.rsdf` link file, the older kind
+that forums share links in, or you can drop one on the list. MDM can't open `.dlc` and `.ccf`
+files, and says why.
+
 The other way works too: **Tasks → Export → To text file** writes one address per line, and
 **To IDM export file** writes an `.ef2` list.
 
