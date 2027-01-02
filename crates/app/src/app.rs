@@ -4471,8 +4471,9 @@ impl App {
             },
             // Its server's checksum didn't match the file kept (#2064).
             warned: !extracting && it.checksum_warning_text(true).is_some(),
-            // A video before its first byte ("Starting..."): a turning ring, not a still icon.
-            busy: !extracting && it.video_start().is_some() && it.list_downloaded() == 0,
+            // A video before its first byte ("Starting...", or what a resumed one had, #3867): a
+            // turning ring, not a still icon.
+            busy: !extracting && it.video_start().is_some(),
             icon: file_icon(&it.file_name),
             queue: queued.get(&it.id).map(|q| {
                 let name = crate::i18n::t(&self.queues[*q].name).to_owned();
@@ -4490,11 +4491,7 @@ impl App {
                         .or_else(|| it.damaged_text(false))
                         .or_else(|| it.checksum_warning_text(false))
                         .or_else(|| it.repair_text(false))
-                        .or_else(|| {
-                            it.video_start()
-                                .filter(|_| it.list_downloaded() == 0)
-                                .map(str::to_owned)
-                        })
+                        .or_else(|| it.video_start().map(str::to_owned))
                 })
                 .flatten(),
             // The limit holding it back (#1191), in the Transfer rate cell's tip.
@@ -4527,8 +4524,8 @@ impl App {
                 }
             }
             4 => it.time_left(),
-            // A video before its first byte ("Starting..."): nothing to measure, no 0 for it.
-            list::RATE if it.video_start().is_some() && it.list_downloaded() == 0 => String::new(),
+            // A video before its first byte: nothing to measure, no 0 for it.
+            list::RATE if it.video_start().is_some() => String::new(),
             // Every byte in (#736): no rate, as once it is complete.
             list::RATE if it.live.is_some() && !it.past_last_byte() => model::rate(it.rate()),
             list::RATE => String::new(),
@@ -27317,6 +27314,49 @@ mod duplicate_tests {
             ]
         );
         assert!(replaced_files(&[], 1, true).is_none());
+    }
+
+    /// #3867: a video resumed keeps its share in the list while its page is read again, and the
+    /// row still says that it starts: a turning ring, what it does in the tip, and no rate.
+    #[test]
+    fn a_resumed_video_keeps_its_share_in_the_list_while_it_starts() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let mut it = video_row(1, d, "Clip.mp4", Status::Downloading);
+        (it.size, it.downloaded) = (Some(100 << 20), 60 << 20);
+        // A run of a yt-dlp that isn't there, not looked at again: it stays before its first byte.
+        let job = mdm_tools::video::VideoJob::start(
+            &d.join("no-yt-dlp.exe"),
+            page().as_str(),
+            SELECTOR,
+            d,
+            "Clip",
+            None,
+            None,
+            None,
+            &Default::default(),
+            &Default::default(),
+            None,
+        )
+        .unwrap();
+        it.live = Some(Live::new(
+            model::Job::Video { job, url: page() },
+            it.downloaded,
+        ));
+        let loaded = store::Loaded {
+            next_id: 2,
+            items: Vec::new(),
+            columns: None,
+            settings: Settings::default(),
+            queues: Vec::new(),
+        };
+        let app = TestApp::new(TestRuntime::idle(), loaded, crate::Start::Shown);
+        let row = app.row(&it, &Default::default(), 1);
+        assert_eq!(row.cells[list::STATUS], model::percent(0.6));
+        assert!(row.busy);
+        assert!(it.video_start().is_some());
+        assert_eq!(row.status_whole.as_deref(), it.video_start());
+        assert_eq!(row.cells[list::RATE], "");
     }
 }
 

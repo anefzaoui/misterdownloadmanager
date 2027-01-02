@@ -871,6 +871,11 @@ impl Shared {
         std::mem::take(&mut *self.notes.lock().unwrap())
     }
 
+    /// Whether the pieces already on the disk are in [`Shared::downloaded`]: it is 0 before.
+    pub fn counted(&self) -> bool {
+        !self.each.lock().unwrap().is_empty()
+    }
+
     pub fn downloaded(&self) -> u64 {
         self.downloaded.load(Ordering::Relaxed)
     }

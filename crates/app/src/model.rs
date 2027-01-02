@@ -1692,12 +1692,15 @@ pub struct Live {
     /// At the last look, every connection waited to retry and none received (#2433): that wait
     /// isn't time spent downloading.
     waiting: bool,
+    /// A video resumed whose job hasn't counted a byte yet ([`resumed_progress`], #3867).
+    uncounted: bool,
 }
 
 impl Live {
     pub fn new(dl: Job, downloaded: u64) -> Self {
         let arrived = dl.arrived(downloaded);
         Live {
+            uncounted: downloaded > 0 && matches!(dl, Job::Video { .. }),
             dl: std::sync::Arc::new(dl),
             seen: 0,
             addressed: false,
@@ -1714,6 +1717,7 @@ impl Live {
     pub fn seeding(dl: Job, downloaded: u64) -> Self {
         let arrived = dl.arrived(downloaded);
         Live {
+            uncounted: false,
             dl: std::sync::Arc::new(dl),
             seen: 0,
             addressed: false,
@@ -2345,7 +2349,18 @@ impl Item {
             self.file_url = Some(s.url.clone());
         }
         live.waiting = waiting_to_retry(&s);
-        self.downloaded = shown_downloaded(live_now, s.downloaded, self.downloaded);
+        (self.downloaded, self.size) = if live.uncounted {
+            let job = (s.downloaded, s.size);
+            let (downloaded, size, counted) =
+                resumed_progress(live_now, job, (self.downloaded, self.size));
+            live.uncounted = !counted;
+            (downloaded, size)
+        } else {
+            (
+                shown_downloaded(live_now, s.downloaded, self.downloaded),
+                size_after(s.state, s.size, s.downloaded, self.size),
+            )
+        };
         // The list's % and downloaded bytes change on the steady progress clock, not on
         // every frame: a frame for every mouse movement must not make them race.
         let tick = progress_tick(Instant::now());
@@ -2353,7 +2368,6 @@ impl Item {
             self.list_tick = Some(tick);
             self.list_bytes = self.downloaded;
         }
-        self.size = size_after(s.state, s.size, s.downloaded, self.size);
         self.resumable = s.resumable.or(self.resumable);
         if let Some(f) = &s.file {
             // Named now: a later start from scratch keeps this name, and its file is its own.
@@ -2385,7 +2399,10 @@ impl Item {
                 }
             }
         }
-        if self.torrent.is_none() && every_byte_in(&s) {
+        if live.uncounted {
+            // Measured from its job's first count: what it had isn't new (#3867).
+            live.speed.clear(Instant::now(), None, self.downloaded);
+        } else if self.torrent.is_none() && every_byte_in(&s) {
             // Every byte in (#736): nothing comes in while the last of it is written out, the
             // file checked, joined or named; the rate the download ended on isn't one any more.
             let arrived = live.dl.arrived(self.downloaded);
@@ -2705,6 +2722,20 @@ impl Item {
         }
         let size = self.size?;
         self.live.as_ref()?.speed.seconds_left(size)
+    }
+
+    /// The segments the progress window's map draws, each one's start and bytes done: the
+    /// download's own (`snap`), or one with what the bar shows. A resumed video's bar keeps what
+    /// it had until its job counts a byte ([`resumed_progress`], #3867), and so does its map.
+    pub fn map_segments(&self, snap: Option<&mdm_engine::Snapshot>) -> Vec<(u64, u64)> {
+        match snap {
+            Some(s) if !s.segments.is_empty() && (s.downloaded > 0 || self.downloaded == 0) => s
+                .segments
+                .iter()
+                .map(|g| (g.start, g.cursor.saturating_sub(g.start)))
+                .collect(),
+            _ => vec![(0, self.downloaded)],
+        }
     }
 
     /// How much has come, 0 to 1, or None without a size to take a share of (a live stream,
@@ -3153,6 +3184,23 @@ fn site_only(address: &str) -> bool {
 /// is more than before (`Quota::record`) and would count the recording again as it came back.
 fn shown_downloaded(live: Option<mdm_tools::video::LiveState>, now: u64, shown: u64) -> u64 {
     if live.is_some() { now.max(shown) } else { now }
+}
+
+/// What a resumed video shows as downloaded, and as its size, until its job counts bytes of its
+/// own, and whether it does now (#3867): its page is read again first, and the job says 0 bytes
+/// meanwhile, of a size that is only the page's estimate, so what the row had stays. The job's
+/// first count is taken as it is, a smaller one too (a run that starts over), and so is a live
+/// stream's, which records anew (`live`, read before the job's figures).
+fn resumed_progress(
+    live: Option<mdm_tools::video::LiveState>,
+    (now, size): (u64, Option<u64>),
+    (had, known): (u64, Option<u64>),
+) -> (u64, Option<u64>, bool) {
+    if now > 0 || live.is_some() {
+        (now, size.or(known), true)
+    } else {
+        (had, known.or(size), false)
+    }
 }
 
 /// Every byte of a download is in (#736): the last of it is written out (its whole size
@@ -4679,6 +4727,131 @@ mod helper_connection_tests {
         );
         // Not a live stream, or one not recording (yet, again): its job's own figure.
         assert_eq!(shown_downloaded(None, 0, 10 * M), 0);
+    }
+
+    /// #3867: a video resumed shows what it had until its job counts its own bytes, and its speed
+    /// and the download limit count only what comes from then on. A run that starts over, or a
+    /// live stream recorded anew, shows its own smaller count.
+    #[test]
+    fn a_resumed_video_counts_only_new_bytes() {
+        use mdm_tools::video::LiveState::Recording;
+        const M: u64 = 1 << 20;
+        // The looks at a video resumed at 60 MB, 250 ms apart (live_state read before the
+        // snapshot, the snapshot's downloaded): what each shows, the highest speed, and what
+        // the download limit counted. Its size, 100 MB, stays while the job has only the page's
+        // estimate, 200 MB.
+        let run = |looks: &[(Option<mdm_tools::video::LiveState>, u64)]| {
+            let start = Instant::now();
+            let at = |n: usize| start + std::time::Duration::from_millis(250 * n as u64);
+            let (mut shown, mut size) = (60 * M, Some(100 * M));
+            let mut speed = Speed::new(start, Some(shown), shown);
+            let mut quota = crate::quota::Quota::default();
+            quota.record(start, std::iter::once((7, shown)));
+            let (mut uncounted, mut fastest, mut all) = (true, 0f64, Vec::new());
+            for (n, &(live, now)) in looks.iter().enumerate() {
+                if uncounted {
+                    let job = (now, Some(if now == 0 { 200 * M } else { 100 * M }));
+                    let (bytes, whole, counted) = resumed_progress(live, job, (shown, size));
+                    (shown, size, uncounted) = (bytes, whole, !counted);
+                } else {
+                    shown = shown_downloaded(live, now, shown);
+                }
+                if uncounted {
+                    speed.clear(at(n + 1), None, shown);
+                } else {
+                    speed.read(at(n + 1), Some(shown), shown);
+                }
+                quota.record(at(n + 1), std::iter::once((7, shown)));
+                fastest = fastest.max(speed.average());
+                if live.is_none() {
+                    assert_eq!(size, Some(100 * M), "look {n}");
+                }
+                all.push(shown);
+            }
+            let hour = std::time::Duration::from_secs(3600);
+            (all, fastest, quota.used(at(looks.len()), hour))
+        };
+        let from = |bytes: &[u64]| bytes.iter().map(|&b| (None, b)).collect::<Vec<_>>();
+        // Its page read again, then on from what is on the disk at 4 MB a second.
+        let (shown, fastest, used) = run(&from(&[0, 0, 0, 60 * M, 61 * M, 62 * M]));
+        assert_eq!(shown, [60 * M, 60 * M, 60 * M, 60 * M, 61 * M, 62 * M]);
+        assert!((fastest - 4.0 * M as f64).abs() < 1.0, "{fastest}");
+        assert_eq!(used, 2 * M);
+        // It starts over: less than it had, once it counts.
+        let (shown, fastest, used) = run(&from(&[0, M, 2 * M]));
+        assert_eq!(shown, [60 * M, M, 2 * M]);
+        assert!((fastest - 4.0 * M as f64).abs() < 1.0, "{fastest}");
+        assert_eq!(used, M);
+        // Not a byte came before it stopped: nothing changes.
+        assert_eq!(run(&from(&[0, 0])), (vec![60 * M; 2], 0.0, 0));
+        // No size known before: the page's estimate until then.
+        let first = resumed_progress(None, (0, Some(200 * M)), (60 * M, None));
+        assert_eq!(first, (60 * M, Some(200 * M), false));
+        // A live stream records anew, from nothing.
+        let looks = [(None, 0), (Some(Recording), 0), (Some(Recording), M)];
+        let (shown, fastest, used) = run(&looks);
+        assert_eq!(shown, [60 * M, 0, M]);
+        assert!((fastest - 4.0 * M as f64).abs() < 1.0, "{fastest}");
+        assert_eq!(used, M);
+    }
+
+    /// #3867: the progress window's map keeps what the bar does while a resumed video's page is
+    /// read and its streams are chosen (its job then has a size and no byte: an empty segment),
+    /// and shows the job's own segments once it counts. A new video's is empty until then.
+    #[test]
+    fn a_resumed_videos_map_keeps_what_the_bar_does() {
+        const M: u64 = 1 << 20;
+        let page: Url = "https://www.example.com/watch".parse().unwrap();
+        let mut it = Item::new(1, page.clone(), "Clip.mp4".into(), Category::Video);
+        (it.size, it.downloaded) = (Some(100 * M), 60 * M);
+        let mut p = progress();
+        let map = |it: &Item, p: &mdm_tools::video::Progress| {
+            it.map_segments(Some(&tool_snapshot(p.clone(), &page)))
+        };
+        assert_eq!(map(&it, &p), [(0, 60 * M)], "its page is read");
+        (p.starting, p.total) = (true, Some(100 * M));
+        assert_eq!(map(&it, &p), [(0, 60 * M)], "its streams are chosen");
+        p.downloaded = 61 * M;
+        assert_eq!(map(&it, &p), [(0, 61 * M)], "it counts");
+        (it.downloaded, p.downloaded) = (0, 0);
+        assert_eq!(map(&it, &p), [(0, 0)], "a new one");
+    }
+
+    /// #3867: a video resumed whose run ends before its first byte (its page can't be read, or
+    /// it is stopped) keeps the bytes it had, and with them its place.
+    #[test]
+    fn a_resumed_video_that_gets_no_byte_keeps_what_it_had() {
+        let dir = tempfile::tempdir().unwrap();
+        let page: Url = "https://www.example.com/watch".parse().unwrap();
+        let dest = dir.path().join("Clip.mp4");
+        let mut it = Item::new(1, page.clone(), dest, Category::Video);
+        (it.size, it.downloaded) = (Some(100 << 20), 60 << 20);
+        it.status = Status::Downloading;
+        // A run of a yt-dlp that isn't there: it fails at once, on its own thread (no network).
+        let job = mdm_tools::video::VideoJob::start(
+            &dir.path().join("no-yt-dlp.exe"),
+            page.as_str(),
+            "18",
+            dir.path(),
+            "Clip",
+            None,
+            None,
+            it.size,
+            &Default::default(),
+            &Default::default(),
+            None,
+        )
+        .unwrap();
+        it.live = Some(Live::new(Job::Video { job, url: page }, it.downloaded));
+        let begun = Instant::now();
+        while !it.poll() {
+            assert_eq!(it.downloaded, 60 << 20);
+            assert!(begun.elapsed().as_secs() < 60, "still running");
+            // sleep-ok: a poll for the run's end, under the deadline above
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!((it.status, it.downloaded), (Status::Error, 60 << 20));
+        assert!(it.holds_place());
     }
 
     /// #793: a video yt-dlp downloads itself shows its one connection, not an empty list; one

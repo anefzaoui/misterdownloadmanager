@@ -1110,6 +1110,11 @@ fn fetch_pieces(
         relist,
         browser,
     ));
+    // Nothing said before the pieces on the disk are counted: they would look like bytes just
+    // come (#3867).
+    while !shared.counted() && !task.is_finished() {
+        std::thread::sleep(Duration::from_millis(10));
+    }
     let mut cancelled = false;
     while !task.is_finished() {
         for note in shared.take_notes() {
@@ -1552,6 +1557,66 @@ mod tests {
         );
         assert!(!wait_until(None, &|n| said.borrow_mut().push(n), &|| false));
         assert_eq!(said.borrow().len(), 1);
+    }
+
+    /// #3867: a video resumed in its second stream, the first whole and some of the second's
+    /// pieces on the disk: from its first progress it counts them all, never the first stream
+    /// alone (the pieces found a moment later would look like bytes just come).
+    #[test]
+    fn a_resumed_streams_pieces_count_from_the_first_progress() {
+        struct Seen(Mutex<Vec<u64>>);
+        impl Report for Seen {
+            fn progress(&self, downloaded: u64, _: Option<u64>, _: f64, _: View) {
+                self.0.lock().unwrap().push(downloaded);
+            }
+            fn note(&self, _: String) {}
+            fn stopped(&self) -> bool {
+                false
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let page: Url = "https://page.test/watch".parse().unwrap();
+        let piece = |i: usize| crate::pieces::Piece {
+            url: format!("https://cdn.test/a/{i}.m4s").parse().unwrap(),
+            range: None,
+            key: None,
+        };
+        let stream = |name: &str, kind: Kind| Stream {
+            format_id: name.into(),
+            path: dir.path().join(name),
+            size: None,
+            exact: false,
+            url: page.clone(),
+            headers: Vec::new(),
+            kind,
+            available_at: None,
+        };
+        let plan = Plan {
+            output: dir.path().join("Talk.mp4"),
+            streams: vec![
+                stream("video", Kind::File { chunk: None }),
+                stream("audio", Kind::Dash((0..3).map(piece).collect())),
+            ],
+        };
+        std::fs::write(&plan.streams[0].path, [1; 5000]).unwrap();
+        // Every piece of the sound is there, not joined yet: nothing is asked of a server.
+        let pieces = crate::pieces::folder(&plan.streams[1].path);
+        std::fs::create_dir(&pieces).unwrap();
+        for i in 0..3 {
+            std::fs::write(pieces.join(format!("{i:06}")), [2; 1000]).unwrap();
+        }
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let engine = Engine {
+            handle: rt.handle().clone(),
+            named_over_https: false,
+            opts: Default::default(),
+        };
+        let relink: Relink = Arc::new(|_: &str| Err("not asked again".into()));
+        let seen = Seen(Mutex::new(Vec::new()));
+        let ended = fetch(&plan, &engine, &page, &relink, &Current::new(None), &seen);
+        assert!(matches!(ended, Fetched::Done), "{ended:?}");
+        let seen = seen.0.into_inner().unwrap();
+        assert!(seen.iter().all(|&n| n == 8000), "{seen:?}");
     }
 
     /// #3285: a site rule's headers reach a stream's playlist on the host it names, as they

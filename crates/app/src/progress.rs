@@ -48,8 +48,9 @@ pub fn place_key(id: u64) -> egui::Id {
 
 /// The window's title: IDM truncates the percentage in it (44.51 % → "44%"); without a size to
 /// take a share of, only the name; nor while a video starts (`starting`: its page read, its
-/// streams chosen, no byte yet, #2731), where a "0%" would be one more zero. The name keeps its
-/// own direction (an Arabic one doesn't pull the percentage after it).
+/// streams chosen, no byte yet, #2731), where a "0%" would be one more zero (a resumed one has
+/// its share, #3867). The name keeps its own direction (an Arabic one doesn't pull the
+/// percentage after it).
 fn window_title(frac: Option<f64>, starting: bool, name: &str) -> String {
     let name = crate::i18n::file_name(name);
     match frac {
@@ -749,17 +750,11 @@ impl Progress {
     pub fn show(&mut self, ctx: &egui::Context, item: &Item, snap: Option<&Snapshot>) -> Action {
         crate::crash::window("progress");
         let frac = item.fraction();
-        let title = window_title(frac, item.video_start().is_some(), &item.file_name);
+        let starting = item.video_start().is_some() && item.downloaded == 0;
+        let title = window_title(frac, starting, &item.file_name);
         // The bar and the segment map glide between the figures (the text shows them as they
         // are): frames come faster for that only while the download runs and its figures move.
-        let segments: Vec<(u64, u64)> = match snap {
-            Some(s) if !s.segments.is_empty() => s
-                .segments
-                .iter()
-                .map(|g| (g.start, g.cursor.saturating_sub(g.start)))
-                .collect(),
-            _ => vec![(0, item.downloaded)],
-        };
+        let segments = item.map_segments(snap);
         let drawn = self.glide.step(
             ctx.input(|i| i.time),
             item.downloaded,
