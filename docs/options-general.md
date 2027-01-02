@@ -61,7 +61,7 @@ Untick it and nothing new is counted. MDM then asks whether to delete the statis
 
 **Minimize to the notification area** makes Minimize hide the main window, and a download's progress window, in the notification area (the system tray); downloads go on. On by default. Where the tray has no icon, the main window minimizes to the taskbar instead.
 
-It is greyed where no tray shows MDM's icon (some Linux desktops). In a Wayland window (**View → Window system**) Minimize is the desktop's: the main window goes to its dock or taskbar, where it has one.
+It is greyed where no tray shows MDM's icon (some Linux desktops). In a Wayland window (**View → Window system**) Minimize is the desktop's: the main window goes to its dock or taskbar, where it has one. When you ask MDM for a window there (its tray icon, starting MDM again, **Show in list**), the desktop shows it as a new window: one that was still on the screen may blink and change place.
 
 ## Keep downloading after closing the window {#close-to-tray}
 
