@@ -5217,6 +5217,7 @@ dependencies = [
 name = "mdm-extract"
 version = "0.6.1"
 dependencies = [
+ "chrono",
  "crc32fast",
  "flate2",
  "lzma-rust2",

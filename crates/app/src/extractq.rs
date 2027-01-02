@@ -1549,7 +1549,12 @@ mod tests {
             let job = q.queue.pop_front().expect("queued");
             let report = run(&job, &AtomicBool::new(false)).unwrap();
             assert_eq!(report.files, 1, "{url}");
-            crate::webmark::assert_marked(&report.folder.join("setup.exe"), named, None);
+            let file = report.folder.join("setup.exe");
+            crate::webmark::assert_marked(&file, named, None);
+            // The mark is a change of the file on Windows: it keeps its date all the same.
+            let date = file.metadata().unwrap().modified().unwrap();
+            let date = chrono::DateTime::<chrono::Local>::from(date).naive_local();
+            assert_eq!(date.to_string(), "1980-01-01 00:00:00", "{url}");
         }
     }
 

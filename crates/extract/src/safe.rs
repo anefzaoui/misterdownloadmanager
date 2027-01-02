@@ -11,6 +11,7 @@ use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::SystemTime;
 
 use crate::{Error, Report, Subfolder};
 
@@ -268,13 +269,14 @@ impl<'a> Writer<'a> {
     }
 
     /// A file entry: its bytes read from `data` (at most `size` and a little more when the
-    /// archive says how big it is).
+    /// archive says how big it is), and its date in the archive.
     pub fn file(
         &mut self,
         name: &str,
         size: Option<u64>,
         data: &mut dyn Read,
         mode: Option<u32>,
+        modified: Option<SystemTime>,
     ) -> Result<(), Error> {
         self.count()?;
         let rel = match rel_path(name, self.limits.depth) {
@@ -325,6 +327,10 @@ impl<'a> Writer<'a> {
             }
         }
         out.flush()?;
+        // A disk that can't keep this date still has the file.
+        if let Some(t) = modified {
+            let _ = out.set_modified(t);
+        }
         drop(out);
         set_mode(&path, mode);
         Ok(())

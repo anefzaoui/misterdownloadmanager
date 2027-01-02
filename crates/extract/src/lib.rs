@@ -390,7 +390,7 @@ pub fn put_file(
         depth: 1,
     };
     let mut w = safe::Writer::new(staging.path(), limits, None);
-    w.file(&name, Some(size), data, None)?;
+    w.file(&name, Some(size), data, None, None)?;
     if let Some((_, why)) = w.take_skipped().first() {
         return Err(refused(why));
     }

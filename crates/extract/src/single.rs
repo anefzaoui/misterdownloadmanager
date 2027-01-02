@@ -22,5 +22,5 @@ pub fn extract(archive: &Path, format: Format, w: &mut Writer) -> Result<(), Err
         Format::Xz => Box::new(lzma_rust2::XzReader::new(file, true)),
         _ => Box::new(flate2::read::MultiGzDecoder::new(file)),
     };
-    w.file(&inner, None, &mut reader, None)
+    w.file(&inner, None, &mut reader, None, None)
 }

@@ -1,5 +1,6 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::*;
 
@@ -1001,6 +1002,103 @@ fn single_gz() {
         std::fs::read(dest.join("report.csv")).unwrap(),
         b"a,b\n1,2\n"
     );
+}
+
+fn date(path: PathBuf) -> SystemTime {
+    std::fs::metadata(path).unwrap().modified().unwrap()
+}
+
+/// 2008-02-29 08:00:01 UTC.
+const LEAP_DAY: u64 = 1_204_272_001;
+
+/// The files of a tar have the dates in it. A date no clock can show leaves the file with today's.
+#[test]
+fn a_tars_files_have_the_dates_in_it() {
+    let t = tempfile::tempdir().unwrap();
+    let leap_day = UNIX_EPOCH + Duration::from_secs(LEAP_DAY);
+    let a = t.path().join("a.tar");
+    let mut b = tar::Builder::new(std::fs::File::create(&a).unwrap());
+    for (name, mtime) in [("dated.txt", LEAP_DAY), ("never.txt", u64::MAX)] {
+        let mut h = tar::Header::new_gnu();
+        h.set_size(1);
+        h.set_mtime(mtime);
+        h.set_cksum();
+        b.append_data(&mut h, name, &b"1"[..]).unwrap();
+    }
+    b.into_inner().unwrap();
+    let dest = t.path().join("out");
+    run(&a, &dest, None, Subfolder::Always).0.unwrap();
+    assert_eq!(date(dest.join("a/dated.txt")), leap_day);
+    assert!(date(dest.join("a/never.txt")) > SystemTime::now() - Duration::from_secs(600));
+}
+
+/// The files of a ZIP have the dates in it: the UTC one when it has that, else MS-DOS's, which is
+/// local time.
+#[test]
+fn a_zips_files_have_the_dates_in_it() {
+    let t = tempfile::tempdir().unwrap();
+    let a = t.path().join("a.zip");
+    let mut z = zip::ZipWriter::new(std::fs::File::create(&a).unwrap());
+    let entries = [
+        ("local.txt", (2019, 6, 8, 13, 20), None, 0),
+        ("utc.txt", (2019, 6, 8, 13, 20), Some(LEAP_DAY as u32), 0),
+        // Windows' field counts from 1601, in tenths of a microsecond.
+        (
+            "7-zip.txt",
+            (2019, 6, 8, 13, 20),
+            None,
+            (LEAP_DAY + 11_644_473_600) * 10_000_000,
+        ),
+        // Before 1970: below 0 in the UTC field, and the first day MS-DOS's date can say.
+        (
+            "1965.txt",
+            (1980, 1, 1, 0, 0),
+            Some(-150_000_000_i32 as u32),
+            0,
+        ),
+        // New York's clocks skip the first (read an hour later) and pass the second twice.
+        ("skipped.txt", (2024, 3, 10, 2, 30), None, 0),
+        ("twice.txt", (2024, 11, 3, 1, 30), None, 0),
+    ];
+    for (name, (y, mo, d, h, mi), utc, windows) in entries {
+        let dos = zip::DateTime::from_date_and_time(y, mo, d, h, mi, 8).unwrap();
+        let o = zip::write::SimpleFileOptions::default()
+            .last_modified_time(dos)
+            .with_extended_timestamp(utc, None, None)
+            .and_then(|o| o.with_ntfs_times(windows, 0, 0));
+        z.start_file(name, o.unwrap()).unwrap();
+        z.write_all(b"1").unwrap();
+    }
+    z.finish().unwrap();
+    let dest = t.path().join("out");
+    run(&a, &dest, None, Subfolder::Never).0.unwrap();
+    for (name, (y, mo, d, h, mi), _, _) in entries {
+        let got = date(dest.join(name));
+        if ["utc.txt", "7-zip.txt"].contains(&name) {
+            assert_eq!(got, UNIX_EPOCH + Duration::from_secs(LEAP_DAY));
+            continue;
+        }
+        let got = chrono::DateTime::<chrono::Local>::from(got).naive_local();
+        let want = chrono::NaiveDate::from_ymd_opt(y.into(), mo.into(), d.into())
+            .and_then(|day| day.and_hms_opt(h.into(), mi.into(), 8))
+            .unwrap();
+        let later = (got - want).num_minutes();
+        assert!(
+            later == 0 || (name == "skipped.txt" && later == 60),
+            "{name}: {got}, not {want}"
+        );
+    }
+
+    // A build server's clock is UTC, where local time is no different: once more in New York's.
+    if std::env::var_os("TZ").is_none_or(|z| z != "America/New_York") {
+        let again = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "tests::a_zips_files_have_the_dates_in_it"])
+            .env("TZ", "America/New_York")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&again.stdout);
+        assert!(said.contains("1 passed"), "{said}");
+    }
 }
 
 #[test]

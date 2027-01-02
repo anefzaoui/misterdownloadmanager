@@ -4,6 +4,7 @@
 
 use std::io::Read;
 use std::path::Path;
+use std::time::{Duration, UNIX_EPOCH};
 
 use crate::safe::Writer;
 use crate::{Error, Format};
@@ -28,7 +29,9 @@ pub fn extract(archive: &Path, format: Format, w: &mut Writer) -> Result<(), Err
         } else if kind.is_file() || kind.is_contiguous() || kind.is_gnu_sparse() {
             // The entry's own size: the header's isn't it with a pax size record or holes.
             let size = entry.size();
-            w.file(&name, Some(size), &mut entry, mode)?;
+            let modified = (entry.header().mtime().ok())
+                .and_then(|t| UNIX_EPOCH.checked_add(Duration::from_secs(t)));
+            w.file(&name, Some(size), &mut entry, mode, modified)?;
         } else if kind.is_gnu_longname()
             || kind.is_gnu_longlink()
             || kind.is_pax_global_extensions()

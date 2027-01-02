@@ -4,7 +4,9 @@
 
 use std::io::{Read, Seek};
 use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use chrono::{Local, NaiveDate, TimeDelta, TimeZone};
 use zip::result::ZipError;
 
 use crate::Error;
@@ -69,7 +71,8 @@ fn run<R: Read + Seek>(reader: R, w: &mut Writer, password: Option<&str>) -> Res
         let aes = entry
             .extra_data_fields()
             .any(|f| matches!(f, zip::ExtraField::AeXEncryption(_)));
-        match w.file(&name, Some(size), &mut entry, mode) {
+        let modified = modified(&entry);
+        match w.file(&name, Some(size), &mut entry, mode, modified) {
             // A wrong ZipCrypto password passes its one-byte check now and then, and fails as
             // bad data (its CRC) when read.
             Err(Error::Damaged(_)) if encrypted && !aes => return Err(Error::WrongPassword),
@@ -77,6 +80,28 @@ fn run<R: Read + Seek>(reader: R, w: &mut Writer, password: Option<&str>) -> Res
         }
     }
     Ok(())
+}
+
+/// An entry's date: in UTC where the archiver wrote that, else MS-DOS's, in local time (an hour
+/// the clocks skip is read an hour later). None when it has no date.
+fn modified<R: Read>(entry: &zip::read::ZipFile<R>) -> Option<SystemTime> {
+    let utc = entry.extra_data_fields().find_map(|f| match f {
+        // A signed number: below 0 is before 1970, or after 2038.
+        zip::ExtraField::ExtendedTimestamp(t) => u64::try_from(t.mod_time()? as i32).ok(),
+        // Tenths of a microsecond since 1601. 7-Zip's MS-DOS date can be an hour off.
+        zip::ExtraField::Ntfs(t) => (t.mtime() / 10_000_000).checked_sub(11_644_473_600),
+        _ => None,
+    });
+    if let Some(t) = utc {
+        return UNIX_EPOCH.checked_add(Duration::from_secs(t));
+    }
+    let d = entry.last_modified()?;
+    let at = NaiveDate::from_ymd_opt(d.year().into(), d.month().into(), d.day().into())?
+        .and_hms_opt(d.hour().into(), d.minute().into(), d.second().into())?;
+    [at, at + TimeDelta::hours(1)]
+        .iter()
+        .find_map(|at| Local.from_local_datetime(at).earliest())
+        .map(SystemTime::from)
 }
 
 /// Two entries whose data overlap: a zip bomb built from one compressed block (Fifield's), or a

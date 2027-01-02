@@ -12426,7 +12426,12 @@ pub fn mark_downloaded(path: &std::path::Path, url: &str, referrer: Option<&str>
     text.push_str(&format!("HostUrl={}\r\n", clean(url)));
     let mut stream = path.as_os_str().to_owned();
     stream.push(":Zone.Identifier");
+    // Writing the stream sets the file's own date to now: put back.
+    let modified = std::fs::metadata(path).and_then(|m| m.modified());
     let _ = std::fs::write(stream, text);
+    if let Ok(t) = modified {
+        let _ = (std::fs::File::options().write(true).open(path)).and_then(|f| f.set_modified(t));
+    }
 }
 
 /// Rename `from` to `to` without ever replacing an existing entry (`MoveFileExW` without
