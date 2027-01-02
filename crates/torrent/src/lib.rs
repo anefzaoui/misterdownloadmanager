@@ -62,10 +62,8 @@ pub fn check_single_name(name: &str, folder_rules: bool) -> Result<(), UnsafeNam
 /// [`names::check`] for this system.
 pub fn check_relative_path(path: &Path) -> Result<(), UnsafeName> {
     let raw = path.to_string_lossy();
-    let has_drive_prefix = raw
-        .split(['/', '\\'])
-        .next()
-        .is_some_and(|first| first.as_bytes().get(1) == Some(&b':'));
+    // A path saved on Windows. Without the `\`, `1: Intro.mp4` and a folder `C:` are plain names.
+    let has_drive_prefix = raw.get(1..3) == Some(r":\");
     if path.is_absolute()
         || raw.starts_with(['/', '\\'])
         || has_drive_prefix
@@ -3948,6 +3946,15 @@ mod tests {
         }
         t.stop().await;
         authorized_storage::forget(&session, &hash);
+    }
+
+    /// #2732: a name with `:` second is a plain name, except on Windows, where no name has one.
+    #[test]
+    fn a_colon_second_in_a_name_is_not_a_drive() {
+        for name in ["1: Intro.mp4", "M: A Film.mkv", "C:/a.mp4"] {
+            let checked = check_relative_path(Path::new(name));
+            assert_eq!(checked.is_ok(), !cfg!(windows), "{name}: {checked:?}");
+        }
     }
 
     /// A .torrent with one 5-byte file at `folder/<name>`, written by hand (librqbit makes only
