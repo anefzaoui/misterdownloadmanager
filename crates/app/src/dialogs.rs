@@ -3373,6 +3373,28 @@ impl SplitSaveAs {
     }
 }
 
+/// The part to replace when typing a new File name in Download File Info (#2739).
+/// Keep the two suffixes of a compressed tar archive together. A leading dot alone
+/// doesn't start an extension, so a name like .profile is selected in full.
+fn rename_selection(name: &str) -> &str {
+    let Some((stem, ext)) = name.rsplit_once('.') else {
+        return name;
+    };
+    if stem.is_empty() || ext.is_empty() {
+        return name;
+    }
+    if let Some((base, kind)) = stem.rsplit_once('.')
+        && !base.is_empty()
+        && kind.eq_ignore_ascii_case("tar")
+        && ["gz", "bz2", "xz", "zst", "lz", "lzma", "lz4", "br", "z"]
+            .iter()
+            .any(|suffix| ext.eq_ignore_ascii_case(suffix))
+    {
+        return base;
+    }
+    stem
+}
+
 /// The separators a path typed in Save As is split at: either slash on Windows, `/` elsewhere
 /// (where `\` is a file name's own character).
 fn save_as_separators() -> &'static [char] {
@@ -4278,9 +4300,21 @@ impl FileInfo {
                     let name_box = winui::name_edit(ui, name_rc, &mut self.split.name, true);
                     let name_box = name_box.on_hover_text(whole.as_str());
                     // Opened, the keys are in File name (the name is what one changes here).
-                    if !self.focused {
+                    let first_focus = !self.focused;
+                    if first_focus {
                         name_box.request_focus();
                         self.focused = true;
+                    }
+                    // Override the edit box's automatic Select all, leaving clicks and
+                    // an explicit Select all free to edit the extension too.
+                    if first_focus
+                        || (name_box.gained_focus() && !ui.input(|i| i.pointer.any_down()))
+                    {
+                        winui::select_all_text(
+                            ui.ctx(),
+                            name_box.id,
+                            rename_selection(&self.split.name),
+                        );
                     }
                     if save.changed() || name_box.changed() {
                         self.save_as = self.split.joined();
@@ -13079,6 +13113,26 @@ mod tests {
             mdm_engine::naming::destination(d.path(), "testName.7z"),
             d.path().join("testName (1).7z")
         );
+    }
+
+    #[test]
+    fn typing_a_new_file_name_preserves_the_extension() {
+        for (name, selected, renamed) in [
+            ("notes.txt", "notes", "new.txt"),
+            ("film.2026.mp4", "film.2026", "new.mp4"),
+            ("v1.2.tar.gz", "v1.2", "new.tar.gz"),
+            ("نسخة.TAR.XZ", "نسخة", "new.TAR.XZ"),
+            ("文書.tar.zst", "文書", "new.tar.zst"),
+            ("my.tar.pdf", "my.tar", "new.pdf"),
+            (".profile", ".profile", "new"),
+            (".config.bak", ".config", "new.bak"),
+            ("README", "README", "new"),
+            ("", "", "new"),
+        ] {
+            let prefix = rename_selection(name);
+            assert_eq!(prefix, selected);
+            assert_eq!(format!("new{}", &name[prefix.len()..]), renamed);
+        }
     }
 
     /// Download File Info for a file `name` the browser named (no look-up), downloads in

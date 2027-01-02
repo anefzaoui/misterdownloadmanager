@@ -6,7 +6,9 @@ Before it starts, change the name or the folder in **Download File Info**. After
 
 ## Before the download starts
 
-**Download File Info** opens for each new download, with the file's name and folder in two boxes:
+**Download File Info** opens with the name selected up to the extension. Type `report-2026`
+over `report` in `report.pdf` to keep `.pdf`. To enter the complete name, choose **Select all**
+first. The file's name and folder have separate boxes.
 
 1. Type the new name in **File name**, for example `report-2026.pdf`. You can also select the name, right-click and choose **Paste**. Keep the extension.
 2. Type another folder in **Save to**, pick one of the last folders you saved to from the arrow at its end, or click **...** to choose the folder and the name in the system's Save dialog.
