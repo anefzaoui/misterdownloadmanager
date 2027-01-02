@@ -2349,7 +2349,7 @@ pub struct App {
     /// byte in, but its end not seen yet; its archive still tested): that run's end isn't heard.
     early_later: Vec<u64>,
     /// A download has finished since "Exit MDM when all downloads finish" last looked whether
-    /// anything is left (it waits for Download File Info's answer).
+    /// anything is left (it waits for Download File Info's answer and [`Self::still_finishing`]).
     exit_look: bool,
     /// The sounds asked for in a test ([`Self::sound`]), which plays none.
     #[cfg(test)]
@@ -15034,9 +15034,8 @@ impl App {
     }
 
     /// Nothing left to download (#2487): no queue running (it would start more) or waiting for
-    /// its start time with something to download, no download downloading (a torrent only
-    /// sharing is Complete, and doesn't count), and nothing MDM still does with a finished one
-    /// (extracting or testing an archive, moving or renaming a file).
+    /// its start time with something to download, and no download downloading (a torrent only
+    /// sharing is Complete, and doesn't count).
     fn all_done(&self) -> bool {
         use chrono::{Datelike, Timelike};
         let now = crate::clock::now_known().map(|t| {
@@ -15047,12 +15046,16 @@ impl App {
             )
         });
         nothing_left(&self.items, &self.queues, now)
-            && !self
-                .items
-                .iter()
-                .any(|i| i.testing || self.extracts.extracting(i.id))
-            && !self.mover.has_moves()
-            && self.renaming.is_empty()
+    }
+
+    /// MDM still does something with a finished download: extracts or tests an archive, moves
+    /// or renames a file.
+    fn still_finishing(&self) -> bool {
+        self.items
+            .iter()
+            .any(|i| i.testing || self.extracts.extracting(i.id))
+            || self.mover.has_moves()
+            || !self.renaming.is_empty()
     }
 
     /// A queue ran out of work: its "when done" actions (Scheduler).
@@ -15084,6 +15087,13 @@ impl App {
             None => self.turn_off = Some(dialogs::WhenDoneCountdown::new(w)),
         }
         self.ui_ctx.request_repaint();
+    }
+
+    /// Cancel in its window: MDM stays open, until another download finishes.
+    fn cancel_when_done(&mut self) {
+        tracing::info!("when done: cancelled");
+        self.turn_off = None;
+        self.exit_look = false;
     }
 
     /// A "when done" whose wait (and countdown) is over: hang up, then turn the computer off,
@@ -16311,8 +16321,10 @@ impl App {
         // Options → Downloads: "Exit MDM when all downloads finish" (#2487): one has just
         // finished and nothing is left, so MDM ends as a queue's "Exit when done" ends it. Never
         // behind a Download File Info that asks about a download started early: once answered.
+        // Nor while MDM still works on a finished file: once that is over.
         if self.exit_look
             && !self.early_unanswered()
+            && !self.still_finishing()
             && std::mem::take(&mut self.exit_look)
             && self.settings.exit_when_all_done
             && self.all_done()
@@ -23083,10 +23095,7 @@ impl App {
             if let Some(t) = &mut self.turn_off {
                 match t.show(ctx, busy) {
                     Outcome::Open => {}
-                    Outcome::Closed => {
-                        tracing::info!("when done: cancelled");
-                        self.turn_off = None;
-                    }
+                    Outcome::Closed => self.cancel_when_done(),
                     Outcome::Done(()) => {
                         let w = t.when_done();
                         self.turn_off = None;
@@ -36976,13 +36985,9 @@ mod when_done_wait_tests {
         [local, central, end].concat()
     }
 
-    /// A download's finishing steps hold it: its archive's extraction (Options → Archives'
-    /// "Extract when done") is part of it being done.
-    #[test]
-    fn an_extraction_after_the_download_holds_it() {
-        let rt = &runtime();
-        let dir = tempfile::tempdir().unwrap();
-        let archive = dir.path().join("tools.zip");
+    /// Download 1, finished: [`tiny_zip`] in `dir`.
+    fn zip_row(dir: &std::path::Path) -> Item {
+        let archive = dir.join("tools.zip");
         std::fs::write(&archive, tiny_zip()).unwrap();
         let mut zip = Item::new(
             1,
@@ -36991,7 +36996,16 @@ mod when_done_wait_tests {
             Category::Compressed,
         );
         zip.status = Status::Complete;
-        let mut app = app_with(rt, vec![zip]);
+        zip
+    }
+
+    /// A download's finishing steps hold it: its archive's extraction (Options → Archives'
+    /// "Extract when done") is part of it being done.
+    #[test]
+    fn an_extraction_after_the_download_holds_it() {
+        let rt = &runtime();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with(rt, vec![zip_row(dir.path())]);
         app.settings.extract_auto = true;
         // As the download finishes (`poll`): its archive queued for extraction.
         let a = &mut *app;
@@ -37015,6 +37029,63 @@ mod when_done_wait_tests {
             "extracted: {:?}",
             get(&app, 1).log
         );
+    }
+
+    /// "Exit MDM when all downloads finish": what MDM still does as the last one finishes (its
+    /// archive's extraction, a test, a rename, a move) puts the exit off, and it comes once that
+    /// is over. An archive extracted by hand later is no reason to exit.
+    #[test]
+    fn exit_when_all_done_comes_after_what_mdm_still_does() {
+        let rt = &runtime();
+        for what in ["extraction", "test", "rename", "move"] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut app = app_with(rt, vec![zip_row(dir.path())]);
+            app.settings.exit_when_all_done = true;
+            app.settings.extract_auto = true;
+            let a = &mut *app;
+            let (renamed, rx) = std::sync::mpsc::channel();
+            match what {
+                "extraction" => a.extracts.finished(1, &a.items, &a.settings),
+                "test" => a.items[0].testing = true,
+                "rename" => a.renaming.push((1, rx)),
+                _ => a.start_move(1, dir.path().join("moved.zip")),
+            }
+            // As the download finishes (`poll`).
+            a.exit_look = true;
+            if what != "move" {
+                a.poll(&egui::Context::default());
+                assert!(a.turn_off.is_none(), "{what}: not before it is over");
+            }
+            a.items[0].testing = false;
+            drop(renamed);
+            until(a, what, |a| a.turn_off.is_some());
+            assert!(a.turn_off.take().unwrap().when_done().exit, "{what}");
+            assert_eq!(a.busy_downloads(), 0, "{what}");
+
+            a.extracts.offer(&a.items[0], &a.items, &a.settings, true);
+            until(a, "the extraction by hand", |a| a.busy_downloads() == 0);
+            a.poll(&egui::Context::default());
+            assert!(a.turn_off.is_none(), "{what}: extracted by hand");
+        }
+    }
+
+    /// Cancel pressed before that is over: MDM stays open after it too.
+    #[test]
+    fn cancel_while_mdm_still_works_on_a_file_keeps_it_open() {
+        let rt = &runtime();
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with(rt, vec![zip_row(dir.path())]);
+        app.settings.exit_when_all_done = true;
+        app.items[0].testing = true;
+        app.exit_look = true;
+        app.when_done(WhenDone {
+            exit: true,
+            ..WhenDone::default()
+        });
+        app.cancel_when_done();
+        app.items[0].testing = false;
+        app.poll(&egui::Context::default());
+        assert!(app.turn_off.is_none());
     }
 
     /// The window says how many downloads it waits for, as that changes, then counts down; a
