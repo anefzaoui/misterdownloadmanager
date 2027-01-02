@@ -17,10 +17,11 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use mdm_extract::{Error, Report, volume_key};
+use mdm_extract::{Error, OnDisk, Report, set_key, spanned_part, volume_key};
 
 use egui::vec2;
 
+use crate::archtest::{Ready, Tests, ready_from};
 use crate::dialogs::{Outcome, window};
 use crate::model::{Item, Status};
 use crate::settings::Settings;
@@ -35,6 +36,9 @@ struct Job {
     archive: PathBuf,
     /// Every volume's file (what goes to the Recycle Bin afterwards).
     files: Vec<PathBuf>,
+    /// Named as a volume of a ZIP in volumes (`x.z01`, or the `x.zip` beside it): its thread first
+    /// looks whether they are one archive and all there ([`Extracts::looked`]).
+    look: bool,
     /// The password being tried: none at first, so an archive that needs none never meets one.
     password: Option<String>,
     /// The passwords still to try, in order, once it turns out to need one: the package's
@@ -64,10 +68,16 @@ struct Job {
     referer: Option<String>,
 }
 
-/// An archive's outcome, from its thread: the report, and with "delete the archive" whether it
-/// went to the Trash (moved there on that thread too: `gio trash`, `trash`, the Finder, which
-/// may ask first, are programs the window's thread doesn't wait for, #222).
-type Slot = Arc<Mutex<Option<(Result<Report, Error>, Option<bool>)>>>;
+enum Found {
+    /// A look ([`Job::look`]): what the disk says of the archive.
+    Disk(std::io::Result<OnDisk>),
+    /// An archive's outcome: the report, and with "delete the archive" whether it went to the
+    /// Trash (moved there on that thread too: `gio trash`, `trash`, the Finder, which may ask
+    /// first, are programs the window's thread doesn't wait for, #222).
+    Done(Result<Report, Error>, Option<bool>),
+}
+
+type Slot = Arc<Mutex<Option<Found>>>;
 
 struct Running {
     job: Job,
@@ -120,6 +130,7 @@ pub fn extracted_to(archive: &Path) -> Option<PathBuf> {
 pub fn archive_name(name: &str) -> bool {
     let lower = name.to_lowercase();
     volume_key(&lower).is_some()
+        || spanned_part(&lower)
         || [
             ".zip", ".7z", ".rar", ".tar", ".tgz", ".tar.gz", ".txz", ".tar.xz", ".gz", ".xz",
         ]
@@ -196,6 +207,7 @@ impl Extracts {
             || item.torrent.is_some()
             || item.video.is_some()
             || !archive_name(&item.file_name)
+            || self.extracting(item.id)
         {
             return;
         }
@@ -220,6 +232,14 @@ impl Extracts {
         if !self.seen.insert(archive.clone()) {
             return;
         }
+        // Only the `.zip` itself says whether the volumes named as its own are (#1292: the disk is
+        // never read on the window's thread).
+        let key = set_key(&item.file_name);
+        let look = items.iter().any(|i| {
+            i.dest.parent() == item.dest.parent()
+                && spanned_part(&i.file_name)
+                && set_key(&i.file_name) == key
+        });
         let pkg = item.package.as_ref();
         let package = pkg
             .and_then(|p| p.password.clone())
@@ -235,6 +255,7 @@ impl Extracts {
             ids: set.iter().map(|(_, i)| i.id).collect(),
             files: set.iter().map(|(_, i)| i.dest.clone()).collect(),
             archive,
+            look,
             password: None,
             vault,
             package,
@@ -251,11 +272,51 @@ impl Extracts {
         });
     }
 
-    /// Is download `id`'s archive (one of its volumes) being extracted now?
+    /// What the disk says of `job`'s archive ([`Job::look`]): a ZIP in one file, or one whose
+    /// volumes are all in, is extracted now.
+    fn looked(
+        &mut self,
+        mut job: Job,
+        disk: std::io::Result<OnDisk>,
+        items: &[Item],
+        tests: &Tests,
+    ) {
+        let Some(item) = items.iter().find(|i| i.id == job.ids[0]) else {
+            return;
+        };
+        match ready_from(item, items, disk) {
+            // The volume held for the archive's test asks again after it.
+            Ready::Yes { ids, .. } if !job.by_hand && tests.holding().any(|h| ids.contains(&h)) => {
+                return;
+            }
+            Ready::Yes {
+                archive,
+                mut files,
+                ids,
+            } => {
+                // Once, whichever of its volumes asked.
+                self.queue.retain(|j| !files.contains(&j.archive));
+                // Another package's volumes aren't this one's to delete.
+                let pkg = |i: &Item| i.package.as_ref().map(|p| p.id);
+                let own = items.iter().filter(|i| pkg(i) == pkg(item));
+                let own: HashSet<&PathBuf> = own.map(|i| &i.dest).collect();
+                files.retain(|f| own.contains(f));
+                job.files = files;
+                (job.archive, job.ids) = (archive, ids);
+            }
+            // The volume that comes last asks again. By hand it is tried, which says what is missing.
+            Ready::Downloading | Ready::Missing(_) if !job.by_hand => return,
+            _ => {}
+        }
+        job.look = false;
+        self.queue.push_front(job);
+    }
+
+    /// Is download `id`'s archive (one of its volumes) being extracted now, not only looked at?
     pub fn extracting(&self, id: u64) -> bool {
         self.running
             .as_ref()
-            .is_some_and(|r| r.job.ids.contains(&id))
+            .is_some_and(|r| !r.job.look && r.job.ids.contains(&id))
     }
 
     /// The downloads whose archive is queued or being extracted: their finishing isn't over
@@ -295,22 +356,27 @@ impl Extracts {
 
     /// An archive done: its outcome into the log; the next one started. True when an item
     /// changed (the list is saved).
-    pub fn poll(&mut self, items: &mut [Item], ctx: &egui::Context) -> bool {
+    pub fn poll(&mut self, items: &mut [Item], tests: &Tests, ctx: &egui::Context) -> bool {
         let mut changed = false;
         let done = self
             .running
             .as_ref()
             .and_then(|r| r.result.lock().unwrap().take());
-        if let Some((result, trashed)) = done
+        if let Some(found) = done
             && let Some(run) = self.running.take()
         {
-            self.finish(run.job, result, trashed, items);
+            match found {
+                Found::Disk(disk) => self.looked(run.job, disk, items, tests),
+                Found::Done(result, trashed) => self.finish(run.job, result, trashed, items),
+            }
             changed = true;
         }
         if self.running.is_none()
             && let Some(job) = self.queue.pop_front()
         {
-            if let Some(i) = items.iter_mut().find(|i| i.id == job.ids[0]) {
+            if !job.look
+                && let Some(i) = items.iter_mut().find(|i| i.id == job.ids[0])
+            {
                 i.note(crate::i18n::t("Extracting the archive..."));
             }
             self.running = Some(start(job, ctx));
@@ -722,6 +788,10 @@ fn start(job: Job, ctx: &egui::Context) -> Running {
     let spawned = std::thread::Builder::new()
         .name("extract".into())
         .spawn(move || {
+            if j.look {
+                *slot.lock().unwrap() = Some(Found::Disk(mdm_extract::on_disk(&j.archive)));
+                return ctx.request_repaint();
+            }
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&j, &stop)))
                 .unwrap_or_else(|_| Err(Error::Damaged("the decoder failed".into())));
             // Extracted: the archive (and its volumes) to the Trash, when asked.
@@ -732,11 +802,11 @@ fn start(job: Job, ctx: &egui::Context) -> Running {
                 // The shared bin (#2661): one the bin can't take is kept, never deleted for good.
                 crate::trash::all_to_bin(&present)
             });
-            *slot.lock().unwrap() = Some((r, trashed));
+            *slot.lock().unwrap() = Some(Found::Done(r, trashed));
             ctx.request_repaint();
         });
     if let Err(e) = spawned {
-        *result.lock().unwrap() = Some((Err(Error::Io(e)), None));
+        *result.lock().unwrap() = Some(Found::Done(Err(Error::Io(e)), None));
     }
     Running {
         job,
@@ -1318,6 +1388,7 @@ mod tests {
             "e.tar.gz",
             "f.tgz",
             "g.xz",
+            "H.Z01",
         ] {
             assert!(archive_name(n), "{n}");
         }
@@ -1410,6 +1481,155 @@ mod tests {
             volume_key("g.7z.001").map(|v| v.kind),
             Some(VolumeKind::Split)
         );
+    }
+
+    /// Frames until an archive starts to be extracted (its file, its downloads and what would go to
+    /// the Trash), or nothing is left to do.
+    fn started(
+        q: &mut Extracts,
+        items: &mut [Item],
+        tests: &Tests,
+    ) -> Option<(PathBuf, Vec<u64>, Vec<PathBuf>)> {
+        let ctx = egui::Context::default();
+        let said = |items: &[Item]| {
+            let lines = items.iter().flat_map(|i| &i.log);
+            lines.filter(|(_, t)| t.starts_with("Extracting")).count()
+        };
+        let before = said(items);
+        for _ in 0..10_000 {
+            q.poll(items, tests, &ctx);
+            if said(items) > before {
+                let job = &q.running.as_ref()?.job;
+                return Some((job.archive.clone(), job.ids.clone(), job.files.clone()));
+            }
+            q.busy_ids().next()?;
+            // sleep-ok: a poll interval
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        panic!("never ends");
+    }
+
+    /// Downloads 1, 2, 3… of package 7 in `dir`, still on their way.
+    fn on_their_way(dir: &Path, names: &[&str]) -> Vec<Item> {
+        let of = |(k, name): (usize, &&str)| {
+            let mut i = item(k as u64 + 1, name, Status::Downloading, Some(7));
+            i.dest = dir.join(name);
+            i
+        };
+        names.iter().enumerate().map(of).collect()
+    }
+
+    /// The end of a ZIP that holds nothing, its volume `disk` (0: a ZIP in one file).
+    fn zip_end(disk: u8) -> Vec<u8> {
+        [&b"PK\x05\x06"[..], &[disk, 0, disk, 0], &[0; 14]].concat()
+    }
+
+    /// `x.z01`, `x.z02`, `x.zip`: extracted once, when every volume is in, whichever came last.
+    #[test]
+    fn a_zip_in_volumes_waits_for_every_volume() {
+        let t = tempfile::tempdir().unwrap();
+        let s = Settings::default();
+        let (mut q, mut tests) = (Extracts::default(), Tests::default());
+        let mut items = on_their_way(t.path(), &["x.z01", "x.z02", "X.ZIP", "y.7z", "w.zip"]);
+        let file = |k: usize| t.path().join(["x.z01", "x.z02", "X.ZIP"][k]);
+        for k in [2, 0] {
+            std::fs::write(file(k), zip_end(2)).unwrap();
+            items[k].status = Status::Complete;
+            q.finished(k as u64 + 1, &items, &s);
+            assert_eq!(
+                started(&mut q, &mut items, &tests),
+                None,
+                "x.z02 is still to come"
+            );
+        }
+        // By hand: tried, and the log says which volume is missing.
+        q.offer(&items[0], &items, &s, true);
+        assert!(started(&mut q, &mut items, &tests).is_some());
+        assert_eq!(started(&mut q, &mut items, &tests), None);
+        let last = &items[0].log.last().unwrap().1;
+        assert!(last.ends_with("volume 2 of it is missing"), "{last}");
+        // Its file is there, but its download isn't over.
+        std::fs::write(file(1), b"2").unwrap();
+        items[1].status = Status::Stopped;
+        q.finished(3, &items, &s);
+        assert_eq!(started(&mut q, &mut items, &tests), None, "x.z02 is paused");
+        items[1].status = Status::Complete;
+        assert!(tests.hold(2, &mut items, &s));
+        q.finished(3, &items, &s);
+        assert_eq!(started(&mut q, &mut items, &tests), None, "tested first");
+        q.offer(&items[0], &items, &s, true);
+        assert!(started(&mut q, &mut items, &tests).is_some(), "by hand");
+        assert_eq!(started(&mut q, &mut items, &tests), None);
+        tests.stop();
+        // Two archives of their own: one waits for its turn, one is being tested.
+        for k in [3, 4] {
+            std::fs::write(&items[k].dest, zip_end(0)).unwrap();
+            items[k].status = Status::Complete;
+        }
+        assert!(tests.hold(5, &mut items, &s));
+        for id in [3, 4, 2, 1] {
+            q.finished(id, &items, &s);
+        }
+        let all = (file(0), vec![1, 2, 3], vec![file(0), file(1), file(2)]);
+        assert_eq!(started(&mut q, &mut items, &tests), Some(all));
+        q.offer(&items[1], &items, &s, true);
+        let (_, other, _) = started(&mut q, &mut items, &tests).unwrap();
+        assert_eq!(other, [4], "the set is extracted once");
+        assert_eq!(started(&mut q, &mut items, &tests), None);
+        // The same names again, the first set's downloads still in the list: each set's own
+        // package, once, every volume to the Trash, whichever set's download asks.
+        let mut again = on_their_way(t.path(), &["x.z01", "x.z02", "X.ZIP"]);
+        for (i, id) in again.iter_mut().zip(11..) {
+            i.id = id;
+            i.status = Status::Complete;
+            i.package.as_mut().unwrap().id = 8;
+        }
+        items.extend(again);
+        for (asked, ids) in [
+            ([11, 12, 13], vec![11, 12, 13]),
+            ([3, 2, 1], vec![11, 12, 3]),
+        ] {
+            for id in asked {
+                q.finished(id, &items, &s);
+            }
+            let all = (file(0), ids, vec![file(0), file(1), file(2)]);
+            assert_eq!(started(&mut q, &mut items, &tests), Some(all));
+            assert_eq!(started(&mut q, &mut items, &tests), None, "once");
+        }
+        items.truncate(5);
+        // Another package's volume is never this one's to delete.
+        items[0].package = None;
+        q.finished(3, &items, &s);
+        let (_, _, files) = started(&mut q, &mut items, &tests).unwrap();
+        assert_eq!(files, [file(1), file(2)]);
+    }
+
+    /// A ZIP in one file is extracted as it is, whatever is named as a volume of it: a download that
+    /// never ends, or a whole one, which stays where it is.
+    #[test]
+    fn a_zip_in_one_file_has_no_volumes() {
+        let t = tempfile::tempdir().unwrap();
+        let (mut q, tests) = (Extracts::default(), Tests::default());
+        let mut items = on_their_way(t.path(), &["x.z64", "x.zip", "y.z01", "sub/x.z01"]);
+        let (rom, zip) = (items[0].dest.clone(), items[1].dest.clone());
+        std::fs::write(&zip, zip_end(0)).unwrap();
+        items[1].status = Status::Complete;
+        // No volume is named as its own: nothing more is read.
+        q.finished(2, &items[1..], &Settings::default());
+        assert!(!q.queue.pop_front().unwrap().look);
+        for status in [Status::Stopped, Status::Complete] {
+            items[0].status = status;
+            std::fs::write(&rom, b"rom").unwrap();
+            q.finished(1, &items, &Settings::default());
+            q.poll(&mut items, &tests, &egui::Context::default());
+            // Looked at, not extracted: "Exit MDM when all downloads finish" doesn't wait.
+            assert!(!q.extracting(1));
+            assert_eq!(started(&mut q, &mut items, &tests), None);
+            q.finished(2, &items, &Settings::default());
+            let alone = (zip.clone(), vec![2], vec![zip.clone()]);
+            assert_eq!(started(&mut q, &mut items, &tests), Some(alone));
+            assert_eq!(started(&mut q, &mut items, &tests), None);
+        }
     }
 
     #[test]

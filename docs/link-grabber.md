@@ -153,6 +153,8 @@ MDM itself extracts zip archives (AES-encrypted and Deflate64 ones too), tar, ta
 
 **7z and RAR archives need 7-Zip**, a free program ([7-zip.org](https://www.7-zip.org/)). MDM runs it when it is installed, for split and encrypted archives too. RAR's own extraction code can't be part of a free program like MDM, and 7-Zip extracts 7z best.
 
+A ZIP split into volumes named `photos.z01`, `photos.z02`, `photos.zip` needs 7-Zip too.
+
 **Options → Archives** says whether 7-Zip was found. Without it, a 7z or RAR archive isn't extracted, and the **7-Zip needed** window says so, with a **Get 7-Zip** button. To silence future reminders from automatic extraction, tick **Don't show this dialog again** and choose **OK**. The download log still records the failure, and choosing **Extract** yourself still shows the explanation. On Linux, install your distribution's `7zip` (or `p7zip`) package: MDM finds `7zz`, `7z` or `7za` on its own. Some distributions build 7-Zip without RAR (Fedora does): it then extracts 7z archives, but RAR archives are neither tested nor extracted. For those, choose a 7-Zip that reads RAR, such as the one from 7-zip.org, with **Use another program...**.
 
 Another archiver built on 7-Zip does as well, so there is no need for a second copy. On Windows MDM finds the 7-Zip that **PeaZip** brings with it (`PeaZip\res\bin\7z\7z.exe` in Program Files) and **NanaZip**'s command line (`NanaZipC.exe`) by itself, after 7-Zip's own folders. For any other, such as a portable copy or one installed for your user only, press **Use another program...** in **Options → Archives** and choose its 7-Zip command line program: `7z.exe`, `7za.exe` or `7zz`, not the archiver's own window. MDM runs it once to see that it answers as 7-Zip, then uses it for 7z and RAR archives, with the same arguments as always. **Find 7-Zip automatically** goes back to the one MDM finds, which is also used if the chosen program is removed.
@@ -168,6 +170,7 @@ Another archiver built on 7-Zip does as well, so there is no need for a second c
 - Nothing HatchZip extracted is ever deleted, those files are no longer in the archive. Entries MDM leaves out (links, names leading outside the folder) stay in that folder, and so do the files a failed move couldn't put in place (a file held open by another program); the log says where. So after an extraction in place, a link an archive held that MDM considers unsafe is still in your download folder, inside `<archive>.hatchzip-out`: it is never followed or moved, but it isn't removed either, as it is by every other extraction. Look at what is left in that folder before you open it.
 - **Then move the archives to the Recycle Bin** has nothing to move afterwards: the archive is already gone.
 - 7z and RAR archives still need 7-Zip when the option is off.
+- A ZIP split into `photos.z01`, `photos.z02`, `photos.zip` is never extracted in place: 7-Zip extracts it as usual.
 
 An archive is extracted:
 

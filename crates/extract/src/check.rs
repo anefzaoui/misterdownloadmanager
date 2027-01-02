@@ -721,7 +721,7 @@ fn local_header(head: &[u8; 46], extra: &[u8]) -> Option<u64> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::time::Duration;
 
@@ -1259,7 +1259,12 @@ mod tests {
     /// A spanned ZIP as Info-ZIP's `zip -s` writes it (`x.z01`, `x.z02`… `x.zip`) from the ZIP at
     /// `whole`, in volumes of `vol` bytes: its first starts with the spanning mark, its central
     /// directory (in the last) names each entry's volume and its offset there.
-    fn span(whole: &Path, dir: &Path, stem: &str, vol: usize) -> Vec<std::path::PathBuf> {
+    pub(crate) fn span(
+        whole: &Path,
+        dir: &Path,
+        stem: &str,
+        vol: usize,
+    ) -> Vec<std::path::PathBuf> {
         let data = std::fs::read(whole).unwrap();
         let eocd = data.len() - 22;
         assert_eq!(&data[eocd..eocd + 4], b"PK\x05\x06");

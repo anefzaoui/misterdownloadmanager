@@ -1,7 +1,8 @@
 //! Safe archive extraction (#37): zip (Deflate, Deflate64, AES), tar and its gz/xz forms and a
-//! single `.gz`/`.xz` file in process; 7z (split `.7z.001` too) and RAR through an installed
-//! 7-Zip, run as its own program (UnRAR's licence forbids linking it into a GPL program, and a 7z
-//! decoder in MDM cost about 1 MB for a format most people who use it have 7-Zip for).
+//! single `.gz`/`.xz` file in process; 7z (split `.7z.001` too), RAR and a ZIP in volumes
+//! (`.z01`) through an installed 7-Zip, run as its own program (UnRAR's licence forbids linking
+//! it into a GPL program, and a 7z decoder in MDM cost about 1 MB for a format most people who
+//! use it have 7-Zip for).
 //!
 //! Every archive is extracted into an empty staging folder beside the destination, each entry's
 //! path checked ([`safe`]), then moved into place: a folder named after the archive when it holds
@@ -128,8 +129,8 @@ pub struct Policy<'a> {
     pub subfolder: Subfolder,
     pub password: Option<String>,
     pub limits: Limits,
-    /// 7-Zip's program, for 7z and RAR ([`find_7zip`] finds it). None: not installed, and those
-    /// archives fail with [`Error::NoTool`].
+    /// 7-Zip's program, for 7z, RAR and a ZIP in volumes ([`find_7zip`] finds it). None: not
+    /// installed, and those archives fail with [`Error::NoTool`].
     pub tool: Option<PathBuf>,
     /// HatchZip's program ([`find_hatchzip`]), optional: used only for `in_place`, and to finish
     /// a run of it MDM started.
@@ -181,7 +182,7 @@ pub enum Error {
     },
     /// More entries or deeper folders than allowed.
     TooMany,
-    /// 7z or RAR, and no 7-Zip was found.
+    /// 7z, RAR or a ZIP in volumes, and no 7-Zip was found.
     NoTool,
     /// Not enough free space, HatchZip says (its words); nothing was changed.
     NoRoom(String),
@@ -262,10 +263,13 @@ pub fn base_name(archive: &Path) -> String {
     if let Some(v) = volume_key(&name) {
         return v.base;
     }
+    if let Some((base, _)) = volumes::zip_span(&name) {
+        return base.to_owned();
+    }
     let name = numbered_tar(&name).unwrap_or(name);
     let lower = name.to_lowercase();
     for ext in [
-        ".tar.gz", ".tar.xz", ".tgz", ".txz", ".zip", ".7z", ".rar", ".tar", ".gz", ".xz",
+        ".tar.gz", ".tar.xz", ".tgz", ".txz", ".7z", ".rar", ".tar", ".gz", ".xz",
     ] {
         if lower.ends_with(ext) && lower.len() > ext.len() {
             return name[..name.len() - ext.len()].to_owned();
@@ -276,13 +280,30 @@ pub fn base_name(archive: &Path) -> String {
 
 /// Extract `archive` (a split archive's first volume) as `policy` says.
 pub fn extract(archive: &Path, policy: &mut Policy<'_>) -> Result<Report, Error> {
+    let name = archive
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    // A ZIP in volumes (`x.z01`, `x.z02`… `x.zip`): the `.zip`'s own end says so, never a name
+    // beside it. Only 7-Zip reads it, from its first volume, once every one is there.
+    let mut spanned = None;
+    if volumes::zip_span(&name).is_some() {
+        match on_disk(archive)? {
+            OnDisk::Incomplete(n) => return Err(Error::MissingVolume(n)),
+            OnDisk::Complete { open, files } if files.len() > 1 => spanned = Some(open),
+            OnDisk::Complete { .. } => {}
+        }
+    }
+    let archive = spanned.as_deref().unwrap_or(archive);
     let format = Format::detect(archive)?.ok_or(Error::Unsupported)?;
-    // In place: every archive HatchZip reads (a single .gz or .xz file isn't one to it). A run
-    // in place MDM started and that stopped partway is always finished by HatchZip: part of the
+    // In place: every archive HatchZip reads (a single .gz or .xz file isn't one to it), but not
+    // a ZIP in volumes: it removes the `.zip` early on, so a run that stopped couldn't go on. A run in
+    // place MDM started and that stopped partway is always finished by HatchZip: part of the
     // archive is already gone, and only it knows where it was. HatchZip's progress file alone
     // (it may have come with the download) starts nothing: the archive is extracted as usual.
     if let (Some(tool), Some(runs)) = (policy.hatchzip.clone(), policy.runs.clone())
         && !matches!(format, Format::Gz | Format::Xz)
+        && spanned.is_none()
     {
         let runs = hatchzip::Runs::new(runs);
         let full = std::path::absolute(archive)?;
@@ -322,16 +343,14 @@ pub fn extract(archive: &Path, policy: &mut Policy<'_>) -> Result<Report, Error>
     let staging = safe::Staging::new(&policy.dest)?;
     let mut w = safe::Writer::new(staging.path(), policy.limits, policy.cancel);
     let run = match format {
-        Format::Zip => zip_fmt::extract(archive, &mut w, policy.password.as_deref()),
+        Format::Zip if spanned.is_none() => {
+            zip_fmt::extract(archive, &mut w, policy.password.as_deref())
+        }
         Format::Tar | Format::TarGz | Format::TarXz => tar_fmt::extract(archive, format, &mut w),
         Format::Gz | Format::Xz => single::extract(archive, format, &mut w),
-        Format::SevenZip | Format::Rar => {
+        Format::Zip | Format::SevenZip | Format::Rar => {
             // A split 7z's volumes are all there before 7-Zip is asked (it would only say
             // "unexpected end"): the first one missing is named.
-            let name = archive
-                .file_name()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_default();
             if volume_key(&name).is_some_and(|v| v.kind == VolumeKind::Split) {
                 volumes::MultiFile::open(archive)?.map_err(Error::MissingVolume)?;
             }

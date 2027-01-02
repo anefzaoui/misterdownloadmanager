@@ -679,7 +679,7 @@ fn look_at(dest: &Path) -> Looked {
 
 /// Whether `item`'s archive (every volume of a split one) can be tested now (#1661).
 #[derive(Debug)]
-enum Ready {
+pub(crate) enum Ready {
     /// Every volume is on disk and none is still to download: the file to test (its first
     /// volume), every volume's file, and their downloads in the list (the first volume's first).
     Yes {
@@ -706,7 +706,11 @@ fn ready(item: &Item, items: &[Item]) -> Ready {
 }
 
 /// [`ready`], with what the disk says of `item`'s archive (`mdm_extract::on_disk`).
-fn ready_from(item: &Item, items: &[Item], disk: std::io::Result<mdm_extract::OnDisk>) -> Ready {
+pub(crate) fn ready_from(
+    item: &Item,
+    items: &[Item],
+    disk: std::io::Result<mdm_extract::OnDisk>,
+) -> Ready {
     let dir = item.dest.parent();
     let set: Vec<&Item> = match mdm_extract::set_key(&item.file_name) {
         Some(key) => items
@@ -737,7 +741,8 @@ fn ready_from(item: &Item, items: &[Item], disk: std::io::Result<mdm_extract::On
         Ok(mdm_extract::OnDisk::Incomplete(n)) => return Ready::Missing(n),
         Err(e) => return Ready::Unreadable(e),
     };
-    // The downloads of its files, in volume order (a volume downloaded another way has none).
+    // The downloads of its files, in volume order (a volume downloaded another way has none). Of
+    // several at one path: the one asked about, else the newest, whose file is there now.
     let same = |a: &Path, b: &Path| {
         a.parent() == b.parent()
             && a.file_name().map(|n| n.to_string_lossy().to_lowercase())
@@ -745,7 +750,11 @@ fn ready_from(item: &Item, items: &[Item], disk: std::io::Result<mdm_extract::On
     };
     let mut ids: Vec<u64> = files
         .iter()
-        .filter_map(|f| set.iter().find(|i| same(&i.dest, f)).map(|i| i.id))
+        .filter_map(|f| {
+            let whole = |i: &&&Item| i.status == Status::Complete && same(&i.dest, f);
+            let newest = || set.iter().rfind(whole).map(|i| i.id);
+            same(&item.dest, f).then_some(item.id).or_else(newest)
+        })
         .collect();
     if !ids.contains(&item.id) {
         ids.push(item.id);
@@ -1206,6 +1215,27 @@ mod tests {
         let mut q = Tests::default();
         assert!(q.hold(1, &mut items, &on()));
         assert_eq!(q.queue[0].ids, [1]);
+    }
+
+    /// The same names downloaded again, and a third time in vain: the archive is that of the
+    /// download asked about and the newest whole one of each other volume.
+    #[test]
+    fn of_several_downloads_of_one_volume_the_newest_counts() {
+        let names = ["a.z01", "a.zip", "a.z01", "a.zip", "a.z01"];
+        let mut items: Vec<Item> = (1..).zip(names).map(|(id, n)| item(id, n, 1)).collect();
+        items[4].status = Status::Error;
+        for (asked, ids) in [(4, [3, 4]), (2, [3, 2]), (1, [1, 4])] {
+            let files = [&items[0], &items[1]].map(|i| i.dest.clone());
+            let disk = mdm_extract::OnDisk::Complete {
+                open: files[0].clone(),
+                files: files.into(),
+            };
+            let ready = ready_from(&items[asked - 1], &items, Ok(disk));
+            assert!(
+                matches!(&ready, Ready::Yes { ids: i, .. } if *i == ids),
+                "{ready:?}"
+            );
+        }
     }
 
     /// The last volume on disk says more is to come (a RAR's end header): not tested, though

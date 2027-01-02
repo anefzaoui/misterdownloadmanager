@@ -16276,7 +16276,7 @@ impl App {
             }
         }
         self.tell_not_replaced(&finished);
-        if self.extracts.poll(&mut self.items, ctx) {
+        if self.extracts.poll(&mut self.items, &self.tests, ctx) {
             self.dirty = true;
         }
         // A password opened an archive (the package's, a saved one, or one typed with "Remember

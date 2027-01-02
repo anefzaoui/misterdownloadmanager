@@ -40,6 +40,8 @@ The page says whether **7-Zip** was found. ZIP, TAR, GZ and XZ need nothing more
 - **Use another program...** chooses the 7-Zip command line program yourself (`7z.exe` of a portable copy, or of another archiver). A program that isn't 7-Zip's command line is refused, and the page says so.
 - **Find 7-Zip automatically** goes back to the one MDM finds.
 
+A ZIP split into volumes named `photos.z01`, `photos.z02`, `photos.zip` needs 7-Zip too.
+
 See [Extracting archives](link-grabber.md).
 
 ## Extract without needing double the space {#hatchzip}

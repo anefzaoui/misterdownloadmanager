@@ -134,7 +134,7 @@ impl MultiFile {
 /// A spanned ZIP's place (Info-ZIP's `zip -s`, WinZip's split ZIP): `x.z01`, `x.z02`… then
 /// `x.zip`, the last volume, whose end record says how many there are. `name`'s base (`x`) and
 /// its volume number, None for the `.zip` (a ZIP in one file reads the same by name).
-fn zip_span(name: &str) -> Option<(&str, Option<u32>)> {
+pub(crate) fn zip_span(name: &str) -> Option<(&str, Option<u32>)> {
     let lower = name.to_lowercase();
     if lower.ends_with(".zip") && lower.len() > 4 {
         return Some((without_lower_suffix(name, &lower, lower.len() - 4), None));

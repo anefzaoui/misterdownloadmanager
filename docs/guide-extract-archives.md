@@ -2,7 +2,7 @@
 
 [← Back to docs index](README.md)
 
-Open **Options → Archives** and tick **Extract archives when their download completes**. Every archive MDM downloads (ZIP, 7z, RAR, tar, gz, xz) is then extracted as soon as it is in, a split archive once its last volume is. 7z and RAR archives need 7-Zip, which MDM finds by itself when it is installed. **Then move the archives to the Recycle Bin** clears the archive away after a good extraction.
+Open **Options → Archives** and tick **Extract archives when their download completes**. Every archive MDM downloads (ZIP, 7z, RAR, tar, gz, xz) is then extracted as soon as it is in, a split archive once its last volume is. 7z and RAR archives, and a ZIP split into `photos.z01`, `photos.z02`, `photos.zip`, need 7-Zip, which MDM finds by itself when it is installed. **Then move the archives to the Recycle Bin** clears the archive away after a good extraction.
 
 ## Steps
 

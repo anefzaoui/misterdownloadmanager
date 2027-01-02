@@ -475,6 +475,50 @@ fn sevenz_plain_encrypted_and_split_through_7zip() {
     no_staging(&dest);
 }
 
+/// A ZIP in volumes (`x.z01`, `x.z02`, `x.zip`) comes out whole through 7-Zip, from whichever
+/// volume and never in place; before every one is in, the missing one is named.
+#[test]
+fn a_zip_in_volumes_comes_out_whole() {
+    let t = tempfile::tempdir().unwrap();
+    let whole = t.path().join("whole.zip");
+    let big: Vec<u8> = (0..60_000u32)
+        .flat_map(|n| n.pow(2).to_le_bytes())
+        .collect();
+    zip_of(&whole, &[("a.txt", b"alpha"), ("inner/b.bin", &big)], None);
+    let size = std::fs::metadata(&whole).unwrap().len() as usize;
+    let dl = t.path().join("dl");
+    std::fs::create_dir(&dl).unwrap();
+    let files = crate::check::tests::span(&whole, &dl, "Photos.2024", size / 3);
+    assert_eq!(files.len(), 3, "{files:?}");
+    let dest = t.path().join("out");
+    let r = run_7z(&files[0], &dest, Limits::default(), None, None);
+    assert!(matches!(r, Err(Error::NoTool)), "{r:?}");
+    assert_eq!(base_name(&files[0]), "Photos.2024");
+    let middle = std::fs::read(&files[1]).unwrap();
+    std::fs::remove_file(&files[1]).unwrap();
+    for f in [&files[0], &files[2]] {
+        let r = run_7z(f, &dest, Limits::default(), None, None);
+        assert!(matches!(r, Err(Error::MissingVolume(2))), "{r:?} ({f:?})");
+    }
+    std::fs::write(&files[1], middle).unwrap();
+    if find_7zip().is_none() {
+        eprintln!("7-Zip not found: skipped");
+        return;
+    }
+    for f in &files {
+        let r = run(f, &dest, None, Subfolder::Smart).0.unwrap();
+        assert!(r.folder.ends_with("Photos.2024"), "{:?}", r.folder);
+        assert_eq!(std::fs::read(r.folder.join("inner/b.bin")).unwrap(), big);
+        std::fs::remove_dir_all(&dest).unwrap();
+    }
+    #[cfg(unix)]
+    {
+        let hatchzip = fake_hatchzip(t.path(), 0, WRITES);
+        let (r, _) = run_hz(&files[0], &dest, None, Some(hatchzip), true, t.path());
+        assert!(!r.unwrap().in_place);
+    }
+}
+
 /// A password with letters beyond English opens a 7z, its names encrypted or not; a wrong one is
 /// still wrong. No old code page of Windows has the letters of both. Windows only: elsewhere 7-Zip
 /// reads its input as UTF-8 by itself.
