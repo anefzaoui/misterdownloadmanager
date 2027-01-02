@@ -80,9 +80,10 @@ impl TorrentRenamePlugin {
             self.single_idx = Some(idx);
             self.orig_parent = parent;
         } else {
-            self.stem = meta.name.clone();
+            // The name its folder gets on the disk: the torrent's own can be refused (`1: Course`).
+            self.stem = meta.folder_in(Path::new("")).display().to_string();
             self.ext = String::new();
-            self.orig_stem = meta.name.clone();
+            self.orig_stem = self.stem.clone();
             self.orig_ext = String::new();
             self.is_dir = true;
             self.single_idx = None;
@@ -279,8 +280,8 @@ pub fn ensure_loaded() {
     });
 }
 
-/// Return the custom file or folder name chosen in Add torrent when it differs from the
-/// torrent's original name.
+/// Return the file or folder name Add torrent shows (typed there, or the folder's on the disk)
+/// when it differs from the torrent's original name.
 pub fn renamed_target(meta: &Meta) -> Option<String> {
     let non_padding: Vec<&mdm_torrent::FileEntry> =
         meta.files.iter().filter(|f| !f.padding).collect();
@@ -297,9 +298,9 @@ pub fn renamed_target(meta: &Meta) -> Option<String> {
             .flatten()
             .filter(|n| !n.is_empty())
     } else {
-        let changed = mdm_torrent::rename_plugin::original_torrent_name(&meta.torrent)
-            .is_none_or(|orig| orig != meta.name);
-        changed.then(|| meta.name.clone()).filter(|n| !n.is_empty())
+        let folder = meta.folder_in(Path::new("")).display().to_string();
+        let own = mdm_torrent::rename_plugin::original_torrent_name(&meta.torrent);
+        (!folder.is_empty() && own.as_ref() != Some(&folder)).then_some(folder)
     }
 }
 
@@ -401,6 +402,30 @@ mod tests {
             meta.folder_in(Path::new("/tmp/dl")),
             PathBuf::from("/tmp/dl/My Renamed Folder")
         );
+    }
+
+    /// A torrent's own name can be one that is refused when typed: Add torrent starts with the name
+    /// its folder gets, which is taken, also when the box is emptied.
+    #[test]
+    fn a_torrents_own_name_is_offered_as_its_folder_is_named() {
+        let hash = "a".repeat(40);
+        for (name, folder) in [
+            ("1: Course", "1_ Course"),
+            ("What If...?", "What If..._"),
+            ("Wait...", "Wait"),
+            ("AC/DC Live", "AC_DC Live"),
+            ("...", hash.as_str()),
+        ] {
+            let meta = sample_meta(name, &[("1.bin", 10), ("2.bin", 20)]);
+            let mut plugin = TorrentRenamePlugin::default();
+            plugin.on_meta_loaded(&meta);
+            assert_eq!(plugin.candidate_error(), None, "{name}");
+            assert_eq!(plugin.stem, folder);
+            // A debrid account saves it where the window says.
+            assert_eq!(renamed_target(&meta).as_deref(), Some(folder), "{name}");
+            plugin.stem.clear();
+            assert_eq!(plugin.raw_candidate(), folder, "{name}, the box emptied");
+        }
     }
 
     #[test]
