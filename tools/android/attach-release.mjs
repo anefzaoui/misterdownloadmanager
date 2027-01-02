@@ -32,7 +32,9 @@
 // replaced: deleting a published file is the maintainer's decision). Once a file was added, the
 // website's rebuild (pages.yml) starts, whoever attached it (a workflow, or the maintainer's
 // computer): its APK button links the release's APK only once a build has seen it there, and
-// links the releases page until then. --no-pages leaves the website alone; --pages, which older
+// links the releases page until then. With --dir, the release's VirusTotal reports are asked for
+// again too, so the APK gets its own (virustotal.yml; with --find-run, release.yml's publish job
+// starts that itself right after). --no-pages leaves the website alone; --pages, which older
 // command lines pass, is the default. --dry-run checks and says what it would upload, and
 // changes nothing.
 import fs from "node:fs";
@@ -213,6 +215,11 @@ function upload(repo, tag, release, dir, version, dryRun) {
   return add;
 }
 
+/** The command that starts the release's VirusTotal reports (tools/release/virustotal.py). */
+export function virusTotalArgs(repo, tag) {
+  return ["workflow", "run", "virustotal.yml", "--repo", repo, "--ref", "main", "-f", `tag=${tag}`];
+}
+
 function notice(message) {
   console.log(process.env.GITHUB_ACTIONS ? `::notice::${message}` : message);
 }
@@ -265,6 +272,12 @@ function main(argv) {
       // The website's APK button links the latest release's APK once a build saw it there.
       gh(["workflow", "run", "pages.yml", "--repo", repo, "--ref", "main"], "rebuilding the website");
       console.log("started the website's rebuild (pages.yml)");
+    }
+    if (added.length && !dryRun && !argv.includes("--find-run")) {
+      // The files are attached by now: reports that can't be started are only said.
+      const r = run("gh", virusTotalArgs(repo, tag));
+      if (r.ok) console.log("started the VirusTotal reports (virustotal.yml)");
+      else notice(`the VirusTotal reports of ${tag} weren't started: run the VirusTotal workflow by hand (${r.out.trim().split("\n")[0]})`);
     }
   } finally {
     if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
