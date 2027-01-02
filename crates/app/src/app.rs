@@ -13918,6 +13918,8 @@ impl App {
     /// or a magnet link or .torrent file as Add torrent's Download Now with every file, in the
     /// category and queue it chose (by file type, and started now, when it chose none). No
     /// window opens. Answered with its id, or `pending` while a torrent's files are looked up.
+    /// Without a window, the command line's too, in its own folder (`/p`); a paired device never
+    /// chooses one.
     fn remote_add(&mut self, mut cmd: ipc::Command) -> String {
         use ipc::api::{AddAnswer, ErrorAnswer, line};
         let fail = |code: &str, error: &str| {
@@ -13945,6 +13947,12 @@ impl App {
         };
         // Later: in the queue chosen, else the main queue; else started now.
         let queue = cmd.later.then(|| queue.unwrap_or(0));
+        // A script's empty value is none given, here and for the name.
+        let dir = cmd
+            .dir
+            .take()
+            .filter(|d| !cmd.remote && !d.trim().is_empty())
+            .and_then(|d| std::path::absolute(d).ok());
         let text = cmd.url.clone().unwrap_or_default();
         let torrent = match cmd.torrent_file.take() {
             Some(bytes) => Some((mdm_torrent::Source::File(bytes), false)),
@@ -13958,7 +13966,7 @@ impl App {
                 queue,
                 start: false,
                 from_magnet,
-                dir: None,
+                dir,
                 group: None,
                 tell: false,
                 aria2: None,
@@ -13989,18 +13997,19 @@ impl App {
             }
         }
         let from_url = mdm_engine::naming::sanitize(&mdm_engine::naming::file_name(None, &url));
-        // The name it has on the MDM that sent it (#2141). The address's own is still a guess: an
-        // older MDM sends it without anything having named the file.
+        // The name given (`/f`), or the one it has on the MDM that sent it (#2141). From that MDM,
+        // the address's own is still a guess: an older one sends it without anything having named
+        // the file.
         let given = cmd
             .name
             .as_deref()
-            .filter(|_| cmd.remote)
+            .filter(|n| !n.trim().is_empty())
             .map(mdm_engine::naming::sanitize)
-            .filter(|n| *n != from_url);
+            .filter(|n| !cmd.remote || *n != from_url);
         let guessed = given.is_none();
         let name = given.unwrap_or(from_url);
         let category = category.unwrap_or_else(|| Category::of_download(&name, url.as_str(), &cmd));
-        let dir = self.settings.save_dir(category, &self.downloads);
+        let dir = dir.unwrap_or_else(|| self.settings.save_dir(category, &self.downloads));
         // Numbered on as it starts if the name is taken then (#743): no disk here.
         let dest = mdm_engine::naming::guess(&dir, &name);
         cmd.remote = false;
@@ -32200,6 +32209,8 @@ mod start_disk_tests {
             let answer = app.remote_add(ipc::Command {
                 url: Some("http://127.0.0.1:9/get.php?id=7".into()),
                 name: name.map(Into::into),
+                // Never a paired device's to choose: the category's folder, below.
+                dir: Some("elsewhere".into()),
                 category: category.map(Into::into),
                 later: true,
                 silent: true,
@@ -32230,6 +32241,45 @@ mod start_disk_tests {
         );
         assert_eq!(sent(None, None), guess);
         assert_eq!(sent(Some("get.php"), None), guess, "the address's own");
+    }
+
+    /// #2739: without a window, the command line's folder and name (`/p`, `/f`) are kept as they
+    /// are with one, also a typed name that is the address's own; a magnet link's folder too.
+    #[test]
+    fn a_headless_run_keeps_the_folder_and_name_given() {
+        let added = |headless, url: &str, dir: Option<&str>, name: Option<&str>| {
+            let mut app = app_with(vec![]);
+            app.headless = headless;
+            let cmd = ipc::Command {
+                url: Some(url.into()),
+                dir: dir.map(Into::into),
+                name: name.map(Into::into),
+                later: true,
+                ..Default::default()
+            };
+            app.handle_command(cmd, &egui::Context::default());
+            app
+        };
+        let place = |headless, dir, name| {
+            let app = added(headless, "http://127.0.0.1:9/get.php?id=7", dir, name);
+            let i = &app.items[0];
+            let dest = std::path::absolute(&i.dest).unwrap();
+            (dest, i.category, i.name_from_url, i.number_at_start)
+        };
+        for (dir, name) in [
+            (Some("films"), Some("Holiday film.mkv")),
+            (None, Some("get.php")),
+            (None, None),
+        ] {
+            let (server, window) = (place(true, dir, name), place(false, dir, name));
+            assert_eq!(server, window, "{dir:?} {name:?}");
+        }
+        let blank = place(true, Some(" "), Some(" "));
+        assert_eq!(blank, place(true, None, None), "a script's empty values");
+        let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567";
+        let app = added(true, magnet, Some("films"), None);
+        let dir = app.remote_torrents[0].dir.as_deref();
+        assert_eq!(dir, std::path::absolute("films").ok().as_deref());
     }
 
     /// #2141: what a download is sent with has its name only once something gave it one: a
