@@ -118,7 +118,24 @@ impl Install {
     /// ([`Arch::THIS`]), and Windows 7's when this is its build ([`WINDOWS_7`]), the one to take
     /// first first: see [`Install::assets_of`].
     pub fn assets(self, version: &str) -> Vec<String> {
+        if MUSL {
+            return self.assets_musl(Arch::THIS, version);
+        }
         self.assets_of(Arch::THIS, WINDOWS_7, version)
+    }
+
+    /// The release files for a copy of the build for Alpine and other Linux systems with musl
+    /// ([`MUSL`]): it comes as the plain programs only (tools/installer/build-musl.sh), and never
+    /// updates to another Linux file, which needs glibc and doesn't start there.
+    pub fn assets_musl(self, arch: Option<Arch>, version: &str) -> Vec<String> {
+        let arch = match (self, arch) {
+            (Install::TarGz, Some(Arch::X64)) => "x86_64",
+            (Install::TarGz, Some(Arch::Arm64)) => "arm64",
+            _ => return Vec::new(),
+        };
+        vec![format!(
+            "MisterDownloadManager-{version}-linux-musl-{arch}.tar.gz"
+        )]
     }
 
     /// [`Install::assets_of`] for a build for Windows 10 or later (or another system).
@@ -203,6 +220,10 @@ impl Install {
 /// OpenGL only, has no browser-like connection, and updates only to Windows 7's release files
 /// ([`Install::assets_of`]).
 pub const WINDOWS_7: bool = cfg!(target_vendor = "win7");
+
+/// Whether this is the build for Linux systems with musl in place of glibc (Alpine, and the Docker
+/// images made from it): it updates only to its own file ([`Install::assets_musl`]).
+pub const MUSL: bool = cfg!(target_env = "musl");
 
 /// The processor a release file is built for, as the Windows files' names say it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1063,6 +1084,27 @@ Connection: close
         assert!(Install::Source.assets_on(x64, "1.0.0").is_empty());
         let labels: std::collections::HashSet<_> = Install::ALL.iter().map(|i| i.label()).collect();
         assert_eq!(labels.len(), Install::ALL.len());
+    }
+
+    /// The build for musl has a file of its own for each processor, and takes no other: the rest
+    /// need glibc. No other copy takes musl's.
+    #[test]
+    fn the_musl_build_updates_to_its_own_file_only() {
+        for (arch, name) in [(Arch::X64, "x86_64"), (Arch::Arm64, "arm64")] {
+            let own = format!("MisterDownloadManager-1.0.0-linux-musl-{name}.tar.gz");
+            for install in Install::ALL {
+                let names = install.assets_musl(Some(arch), "1.0.0");
+                if install == Install::TarGz {
+                    assert_eq!(names, [own.as_str()]);
+                } else {
+                    assert!(names.is_empty(), "{install:?}");
+                }
+                assert!(!install.assets_on(Some(arch), "1.0.0").contains(&own));
+            }
+        }
+        for arch in [Some(Arch::X86), None] {
+            assert!(Install::TarGz.assets_musl(arch, "1.0.0").is_empty());
+        }
     }
 
     /// Windows on ARM and 32-bit Windows (and Linux on ARM) update to their own processor's
