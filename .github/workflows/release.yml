@@ -74,7 +74,7 @@ jobs:
       # day's (RELEASING.md: translate_site.py --all on main first). The English site is built to
       # know them (about 5 minutes); GitHub is read with this run's token, as without one the
       # build leaves the contributors and the download rows out and the check fails.
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Every text of the website is translated
