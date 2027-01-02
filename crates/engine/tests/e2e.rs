@@ -3133,6 +3133,51 @@ async fn a_server_that_sometimes_ignores_ranges_still_completes() {
     );
 }
 
+/// `get -o sub` keeps `sub/r.bin` in the state, as it was typed: the state resumes the file beside
+/// it however either path is written. One that names another folder is refused: the download
+/// would write there.
+#[tokio::test]
+async fn a_state_resumes_the_file_beside_it_however_the_paths_are_written() {
+    let s = server("rate=1M").await;
+    let (dir, state) = paused(&s, "/gen/8M/r.bin?seed=74").await;
+    s.set_faults(Faults::default());
+    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let part = mdm_engine::naming::part_path(&saved.dest);
+    let half = std::fs::read(&part).unwrap();
+    // Another folder, with a state of that name of its own.
+    let other = dir.path().join("other");
+    std::fs::create_dir(&other).unwrap();
+    std::fs::copy(&state, other.join("r.bin.mdm.json")).unwrap();
+    let refused = [other.join("r.bin"), "s.bin".into()];
+    let mut resumed = vec!["sub/r.bin".into(), other.join("../r.bin")];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(dir.path(), other.join("link")).unwrap();
+        resumed.push(other.join("link/r.bin"));
+    }
+    let resume = async |dest: &std::path::Path| {
+        let mut named = saved.clone();
+        named.dest = dest.to_owned();
+        named.write(&state).unwrap();
+        Download::resume(state.clone(), Default::default(), fast_opts())
+            .unwrap()
+            .wait()
+            .await
+    };
+    for dest in refused {
+        let err = resume(&dest).await.expect_err(&dest.to_string_lossy());
+        assert!(err.to_string().contains("does not belong"), "{err}");
+    }
+    for dest in resumed {
+        std::fs::write(&part, &half).unwrap();
+        if let Err(e) = resume(&dest).await {
+            panic!("{}: {e}", dest.display());
+        }
+        assert!(std::fs::read(&saved.dest).unwrap() == generated(74, 8 << 20));
+        std::fs::remove_file(&saved.dest).unwrap();
+    }
+}
+
 #[tokio::test]
 async fn a_missing_folder_is_reported_and_nothing_restarts() {
     let dir = tempfile::tempdir().unwrap();

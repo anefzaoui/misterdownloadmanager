@@ -198,6 +198,20 @@ impl ResumeState {
         Ok(s)
     }
 
+    /// This state, read from `path`, if its file is beside it, however the two paths are written
+    /// (`..`, a link to the folder); None when it names another place, where a planted state
+    /// would have the download write. A relative `dest` (the command line keeps it as typed) says
+    /// nothing about its folder: it is taken beside `path`.
+    pub(crate) fn beside(mut self, path: &Path) -> Option<Self> {
+        if self.dest.is_relative() {
+            self.dest = path.with_file_name(self.dest.file_name()?);
+        }
+        let own = state_path(&self.dest);
+        let same = path == own
+            || matches!((path.canonicalize(), own.canonicalize()), (Ok(a), Ok(b)) if a == b);
+        same.then_some(self)
+    }
+
     /// Persist with `segments`. `part` is flushed first, so the saved positions never claim
     /// bytes that are not on disk yet — even across a power loss.
     pub fn save(

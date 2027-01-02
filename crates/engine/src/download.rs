@@ -4994,9 +4994,6 @@ async fn run_resume_inner(
     }
     shared.limiter.set(opts.speed_limit);
     let bad = |what: &str| Error::BadState(format!("{}: {what}", state_file.display()));
-    if state_file != state_path(&saved.dest) {
-        return Err(bad("does not belong to the file it names"));
-    }
     // Stopped a moment ago and still saving (#1328): it goes on from the state saved last.
     let settled = after_settling(&Destination::File(saved.dest.clone()), &cancel).await?;
     let _state_lock = state_lock_for(&state_file, &saved.dest)?;
@@ -5005,15 +5002,15 @@ async fn run_resume_inner(
     } else {
         saved
     };
+    let saved = saved
+        .beside(&state_file)
+        .ok_or_else(|| bad("does not belong to the file it names"))?;
     // Repaired without comparing every byte: only its checksum can tell whether it is whole.
     if saved.repair_unverified && !proves(opts.checksum.as_ref().or(saved.checksum.as_ref())) {
         return Err(bad(REPAIR_NEEDS_CHECKSUM));
     }
     // It may be asked at once where its way led, without the addresses before.
     let mut opts = opts.after_https(saved.came_over_https);
-    if state_file != state_path(&saved.dest) {
-        return Err(bad("does not belong to the file it names"));
-    }
     // #2996: its server serves the file in pieces only; it is asked so again.
     if opts.request_cap.is_none()
         && let Some(cap) = saved.request_cap.filter(|c| *c > 0)
@@ -5264,9 +5261,12 @@ pub struct RepairOffer {
 /// different source address, a form POST, a browser-like connection, or a non-HTTP download.
 pub fn repair_offer(state_file: &Path, opts: &Options) -> Result<Option<RepairOffer>, Error> {
     let saved = ResumeState::load(state_file).map_err(Error::BadState)?;
-    if state_file != state_path(&saved.dest) || !repair_eligible(&saved, opts) {
+    let Some(saved) = saved
+        .beside(state_file)
+        .filter(|s| repair_eligible(s, opts))
+    else {
         return Ok(None);
-    }
+    };
     let have = saved.downloaded();
     Ok(Some(RepairOffer {
         saved: have,
@@ -5363,10 +5363,10 @@ async fn repair_state_with_cancel(
     cancel: &CancellationToken,
 ) -> Result<RepairReport, Error> {
     let bad = |what: &str| Error::BadState(format!("{}: {what}", state_file.display()));
-    let mut saved = ResumeState::load(state_file).map_err(Error::BadState)?;
-    if state_file != state_path(&saved.dest) {
-        return Err(bad("does not belong to the file it names"));
-    }
+    let mut saved = ResumeState::load(state_file)
+        .map_err(Error::BadState)?
+        .beside(state_file)
+        .ok_or_else(|| bad("does not belong to the file it names"))?;
     let _state_lock = state_lock_for(state_file, &saved.dest)?;
     if mode == RepairMode::Unsafe && !proves(opts.checksum.as_ref().or(saved.checksum.as_ref())) {
         return Err(bad(REPAIR_NEEDS_CHECKSUM));

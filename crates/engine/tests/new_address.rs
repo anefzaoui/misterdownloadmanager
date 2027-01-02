@@ -1094,6 +1094,32 @@ async fn repair_offer_refuses_validated_or_foreign_states() {
     );
 }
 
+/// The command line keeps the file's path as it was typed: the repair is offered and made for the
+/// file beside its state, and refused for a state that names another folder.
+#[tokio::test]
+async fn repair_takes_a_state_whose_file_is_kept_as_typed() {
+    const SIZE: u64 = 4 * MIB;
+    let a = first(SIZE);
+    let s = Server::start(&[("/old", plain(&a)), ("/new", plain(&a))]).await;
+    let d = stopped(&s, &a, 200_000, Validators::default());
+    let opts = Options::default();
+    let mut state = ResumeState::load(&d.state).unwrap();
+    state.bytes_from = Some(state.final_url.clone());
+    let name = d.dest.file_name().unwrap();
+    for (dest, ours) in [
+        (std::path::Path::new("elsewhere").join("other.bin"), false),
+        (std::path::Path::new("typed").join(name), true),
+    ] {
+        state.dest = dest;
+        state.write(&d.state).unwrap();
+        let offer = mdm_engine::repair_offer(&d.state, &opts).unwrap();
+        assert_eq!(offer.is_some(), ours);
+        let safe = mdm_engine::RepairMode::Safe;
+        let r = mdm_engine::repair_state(&d.state, Default::default(), opts.clone(), safe).await;
+        assert_eq!(r.is_ok(), ours, "{r:?}");
+    }
+}
+
 /// Damaged bytes on disk of a download with no validators are fetched again, not the whole
 /// file: `repair_state` cuts out the ranges that differ and the resume fetches only those (and
 /// what was never downloaded), keeping the good bytes.
