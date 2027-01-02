@@ -219,7 +219,10 @@ eframe's wgpu, with that one backend only: Direct3D 12 on Windows (the default t
 Linux, Metal on macOS (choices there; OpenGL stays their default until real graphics cards have
 tried them, #206). View → Draw with picks one, from the next start. One code path does it on
 every system (`crates/app/src/renderer.rs`): when the chosen one can't start, the other one is
-tried, so the windows always open. A watched start with the system's API leaves a marker until
+tried, so the windows always open. On Linux, Vulkan starts with the driver of the card the
+screen is on alone (`vkdriver.rs` finds it, #3361): its loader otherwise starts every driver
+installed and keeps them, which holds a laptop's second card awake. When that driver can't draw to
+the window, or which one isn't clear, all of them start. A watched start with the system's API leaves a marker until
 its first frame is drawn: a start that ends before it (a crash inside the driver), one whose
 first frame doesn't come within 10 seconds (MDM then starts again with OpenGL), or a graphics
 card lost twice in 10 minutes is remembered with its reason, which the menu shows. On Windows so

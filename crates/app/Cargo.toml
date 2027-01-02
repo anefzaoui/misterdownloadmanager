@@ -140,6 +140,9 @@ egui_system_font_provider.workspace = true
 # only (Wayland and X11 windows; no GL backend: OpenGL stays eframe's glow, and the default).
 eframe = { workspace = true, features = ["wayland", "x11", "wgpu_no_default_features"] }
 wgpu = { version = "30.0", default-features = false, features = ["vulkan", "wgsl"] }
+# Vulkan started with the screen's card's driver alone (#3361, unix.rs vulkan_with_drivers); the
+# version wgpu uses, already in the tree through it.
+ash = { version = "0.38.0", default-features = false, features = ["loaded"] }
 # Choosing X11 (XWayland) over Wayland when both are there (unix.rs prefer_x11, #50); the
 # workspace's patched winit, as eframe's.
 winit = { version = "0.30.13", default-features = false, features = ["x11"] }
