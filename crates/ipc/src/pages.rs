@@ -212,8 +212,14 @@ pub fn is_gallery_page(url: &Url) -> bool {
             segs.as_slice(),
             ["users", _, ..] | ["artworks", _] | [_, "users" | "artworks", _, ..]
         ),
-        // A board (`/user/board/`) or a pin (`/pin/id/`).
-        "pinterest.com" => segs.len() == 2,
+        // A pin (`/pin/id/`, `/pin/id/sent/` as shared), a board (`/user/board/`) or a section of
+        // one (`/user/board/section/`), on any country's address; and what its app's Share copies.
+        h if pinterest(h) => match segs.as_slice() {
+            ["pin", _, ..] | [_, _] => true,
+            [first, _, _] => !matches!(*first, "ideas" | "search"),
+            _ => false,
+        },
+        "pin.it" => segs.len() == 1,
         "danbooru.donmai.us" | "safebooru.donmai.us" => {
             matches!(segs.as_slice(), ["posts"]) && query("tags")
         }
@@ -223,6 +229,35 @@ pub fn is_gallery_page(url: &Url) -> bool {
         "bsky.app" => matches!(segs.as_slice(), ["profile", _, ..]),
         _ => false,
     }
+}
+
+/// Whether `host` is Pinterest's: `pinterest.com`, a country's (`pinterest.de`,
+/// `pinterest.co.uk`, `pinterest.com.au`), or one of those by language (`fr.pinterest.com`).
+fn pinterest(host: &str) -> bool {
+    let labels: Vec<&str> = host.split('.').collect();
+    let ending = match labels.as_slice() {
+        ["pinterest", ending @ ..] => ending,
+        [sub, "pinterest", ending @ ..] if sub.len() == 2 => ending,
+        _ => return false,
+    };
+    match ending {
+        [end] => *end == "com" || end.len() == 2,
+        ["co" | "com", country] => country.len() == 2,
+        _ => false,
+    }
+}
+
+/// Whether the gallery page `url` is one picture's: a Pinterest pin. When its file comes alone it
+/// goes right into the folder chosen, not into one of its own (#2730); a story or a carousel pin
+/// has several, which keep their folder. A pin's related ones (`#related`) are many.
+pub fn is_one_picture(url: &Url) -> bool {
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    is_gallery_page(url)
+        && pinterest(host.strip_prefix("www.").unwrap_or(&host))
+        && url
+            .path_segments()
+            .is_some_and(|mut s| s.next() == Some("pin"))
+        && url.fragment() != Some("related")
 }
 
 #[cfg(test)]
@@ -273,6 +308,44 @@ mod tests {
         assert!(!gallery("https://va.media.tumblr.com/tumblr_abc123.mp4"));
         assert!(!gallery("https://www.youtube.com/watch?v=Tg6byXUo8RU"));
         assert!(!gallery("ftp://commons.wikimedia.org/wiki/Category:Birds"));
+    }
+
+    /// #2730: Pinterest's addresses are its country's, and a board's section has three parts;
+    /// only a pin is one picture.
+    #[test]
+    fn pinterests_boards_and_pins_are_told_apart() {
+        let one = |s: &str| is_one_picture(&s.parse().unwrap());
+        for pin in [
+            "https://www.pinterest.com/pin/858146903966145189/",
+            "https://fr.pinterest.com/pin/858146903966145189/",
+            "https://www.pinterest.co.uk/pin/858146903966145189/",
+            "https://www.pinterest.com/pin/858146903966145189/sent/?invite_code=x",
+        ] {
+            assert!(gallery(pin), "{pin}");
+            assert!(one(pin), "{pin}");
+        }
+        for many in [
+            "https://www.pinterest.com/someone/a-board/",
+            "https://de.pinterest.com/someone/a-board/",
+            "https://www.pinterest.de/someone/a-board/a-section/",
+            "https://www.pinterest.com.au/someone/a-board/",
+            "https://www.pinterest.com/pin/858146903966145189/#related",
+            "https://pin.it/4Hd2kLmNo",
+        ] {
+            assert!(gallery(many), "{many}");
+            assert!(!one(many), "{many}");
+        }
+        for not in [
+            "https://www.pinterest.com/",
+            "https://www.pinterest.com/someone/",
+            "https://www.pinterest.com/ideas/garden/907148129412/",
+            "https://pinterest.example.com/someone/a-board/",
+            "https://notpinterest.com/someone/a-board/",
+            "https://pin.it/",
+        ] {
+            assert!(!gallery(not), "{not}");
+        }
+        assert!(!one("https://imgur.com/a/abc123"));
     }
 
     #[test]
