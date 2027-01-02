@@ -17935,13 +17935,16 @@ impl App {
         match kind {
             // Column chooser (IDM: right-click on the header). File Name always stays.
             Popup::Columns => {
-                let mut e: Vec<MenuEntry<Cmd>> = list::TITLES
-                    .iter()
-                    .enumerate()
-                    .map(|(i, t)| {
+                // Follow the header, then list hidden columns in their saved order (#2739).
+                let mut order = self.list.order.clone();
+                order.sort_by_key(|&i| !self.list.visible[i]);
+                let mut e: Vec<MenuEntry<Cmd>> = order
+                    .into_iter()
+                    .map(|i| {
+                        let t = list::TITLES[i];
                         // As the header names them (its own words, not the menus'), and
                         // the narrow Q column by its whole name.
-                        let name = if *t == "Q" {
+                        let name = if t == "Q" {
                             crate::i18n::tc("column", "Queue")
                         } else {
                             crate::i18n::tc("column", t)
@@ -34485,6 +34488,36 @@ mod delete_tests {
         assert_eq!(asked(&app).finished, 1);
         assert!(app.settings.confirm_delete);
         assert!(files[2].exists());
+    }
+
+    #[test]
+    fn header_menu_follows_the_columns_and_keeps_hidden_ones_last() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, _files) = three(dir.path());
+        let mut app = app_from_052(items, true);
+        let mut order: Vec<_> = (0..list::COLS).rev().collect();
+        order.swap(0, 3);
+        let mut visible = [false; list::COLS];
+        for i in [0, 2, 9, 10] {
+            visible[i] = true;
+        }
+        app.list.set_columns(order.clone(), visible);
+        let (entries, _) = app.popup_entries(Popup::Columns);
+        let toggles: Vec<_> = entries
+            .iter()
+            .filter_map(|e| match e {
+                MenuEntry::Item(_, Cmd::ToggleColumn(i), enabled, checked) => {
+                    assert_eq!(*enabled, *i != 0);
+                    assert_eq!(*checked, visible[*i]);
+                    Some(*i)
+                }
+                _ => None,
+            })
+            .collect();
+        let mut expected = vec![10, 9, 2, 0];
+        expected.extend(order.iter().copied().filter(|&i| !visible[i]));
+        assert_eq!(toggles, expected);
+        assert_eq!(app.list.order, order);
     }
 
     #[test]

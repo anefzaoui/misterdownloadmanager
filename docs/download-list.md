@@ -44,8 +44,9 @@ branches and the category or queue you were looking at.
   its contents. Every other list with columns in MDM (the Scheduler's files, Options' lists, the
   progress window's tables, Link grabber, Add torrent) resizes the same way, and MDM remembers
   each list's widths for the next start.
-- **Choose columns:** right-click any column title and tick the ones you want. **Reset columns**
-  in the same menu puts them back as they first were.
+- **Choose columns:** right-click any column title and tick the ones you want. The menu lists
+  visible columns in their current order, followed by hidden columns. **Reset columns** in the
+  same menu puts them back as they first were.
 - **The Columns window:** right-click a column title → **Columns...**, or **View → Customize URL
   List...**. Tick the columns to show and put them in order with **Move up** and **Move down**;
   **Reset** puts them back as they first were (widths too, on **OK**). From the keyboard: **Up**,
